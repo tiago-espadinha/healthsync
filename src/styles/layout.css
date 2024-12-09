@@ -1,0 +1,58 @@
+/* ========================================
+   LAYOUT
+   ======================================== */
+
+.app-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  min-height: 100vh;
+}
+
+@media (min-width: 768px) {
+  .app-layout {
+    grid-template-columns: 260px 1fr;
+  }
+}
+
+.app-main {
+  padding: 30px;
+  overflow-y: auto;
+}
+
+.app-loading {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-muted);
+}
+
+/* Page transition */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-transition {
+  animation: fadeInUp 0.2s ease-out;
+}
+
+/* Mobile page title */
+.mobile-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 1.5rem;
+  display: block;
+}
+
+@media (min-width: 768px) {
+  .mobile-title {
+    display: none;
+  }
+}
