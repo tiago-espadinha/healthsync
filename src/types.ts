@@ -1,0 +1,77 @@
+export type MetricType = 'weight' | 'blood_pressure' | 'sleep' | 'heart_rate' | 'steps';
+
+export type RecurrencePattern = 'none' | 'weekly' | 'biweekly' | 'monthly' | 'yearly';
+
+export type SymptomSeverity = 'mild' | 'moderate' | 'severe';
+
+export interface HealthRecord {
+  id: string;
+  type: MetricType;
+  value: number;
+  unit: string;
+  secondaryValue?: number;
+  recordedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Appointment {
+  id: string;
+  doctorName: string;
+  type: 'general' | 'cardiology' | 'dermatology' | 'dental';
+  date: string;
+  time: string;
+  status: 'scheduled' | 'confirmed' | 'upcoming' | 'completed' | 'cancelled';
+  recurrence: RecurrencePattern;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Medication {
+  id: string;
+  name: string;
+  time: string;
+  dosage?: string;
+  takenToday: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DoctorContact {
+  id: string;
+  name: string;
+  specialty: string;
+  phone: string;
+  email?: string;
+  address?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SymptomEntry {
+  id: string;
+  name: string;
+  severity: SymptomSeverity;
+  notes?: string;
+  recordedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type Page = 'dashboard' | 'metrics' | 'appointments' | 'medication' | 'doctors' | 'symptoms' | 'insights';
+
+export const METRIC_CONFIG: Record<MetricType, { label: string; unit: string; icon: string }> = {
+  weight: { label: 'Weight', unit: 'kg', icon: '⚖️' },
+  blood_pressure: { label: 'Blood Pressure', unit: 'mmHg', icon: '🫀' },
+  sleep: { label: 'Sleep', unit: 'hours', icon: '😴' },
+  heart_rate: { label: 'Heart Rate', unit: 'BPM', icon: '❤️' },
+  steps: { label: 'Steps', unit: 'steps', icon: '🚶' },
+};
+
+export const APPOINTMENT_TYPES = ['general', 'cardiology', 'dermatology', 'dental'] as const;
+
+export const SYMPTOM_CATEGORIES = [
+  'Headache', 'Fatigue', 'Nausea', 'Dizziness', 'Pain',
+  'Fever', 'Cough', 'Shortness of breath', 'Insomnia', 'Anxiety', 'Other',
+] as const;

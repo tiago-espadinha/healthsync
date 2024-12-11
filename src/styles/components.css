@@ -173,3 +173,71 @@
 .form-row .glass-input {
   flex: 1;
 }
+
+/* ========================================
+   EMPTY STATE
+   ======================================== */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 0;
+  text-align: center;
+}
+
+.empty-state__icon {
+  font-size: 2.5rem;
+  margin-bottom: 16px;
+}
+
+.empty-state__title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.empty-state__description {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  max-width: 280px;
+}
+
+/* ========================================
+   MISC UTILITIES (inline replacements)
+   ======================================== */
+
+.status-select {
+  font-size: 0.75rem;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--color-muted);
+  border-radius: 8px;
+  padding: 4px 8px;
+  outline: none;
+}
+
+.recurrence-label {
+  margin-left: 8px;
+  color: var(--color-secondary);
+}
+
+.flex-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.past-appointment {
+  opacity: 0.6;
+}
+
+.mt-6 {
+  margin-top: 1.5rem;
+}
+
+.mb-3 {
+  margin-top: 0;
+  margin-bottom: 0.75rem;
+}
