@@ -175,6 +175,106 @@
 }
 
 /* ========================================
+   METRIC CARD
+   ======================================== */
+
+.metric-card__title {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  margin-bottom: 10px;
+}
+
+.metric-card__value {
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.metric-card__change {
+  margin-top: 8px;
+  font-size: 0.85rem;
+}
+
+.metric-card__change--positive {
+  color: var(--color-success);
+}
+
+.metric-card__change--neutral {
+  color: var(--color-muted);
+}
+
+.metric-card__change--negative {
+  color: var(--color-danger);
+}
+
+/* ========================================
+   CHART
+   ======================================== */
+
+.chart-container {
+  height: 300px;
+}
+
+.chart-container .form-section-title {
+  margin-bottom: 16px;
+}
+
+.chart-empty {
+  height: 220px;
+  border-radius: 18px;
+  background: linear-gradient(to bottom, rgba(59, 130, 246, 0.25), rgba(20, 184, 166, 0.05));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-muted);
+}
+
+/* ========================================
+   RECORD / APPOINTMENT / MEDICATION ITEMS
+   ======================================== */
+
+.list-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: var(--radius-md);
+}
+
+.list-item__content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.list-item__title {
+  font-weight: 500;
+}
+
+.list-item__subtitle {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.list-item__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.list-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.list-header {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+/* ========================================
    EMPTY STATE
    ======================================== */
 
@@ -240,4 +340,25 @@
 .mb-3 {
   margin-top: 0;
   margin-bottom: 0.75rem;
+}
+
+/* List item variants */
+.list-item--faded {
+  opacity: 0.6;
+}
+
+.list-item__left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.list-item__icon {
+  font-size: 1.125rem;
+}
+
+.list-item__title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
