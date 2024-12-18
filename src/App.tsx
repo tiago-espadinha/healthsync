@@ -1,12 +1,21 @@
 import { useState } from 'react';
 import { Page } from './types';
+import { useHealthRecords } from './hooks/useHealthRecords';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { EmptyState } from './components/EmptyState';
+import { MetricsPage } from './pages/MetricsPage';
 
 function App() {
   const [currentPage, setCurrentPage] = useState<Page>('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const {
+    records,
+    addRecord,
+    deleteRecord,
+    getWeeklyData,
+  } = useHealthRecords();
 
   const pageTitle: Record<Page, string> = {
     dashboard: 'Dashboard',
@@ -34,7 +43,7 @@ function App() {
 
           {/* Mobile Navigation */}
         <div className="mobile-nav">
-          {(['dashboard'] as Page[]).map(page => (
+          {(['dashboard', 'metrics'] as Page[]).map(page => (
             <button
               key={page}
               onClick={() => setCurrentPage(page)}
@@ -51,6 +60,18 @@ function App() {
             title="No health data yet"
             description="Your dashboard will fill in as you record your health."
           />
+        )}
+
+        {currentPage === 'metrics' && (
+          <div key="metrics" className="page-transition">
+          <MetricsPage
+            records={records}
+            onAddRecord={addRecord}
+            onDeleteRecord={deleteRecord}
+            getWeeklyData={getWeeklyData}
+            searchQuery={searchQuery}
+          />
+          </div>
         )}
         </main>
       </div>
