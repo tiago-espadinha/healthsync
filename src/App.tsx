@@ -1,10 +1,15 @@
 import { useState } from 'react';
 import { Page } from './types';
 import { useHealthRecords } from './hooks/useHealthRecords';
+import { useAppointments } from './hooks/useAppointments';
+import { useMedications } from './hooks/useMedications';
+import { useMedicationReminders } from './hooks/useMedicationReminders';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
-import { EmptyState } from './components/EmptyState';
+import { DashboardPage } from './pages/DashboardPage';
 import { MetricsPage } from './pages/MetricsPage';
+import { AppointmentsPage } from './pages/AppointmentsPage';
+import { MedicationPage } from './pages/MedicationPage';
 
 function App() {
   const [currentPage, setCurrentPage] = useState<Page>('dashboard');
@@ -14,8 +19,29 @@ function App() {
     records,
     addRecord,
     deleteRecord,
+    getLatestByType,
     getWeeklyData,
   } = useHealthRecords();
+
+  const {
+    appointments,
+    addAppointment,
+    deleteAppointment,
+    updateStatus,
+    getUpcoming,
+  } = useAppointments();
+
+  const {
+    medications,
+    addMedication,
+    deleteMedication,
+    toggleTaken,
+    resetDaily,
+  } = useMedications();
+
+  const { remindersEnabled, toggleReminders } = useMedicationReminders(medications);
+
+  const upcomingAppointments = getUpcoming();
 
   const pageTitle: Record<Page, string> = {
     dashboard: 'Dashboard',
@@ -43,7 +69,7 @@ function App() {
 
           {/* Mobile Navigation */}
         <div className="mobile-nav">
-          {(['dashboard', 'metrics'] as Page[]).map(page => (
+          {(['dashboard', 'metrics', 'appointments', 'medication'] as Page[]).map(page => (
             <button
               key={page}
               onClick={() => setCurrentPage(page)}
@@ -55,11 +81,21 @@ function App() {
         </div>
 
         {currentPage === 'dashboard' && (
-          <EmptyState
-            icon="📊"
-            title="No health data yet"
-            description="Your dashboard will fill in as you record your health."
+          <div key="dashboard" className="page-transition">
+          <DashboardPage
+            records={records}
+            appointments={appointments}
+            medications={medications}
+            getLatestByType={getLatestByType}
+            getWeeklyData={getWeeklyData}
+            onAddAppointment={addAppointment}
+            onDeleteAppointment={deleteAppointment}
+            onUpdateAppointmentStatus={updateStatus}
+            onToggleMedication={toggleTaken}
+            onDeleteMedication={deleteMedication}
+            upcomingAppointments={upcomingAppointments}
           />
+          </div>
         )}
 
         {currentPage === 'metrics' && (
@@ -70,6 +106,33 @@ function App() {
             onDeleteRecord={deleteRecord}
             getWeeklyData={getWeeklyData}
             searchQuery={searchQuery}
+          />
+          </div>
+        )}
+
+        {currentPage === 'appointments' && (
+          <div key="appointments" className="page-transition">
+          <AppointmentsPage
+            appointments={appointments}
+            upcomingAppointments={upcomingAppointments}
+            onAddAppointment={addAppointment}
+            onDeleteAppointment={deleteAppointment}
+            onUpdateStatus={updateStatus}
+            searchQuery={searchQuery}
+          />
+          </div>
+        )}
+
+        {currentPage === 'medication' && (
+          <div key="medication" className="page-transition">
+          <MedicationPage
+            medications={medications}
+            onAddMedication={addMedication}
+            onDeleteMedication={deleteMedication}
+            onToggleTaken={toggleTaken}
+            onResetDaily={resetDaily}
+            remindersEnabled={remindersEnabled}
+            onToggleReminders={toggleReminders}
           />
           </div>
         )}

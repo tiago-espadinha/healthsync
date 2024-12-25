@@ -8,6 +8,8 @@ interface SidebarProps {
 const navItems: { page: Page; label: string; icon: string }[] = [
   { page: 'dashboard', label: 'Dashboard', icon: '📊' },
   { page: 'metrics', label: 'Health Metrics', icon: '📈' },
+  { page: 'appointments', label: 'Appointments', icon: '📅' },
+  { page: 'medication', label: 'Medication', icon: '💊' },
 ];
 
 export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
