@@ -3,6 +3,8 @@ import { Page } from './types';
 import { useHealthRecords } from './hooks/useHealthRecords';
 import { useAppointments } from './hooks/useAppointments';
 import { useMedications } from './hooks/useMedications';
+import { useDoctorContacts } from './hooks/useDoctorContacts';
+import { useSymptoms } from './hooks/useSymptoms';
 import { useMedicationReminders } from './hooks/useMedicationReminders';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -10,6 +12,8 @@ import { DashboardPage } from './pages/DashboardPage';
 import { MetricsPage } from './pages/MetricsPage';
 import { AppointmentsPage } from './pages/AppointmentsPage';
 import { MedicationPage } from './pages/MedicationPage';
+import { DoctorsPage } from './pages/DoctorsPage';
+import { SymptomsPage } from './pages/SymptomsPage';
 
 function App() {
   const [currentPage, setCurrentPage] = useState<Page>('dashboard');
@@ -39,6 +43,8 @@ function App() {
     resetDaily,
   } = useMedications();
 
+  const { contacts, addContact, deleteContact } = useDoctorContacts();
+  const { symptoms, addSymptom, deleteSymptom } = useSymptoms();
   const { remindersEnabled, toggleReminders } = useMedicationReminders(medications);
 
   const upcomingAppointments = getUpcoming();
@@ -69,7 +75,7 @@ function App() {
 
           {/* Mobile Navigation */}
         <div className="mobile-nav">
-          {(['dashboard', 'metrics', 'appointments', 'medication'] as Page[]).map(page => (
+          {(['dashboard', 'metrics', 'appointments', 'medication', 'symptoms', 'doctors'] as Page[]).map(page => (
             <button
               key={page}
               onClick={() => setCurrentPage(page)}
@@ -133,6 +139,26 @@ function App() {
             onResetDaily={resetDaily}
             remindersEnabled={remindersEnabled}
             onToggleReminders={toggleReminders}
+          />
+          </div>
+        )}
+
+        {currentPage === 'symptoms' && (
+          <div key="symptoms" className="page-transition">
+          <SymptomsPage
+            symptoms={symptoms}
+            onAddSymptom={addSymptom}
+            onDeleteSymptom={deleteSymptom}
+          />
+          </div>
+        )}
+
+        {currentPage === 'doctors' && (
+          <div key="doctors" className="page-transition">
+          <DoctorsPage
+            contacts={contacts}
+            onAddContact={addContact}
+            onDeleteContact={deleteContact}
           />
           </div>
         )}
