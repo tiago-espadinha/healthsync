@@ -14,6 +14,7 @@ import { AppointmentsPage } from './pages/AppointmentsPage';
 import { MedicationPage } from './pages/MedicationPage';
 import { DoctorsPage } from './pages/DoctorsPage';
 import { SymptomsPage } from './pages/SymptomsPage';
+import { InsightsPage } from './pages/InsightsPage';
 
 function App() {
   const [currentPage, setCurrentPage] = useState<Page>('dashboard');
@@ -75,7 +76,7 @@ function App() {
 
           {/* Mobile Navigation */}
         <div className="mobile-nav">
-          {(['dashboard', 'metrics', 'appointments', 'medication', 'symptoms', 'doctors'] as Page[]).map(page => (
+          {(['dashboard', 'metrics', 'appointments', 'medication', 'symptoms', 'doctors', 'insights'] as Page[]).map(page => (
             <button
               key={page}
               onClick={() => setCurrentPage(page)}
@@ -159,6 +160,14 @@ function App() {
             contacts={contacts}
             onAddContact={addContact}
             onDeleteContact={deleteContact}
+          />
+          </div>
+        )}
+
+        {currentPage === 'insights' && (
+          <div key="insights" className="page-transition">
+          <InsightsPage
+            records={records}
           />
           </div>
         )}

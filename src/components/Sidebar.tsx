@@ -12,6 +12,7 @@ const navItems: { page: Page; label: string; icon: string }[] = [
   { page: 'medication', label: 'Medication', icon: '💊' },
   { page: 'symptoms', label: 'Symptoms', icon: '🤒' },
   { page: 'doctors', label: 'Doctors', icon: '🩺' },
+  { page: 'insights', label: 'Insights', icon: '🧠' },
 ];
 
 export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
