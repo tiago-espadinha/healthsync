@@ -5,6 +5,7 @@ import { AppointmentList } from '../components/AppointmentList';
 import { MedicationList } from '../components/MedicationList';
 import { DashboardSummary } from '../components/DashboardSummary';
 import { HealthRecord, Appointment, Medication, RecurrencePattern } from '../types';
+import { generateHealthReport } from '../utils/reportGenerator';
 
 interface DashboardPageProps {
   records: HealthRecord[];
@@ -43,6 +44,16 @@ export function DashboardPage({
   return (
     <>
       <DashboardSummary records={records} medications={medications} appointments={appointments} />
+
+      <div className="flex-between mt-6 mb-4">
+        <span></span>
+        <button
+          onClick={() => generateHealthReport({ records, appointments, medications })}
+          className="btn-outline"
+        >
+          📄 Export PDF Report
+        </button>
+      </div>
 
       <div className="metrics-grid">
         <MetricCard
