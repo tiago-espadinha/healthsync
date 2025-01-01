@@ -557,6 +557,88 @@
 }
 
 /* ========================================
+   INSIGHTS
+   ======================================== */
+
+.insight-card__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.insight-card__icon {
+  font-size: 1.5rem;
+}
+
+.insight-card__label {
+  font-weight: 600;
+}
+
+.insight-card__count {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.insight-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.insight-stat {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.insight-stat__label {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  margin-bottom: 4px;
+}
+
+.insight-stat__value {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.insight-stat__unit {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.insight-trend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.insight-trend__label {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.insight-trend__value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.text-green {
+  color: #4ade80;
+}
+
+.text-red {
+  color: #f87171;
+}
+
+/* ========================================
    DOCTOR CARD
    ======================================== */
 
@@ -776,6 +858,24 @@
   position: static;
   transform: none;
   display: inline-block;
+}
+
+/* Insights stats items */
+.insight-stats__item {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.insight-stats__label {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  margin-bottom: 4px;
+}
+
+.insight-stats__value {
+  font-size: 1.125rem;
+  font-weight: 700;
 }
 
 /* Doctors list */
