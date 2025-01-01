@@ -1,7 +1,10 @@
+import { ThemeToggle } from './ThemeToggle';
+
 interface TopBarProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
 }
+
 export function TopBar({ searchQuery, onSearchChange }: TopBarProps) {
   return (
     <div className="topbar">
@@ -33,6 +36,7 @@ export function TopBar({ searchQuery, onSearchChange }: TopBarProps) {
       </div>
 
       <div className="topbar__actions">
+        <ThemeToggle />
         <div className="topbar__avatar" />
       </div>
     </div>
