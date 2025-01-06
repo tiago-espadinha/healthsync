@@ -1,0 +1,17 @@
+import { createClient } from '@supabase/supabase-js';
+import type { Database } from './database.types';
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+const isConfigured =
+  supabaseUrl &&
+  supabaseAnonKey &&
+  supabaseUrl !== 'your-supabase-project-url' &&
+  supabaseAnonKey !== 'your-supabase-anon-key';
+
+export const supabase = isConfigured
+  ? createClient<Database>(supabaseUrl, supabaseAnonKey)
+  : null;
+
+export const isSupabaseConfigured = (): boolean => supabase !== null;
