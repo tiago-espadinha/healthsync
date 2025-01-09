@@ -6,6 +6,7 @@ import { useMedications } from './hooks/useMedications';
 import { useDoctorContacts } from './hooks/useDoctorContacts';
 import { useSymptoms } from './hooks/useSymptoms';
 import { useMedicationReminders } from './hooks/useMedicationReminders';
+import { useAuth } from './hooks/useAuth';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { DashboardPage } from './pages/DashboardPage';
@@ -15,10 +16,13 @@ import { MedicationPage } from './pages/MedicationPage';
 import { DoctorsPage } from './pages/DoctorsPage';
 import { SymptomsPage } from './pages/SymptomsPage';
 import { InsightsPage } from './pages/InsightsPage';
+import { AuthPage } from './pages/AuthPage';
 
 function App() {
+  const { user, loading, signOut } = useAuth();
   const [currentPage, setCurrentPage] = useState<Page>('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
+  const [guestMode, setGuestMode] = useState(false);
 
   const {
     records,
@@ -50,6 +54,18 @@ function App() {
 
   const upcomingAppointments = getUpcoming();
 
+  if (loading) {
+    return (
+      <div className="app-loading">
+        <div className="text-muted">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!user && !guestMode) {
+    return <AuthPage onSkip={() => setGuestMode(true)} />;
+  }
+
   const pageTitle: Record<Page, string> = {
     dashboard: 'Dashboard',
     metrics: 'Health Metrics',
@@ -67,6 +83,8 @@ function App() {
         <Sidebar
           currentPage={currentPage}
           onNavigate={setCurrentPage}
+          user={user}
+          onSignOut={async () => { await signOut(); setGuestMode(false); }}
         />
 
         <main id="main-content" className="app-main" role="main">

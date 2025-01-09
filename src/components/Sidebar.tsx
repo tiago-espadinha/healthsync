@@ -1,8 +1,11 @@
 import { Page } from '../types';
+import type { User } from '@supabase/supabase-js';
 
 interface SidebarProps {
   currentPage: Page;
   onNavigate: (page: Page) => void;
+  user: User | null;
+  onSignOut: () => void;
 }
 
 const navItems: { page: Page; label: string; icon: string }[] = [
@@ -15,7 +18,7 @@ const navItems: { page: Page; label: string; icon: string }[] = [
   { page: 'insights', label: 'Insights', icon: '🧠' },
 ];
 
-export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
+export function Sidebar({ currentPage, onNavigate, user, onSignOut }: SidebarProps) {
   return (
     <aside className="sidebar">
       <div>
@@ -38,10 +41,25 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
       </div>
 
       <div className="sidebar__footer">
-        <div className="sidebar__status">
-          <span className="sidebar__status-dot sidebar__status-dot--offline" />
-          <span className="sidebar__status-text sidebar__status-text--offline">Local mode</span>
-        </div>
+        {user ? (
+          <div>
+            <div className="sidebar__user-email" title={user.email}>
+              {user.email}
+            </div>
+            <div className="sidebar__status">
+              <span className="sidebar__status-dot sidebar__status-dot--online" />
+              <span className="sidebar__status-text sidebar__status-text--online">Cloud synced</span>
+            </div>
+            <button onClick={onSignOut} className="sidebar__signout">
+              Sign out
+            </button>
+          </div>
+        ) : (
+          <div className="sidebar__status">
+            <span className="sidebar__status-dot sidebar__status-dot--offline" />
+            <span className="sidebar__status-text sidebar__status-text--offline">Local mode</span>
+          </div>
+        )}
       </div>
     </aside>
   );

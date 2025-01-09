@@ -1,0 +1,174 @@
+import { supabase } from '../lib/supabase';
+import { mapHealthRecord, mapAppointment, mapMedication } from './databaseMappers';
+import type { HealthRecord, Appointment, Medication, MetricType, RecurrencePattern } from '../types';
+
+// Health Records
+export async function fetchHealthRecords(): Promise<HealthRecord[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from('health_records')
+    .select('*')
+    .order('recorded_at', { ascending: false });
+
+  if (error) throw error;
+  return (data ?? []).map(mapHealthRecord);
+}
+
+export async function createHealthRecord(
+  userId: string,
+  type: MetricType,
+  value: number,
+  unit: string,
+  secondaryValue?: number
+): Promise<HealthRecord> {
+  if (!supabase) throw new Error('Supabase not configured');
+  const { data, error } = await supabase
+    .from('health_records')
+    .insert({
+      user_id: userId,
+      type,
+      value,
+      unit,
+      secondary_value: secondaryValue ?? null,
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return mapHealthRecord(data);
+}
+
+export async function deleteHealthRecord(id: string): Promise<void> {
+  if (!supabase) throw new Error('Supabase not configured');
+  const { error } = await supabase
+    .from('health_records')
+    .delete()
+    .eq('id', id);
+
+  if (error) throw error;
+}
+
+// Appointments
+export async function fetchAppointments(): Promise<Appointment[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from('appointments')
+    .select('*')
+    .order('date', { ascending: true });
+
+  if (error) throw error;
+  return (data ?? []).map(mapAppointment);
+}
+
+export async function createAppointment(
+  userId: string,
+  doctorName: string,
+  type: Appointment['type'],
+  date: string,
+  time: string,
+  recurrence: RecurrencePattern = 'none'
+): Promise<Appointment> {
+  if (!supabase) throw new Error('Supabase not configured');
+  const { data, error } = await supabase
+    .from('appointments')
+    .insert({
+      user_id: userId,
+      doctor_name: doctorName,
+      recurrence,
+      type,
+      date,
+      time,
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return mapAppointment(data);
+}
+
+export async function updateAppointmentStatus(
+  id: string,
+  status: Appointment['status']
+): Promise<void> {
+  if (!supabase) throw new Error('Supabase not configured');
+  const { error } = await supabase
+    .from('appointments')
+    .update({ status })
+    .eq('id', id);
+
+  if (error) throw error;
+}
+
+export async function deleteAppointment(id: string): Promise<void> {
+  if (!supabase) throw new Error('Supabase not configured');
+  const { error } = await supabase
+    .from('appointments')
+    .delete()
+    .eq('id', id);
+
+  if (error) throw error;
+}
+
+// Medications
+export async function fetchMedications(): Promise<Medication[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from('medications')
+    .select('*')
+    .order('time', { ascending: true });
+
+  if (error) throw error;
+  return (data ?? []).map(mapMedication);
+}
+
+export async function createMedication(
+  userId: string,
+  name: string,
+  time: string,
+  dosage?: string
+): Promise<Medication> {
+  if (!supabase) throw new Error('Supabase not configured');
+  const { data, error } = await supabase
+    .from('medications')
+    .insert({
+      user_id: userId,
+      name,
+      time,
+      dosage: dosage ?? null,
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return mapMedication(data);
+}
+
+export async function updateMedicationTaken(id: string, takenToday: boolean): Promise<void> {
+  if (!supabase) throw new Error('Supabase not configured');
+  const { error } = await supabase
+    .from('medications')
+    .update({ taken_today: takenToday })
+    .eq('id', id);
+
+  if (error) throw error;
+}
+
+export async function resetMedicationsDaily(): Promise<void> {
+  if (!supabase) throw new Error('Supabase not configured');
+  const { error } = await supabase
+    .from('medications')
+    .update({ taken_today: false })
+    .neq('taken_today', false);
+
+  if (error) throw error;
+}
+
+export async function deleteMedication(id: string): Promise<void> {
+  if (!supabase) throw new Error('Supabase not configured');
+  const { error } = await supabase
+    .from('medications')
+    .delete()
+    .eq('id', id);
+
+  if (error) throw error;
+}
