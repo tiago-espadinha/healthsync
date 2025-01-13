@@ -85,7 +85,7 @@ export function useHealthRecords() {
   const getWeeklyData = useCallback((type: MetricType) => {
     const now = new Date();
     const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    
+
     return records
       .filter(r => r.type === type && new Date(r.recordedAt) >= weekAgo)
       .sort((a, b) => new Date(a.recordedAt).getTime() - new Date(b.recordedAt).getTime())
