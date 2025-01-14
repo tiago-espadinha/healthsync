@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc -b && tsc -p tsconfig.tests.json --noEmit",
-    "test": "npm run typecheck && node --test tests/*.test.ts"
+    "test": "npm run typecheck && node --test tests/*.test.ts && npm run test:lint-compat",
+    "test:lint-compat": "node --test tests/lint-compat.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.107.0",
