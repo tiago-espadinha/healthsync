@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
+import { supabaseConfigurationError } from '../lib/supabase';
 
 interface AuthPageProps {
   onSkip: () => void;
@@ -54,8 +55,8 @@ export function AuthPage({ onSkip }: AuthPageProps) {
 
         <div className="glass-card">
           {!isOnline && (
-            <div className="auth-warning">
-              Supabase is not configured. Add your project URL and anon key to <code>.env</code> to enable cloud sync.
+            <div className="auth-warning" role={supabaseConfigurationError ? 'alert' : undefined}>
+              {supabaseConfigurationError ?? <>Supabase is not configured. Add your project URL and anon key to <code>.env</code> to enable cloud sync.</>}
             </div>
           )}
 
