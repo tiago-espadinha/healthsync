@@ -1,17 +1,12 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { type SymptomEntry, type SymptomSeverity } from '../types';
-import { loadFromStorage, saveToStorage } from '../services/storage';
+import { useAccountCollection } from './useAccountCollection';
 
 export function useSymptoms() {
-  const [symptoms, setSymptoms] = useState<SymptomEntry[]>(() =>
-    loadFromStorage<SymptomEntry>('symptoms')
-  );
-
-  useEffect(() => {
-    saveToStorage('symptoms', symptoms);
-  }, [symptoms]);
+  const { items: symptoms, setItems: setSymptoms, isCurrent } = useAccountCollection<SymptomEntry>('symptoms', true, true);
 
   const addSymptom = useCallback((name: string, severity: SymptomSeverity, notes?: string) => {
+    if (!isCurrent()) return;
     const now = new Date().toISOString();
     const entry: SymptomEntry = {
       id: crypto.randomUUID(),
@@ -23,11 +18,12 @@ export function useSymptoms() {
       updatedAt: now,
     };
     setSymptoms(prev => [entry, ...prev]);
-  }, []);
+  }, [isCurrent, setSymptoms]);
 
   const deleteSymptom = useCallback((id: string) => {
+    if (!isCurrent()) return;
     setSymptoms(prev => prev.filter(s => s.id !== id));
-  }, []);
+  }, [isCurrent, setSymptoms]);
 
   return {
     symptoms,

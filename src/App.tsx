@@ -18,7 +18,7 @@ import { SymptomsPage } from './pages/SymptomsPage';
 import { InsightsPage } from './pages/InsightsPage';
 import { AuthPage } from './pages/AuthPage';
 
-function App() {
+function AccountApp() {
   const { user, loading, signOut } = useAuth();
   const [currentPage, setCurrentPage] = useState<Page>('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
@@ -193,6 +193,12 @@ function App() {
       </div>
     </>
   );
+}
+
+function App() {
+  const { user, loading } = useAuth();
+  // Reset forms, async UI feedback and reminder lifetimes at identity boundaries.
+  return <AccountApp key={loading ? 'loading' : user ? `account:${user.id}` : 'guest'} />;
 }
 
 export default App;

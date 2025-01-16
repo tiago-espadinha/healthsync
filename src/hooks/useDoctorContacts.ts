@@ -1,17 +1,12 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { type DoctorContact } from '../types';
-import { loadFromStorage, saveToStorage } from '../services/storage';
+import { useAccountCollection } from './useAccountCollection';
 
 export function useDoctorContacts() {
-  const [contacts, setContacts] = useState<DoctorContact[]>(() =>
-    loadFromStorage<DoctorContact>('doctorContacts')
-  );
-
-  useEffect(() => {
-    saveToStorage('doctorContacts', contacts);
-  }, [contacts]);
+  const { items: contacts, setItems: setContacts, isCurrent } = useAccountCollection<DoctorContact>('doctorContacts', true, true);
 
   const addContact = useCallback((data: Omit<DoctorContact, 'id' | 'createdAt' | 'updatedAt'>) => {
+    if (!isCurrent()) return;
     const now = new Date().toISOString();
     const contact: DoctorContact = {
       ...data,
@@ -20,19 +15,21 @@ export function useDoctorContacts() {
       updatedAt: now,
     };
     setContacts(prev => [...prev, contact]);
-  }, []);
+  }, [isCurrent, setContacts]);
 
   const deleteContact = useCallback((id: string) => {
+    if (!isCurrent()) return;
     setContacts(prev => prev.filter(c => c.id !== id));
-  }, []);
+  }, [isCurrent, setContacts]);
 
   const updateContact = useCallback((id: string, data: Partial<Omit<DoctorContact, 'id' | 'createdAt' | 'updatedAt'>>) => {
+    if (!isCurrent()) return;
     setContacts(prev =>
       prev.map(c =>
         c.id === id ? { ...c, ...data, updatedAt: new Date().toISOString() } : c
       )
     );
-  }, []);
+  }, [isCurrent, setContacts]);
 
   return {
     contacts,
