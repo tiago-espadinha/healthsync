@@ -9,8 +9,10 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc -b && tsc -p tsconfig.tests.json --noEmit",
-    "test": "npm run typecheck && node --test tests/*.test.ts && npm run test:lint-compat",
-    "test:lint-compat": "node --test tests/lint-compat.test.mjs"
+    "test": "npm run typecheck && node --test tests/*.test.ts && npm run test:records && npm run test:lint-compat && npm run test:accounts",
+    "test:records": "tsx --tsconfig tsconfig.app.json --experimental-test-module-mocks --test tests/healthRecords.test.mjs",
+    "test:lint-compat": "node --test tests/lint-compat.test.mjs",
+    "test:accounts": "tsx --tsconfig tsconfig.app.json --experimental-test-module-mocks --test tests/accountIsolation.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.107.0",
@@ -29,6 +31,8 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
     "globals": "^17.6.0",
+    "jsdom": "^30.1.3",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.72.1",
     "vite": "^8.3.5"

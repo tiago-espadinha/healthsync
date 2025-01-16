@@ -1,36 +1,29 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { type HealthRecord, type MetricType } from '../types';
-import { loadFromStorage, saveToStorage } from '../services/storage';
+import { useAccountCollection } from './useAccountCollection';
+import { saveToStorage } from '../services/storage';
 import { useAuth } from './useAuth';
 import * as api from '../services/supabaseService';
 
 export function useHealthRecords() {
-  const { user, isOnline } = useAuth();
-  const [records, setRecords] = useState<HealthRecord[]>(() =>
-    loadFromStorage<HealthRecord>('healthRecords')
-  );
-  const [syncedUser, setSyncedUser] = useState<typeof user>(null);
-  const syncing = Boolean(user && isOnline && syncedUser !== user);
+  const { user, isOnline, loading } = useAuth();
+  const { items: records, setItems: setRecords, isCurrent } = useAccountCollection<HealthRecord>('healthRecords', false, false);
+  const [syncedScope, setSyncedScope] = useState<typeof setRecords | null>(null);
+  const syncing = Boolean(user && isOnline && syncedScope !== setRecords);
 
   // Derive loading from the current auth user; ignore responses from an old session.
   useEffect(() => {
-    if (!user || !isOnline) return;
+    if (loading || !user || !isOnline) return;
     let active = true;
     api.fetchHealthRecords()
       .then(records => { if (active) setRecords(records); })
       .catch(console.error)
-      .finally(() => { if (active) setSyncedUser(user); });
+      .finally(() => { if (active) setSyncedScope(() => setRecords); });
     return () => { active = false; };
-  }, [user, isOnline]);
-
-  // Persist to localStorage when offline
-  useEffect(() => {
-    if (!user) {
-      saveToStorage('healthRecords', records);
-    }
-  }, [records, user]);
+  }, [user, isOnline, loading, setRecords]);
 
   const addRecord = useCallback(async (type: MetricType, value: number, secondaryValue?: number) => {
+    if (!isCurrent()) return;
     const unitMap: Record<MetricType, string> = {
       weight: 'kg',
       blood_pressure: 'mmHg',
@@ -40,12 +33,9 @@ export function useHealthRecords() {
     };
 
     if (user && isOnline) {
-      try {
-        const record = await api.createHealthRecord(user.id, type, value, unitMap[type], secondaryValue);
-        setRecords(prev => [record, ...prev]);
-      } catch (err) {
-        console.error('Failed to create health record:', err);
-      }
+      const record = await api.createHealthRecord(user.id, type, value, unitMap[type], secondaryValue);
+      if (!isCurrent()) throw new Error('Session changed while saving.');
+      setRecords(prev => [record, ...prev]);
     } else {
       const now = new Date().toISOString();
       const record: HealthRecord = {
@@ -58,11 +48,15 @@ export function useHealthRecords() {
         createdAt: now,
         updatedAt: now,
       };
-      setRecords(prev => [record, ...prev]);
+      const nextRecords = [record, ...records];
+      // Do not publish a guest record until its durable write succeeds.
+      if (!user) saveToStorage('healthRecords', nextRecords);
+      setRecords(nextRecords);
     }
-  }, [user, isOnline]);
+  }, [user, isOnline, records, setRecords, isCurrent]);
 
   const deleteRecord = useCallback(async (id: string) => {
+    if (!isCurrent()) return;
     if (user && isOnline) {
       try {
         await api.deleteHealthRecord(id);
@@ -71,8 +65,17 @@ export function useHealthRecords() {
         return;
       }
     }
+    const nextRecords = records.filter(r => r.id !== id);
+    if (!user) {
+      try {
+        saveToStorage('healthRecords', nextRecords);
+      } catch (err) {
+        console.error('Failed to delete local health record:', err);
+        return;
+      }
+    }
     setRecords(prev => prev.filter(r => r.id !== id));
-  }, [user, isOnline]);
+  }, [user, isOnline, records, setRecords, isCurrent]);
 
   const getLatestByType = useCallback((type: MetricType): HealthRecord | undefined => {
     return records.find(r => r.type === type);

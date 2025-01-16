@@ -1,30 +1,24 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { type Appointment, type RecurrencePattern } from '../types';
-import { loadFromStorage, saveToStorage } from '../services/storage';
+import { useAccountCollection } from './useAccountCollection';
 import { useAuth } from './useAuth';
 import * as api from '../services/supabaseService';
 
 export function useAppointments() {
-  const { user, isOnline } = useAuth();
-  const [appointments, setAppointments] = useState<Appointment[]>(() =>
-    loadFromStorage<Appointment>('appointments')
-  );
+  const { user, isOnline, loading } = useAuth();
+  const { items: appointments, setItems: setAppointments, isCurrent } = useAccountCollection<Appointment>('appointments', false, true);
 
   // Sync from Supabase when user logs in
   useEffect(() => {
+    if (loading) return;
     if (user && isOnline) {
+      let active = true;
       api.fetchAppointments()
-        .then(setAppointments)
+        .then(rows => { if (active) setAppointments(rows); })
         .catch(console.error);
+      return () => { active = false; };
     }
-  }, [user, isOnline]);
-
-  // Persist to localStorage when offline
-  useEffect(() => {
-    if (!user) {
-      saveToStorage('appointments', appointments);
-    }
-  }, [appointments, user]);
+  }, [user, isOnline, loading, setAppointments]);
 
   const addAppointment = useCallback(async (
     doctorName: string,
@@ -33,6 +27,7 @@ export function useAppointments() {
     time: string,
     recurrence: RecurrencePattern = 'none'
   ) => {
+    if (!isCurrent()) return;
     if (user && isOnline) {
       try {
         const appointment = await api.createAppointment(user.id, doctorName, type, date, time, recurrence);
@@ -55,9 +50,10 @@ export function useAppointments() {
       };
       setAppointments(prev => [...prev, appointment]);
     }
-  }, [user, isOnline]);
+  }, [user, isOnline, setAppointments, isCurrent]);
 
   const deleteAppointment = useCallback(async (id: string) => {
+    if (!isCurrent()) return;
     if (user && isOnline) {
       try {
         await api.deleteAppointment(id);
@@ -67,9 +63,10 @@ export function useAppointments() {
       }
     }
     setAppointments(prev => prev.filter(a => a.id !== id));
-  }, [user, isOnline]);
+  }, [user, isOnline, setAppointments, isCurrent]);
 
   const updateStatus = useCallback(async (id: string, status: Appointment['status']) => {
+    if (!isCurrent()) return;
     if (user && isOnline) {
       try {
         await api.updateAppointmentStatus(id, status);
@@ -83,7 +80,7 @@ export function useAppointments() {
         a.id === id ? { ...a, status, updatedAt: new Date().toISOString() } : a
       )
     );
-  }, [user, isOnline]);
+  }, [user, isOnline, setAppointments, isCurrent]);
 
   const getUpcoming = useCallback((): Appointment[] => {
     const now = new Date();
