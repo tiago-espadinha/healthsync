@@ -5,7 +5,7 @@ import { AppointmentList } from '../components/AppointmentList';
 import { MedicationList } from '../components/MedicationList';
 import { DashboardSummary } from '../components/DashboardSummary';
 import { HealthRecord, Appointment, Medication, RecurrencePattern } from '../types';
-import { generateHealthReport } from '../utils/reportGenerator';
+import { useEffect, useRef, useState } from 'react';
 
 interface DashboardPageProps {
   records: HealthRecord[];
@@ -34,6 +34,31 @@ export function DashboardPage({
   onDeleteMedication,
   upcomingAppointments,
 }: DashboardPageProps) {
+  const [reportPending, setReportPending] = useState(false);
+  const [reportError, setReportError] = useState('');
+  const reportBusy = useRef(false);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+  const exportReport = async () => {
+    if (reportBusy.current) return;
+    reportBusy.current = true;
+    setReportPending(true);
+    setReportError('');
+    try {
+      const { generateHealthReport } = await import('../utils/reportGenerator');
+      // Navigation/account changes unmount this view; do not export its stale data.
+      if (active.current) generateHealthReport({ records, appointments, medications });
+    } catch {
+      if (active.current) setReportError('Could not prepare your report. Reload and try again.');
+    } finally {
+      reportBusy.current = false;
+      if (active.current) setReportPending(false);
+    }
+  };
+
   const heartRate = getLatestByType('heart_rate');
   const bp = getLatestByType('blood_pressure');
   const sleep = getLatestByType('sleep');
@@ -48,12 +73,16 @@ export function DashboardPage({
       <div className="flex-between mt-6 mb-4">
         <span></span>
         <button
-          onClick={() => generateHealthReport({ records, appointments, medications })}
+          onClick={exportReport}
+          disabled={reportPending}
+          aria-busy={reportPending}
           className="btn-outline"
         >
-          📄 Export PDF Report
+          {reportPending ? 'Preparing report…' : '📄 Export PDF Report'}
         </button>
       </div>
+
+      {reportError && <div role="alert" className="auth-error">{reportError}</div>}
 
       <div className="metrics-grid">
         <MetricCard
