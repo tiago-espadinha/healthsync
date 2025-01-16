@@ -6,7 +6,7 @@ import { HealthRecord, MetricType, METRIC_CONFIG } from '../types';
 
 interface MetricsPageProps {
   records: HealthRecord[];
-  onAddRecord: (type: MetricType, value: number, secondaryValue?: number) => void;
+  onAddRecord: (type: MetricType, value: number, secondaryValue?: number) => Promise<void>;
   onDeleteRecord: (id: string) => void;
   getWeeklyData: (type: MetricType) => { date: string; value: number }[];
   searchQuery?: string;

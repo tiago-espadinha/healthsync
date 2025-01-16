@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc -b && tsc -p tsconfig.tests.json --noEmit",
-    "test": "npm run typecheck && node --test tests/*.test.ts && npm run test:lint-compat && npm run test:accounts",
+    "test": "npm run typecheck && node --test tests/*.test.ts && npm run test:records && npm run test:lint-compat && npm run test:accounts",
+    "test:records": "tsx --tsconfig tsconfig.app.json --experimental-test-module-mocks --test tests/healthRecords.test.mjs",
     "test:lint-compat": "node --test tests/lint-compat.test.mjs",
     "test:accounts": "tsx --tsconfig tsconfig.app.json --experimental-test-module-mocks --test tests/accountIsolation.test.mjs"
   },
