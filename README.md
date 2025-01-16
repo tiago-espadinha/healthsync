@@ -7,7 +7,8 @@ Authenticated end-to-end behavior and production deployment are not yet verified
 
 ## Local setup
 
-Use Node.js 22.18 or newer for the TypeScript test runner.
+Verified locally with Node 26.7.0. The DOM tests use experimental Node module
+mocking and have not been validated on other Node versions.
 
 ```sh
 npm ci
@@ -34,12 +35,12 @@ npm run preview
 
 `typecheck` checks application code and compile-only Supabase query contracts,
 including expected rejection of unknown tables, invalid inserts and recurrence values.
-`test` additionally runs four database-to-application mapping regressions using
-synthetic fixtures. These checks do not prove live authentication, RLS isolation,
+`test` additionally runs database mapping, record submission, account isolation and
+lint-toolchain regressions using synthetic fixtures. These checks do not prove live authentication, RLS isolation,
 browser journeys or deployment readiness.
 
 The production build currently emits a bundle-size warning. It builds successfully;
-route/report code splitting and performance measurements remain follow-up work.
+PDF generation already loads on demand; further route splitting remains follow-up work.
 
 ## Optional Supabase setup
 
@@ -59,3 +60,14 @@ If Vite reports ENOSPC for file watchers, the machine's watcher quota is exhaust
 A temporary Linux/macOS workaround is `CHOKIDAR_USEPOLLING=1 npm run dev`; polling
 uses more resources. This does not require changing system-wide kernel settings.
 The built application can also be inspected with `npm run preview`.
+
+## Account and browser-local data
+
+Switching accounts resets visible data and forms. Guest records stay guest-only and are
+not imported into accounts. Symptoms and doctor contacts are stored in the browser,
+separately per account, and are not synchronized to Supabase. Local storage is not
+encrypted.
+
+## License
+
+[MIT](LICENSE). Third-party terms are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
