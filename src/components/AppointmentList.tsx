@@ -61,6 +61,7 @@ export function AppointmentList({ appointments, onDelete, onUpdateStatus }: Appo
                 value={apt.status}
                 onChange={(e) => onUpdateStatus(apt.id, e.target.value as Appointment['status'])}
                 className="status-select"
+                aria-label={`Status of appointment with ${apt.doctorName}`}
               >
                 <option value="scheduled">Scheduled</option>
                 <option value="confirmed">Confirmed</option>

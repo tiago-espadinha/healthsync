@@ -38,6 +38,7 @@ export function AppointmentForm({ onSubmit }: AppointmentFormProps) {
           value={type}
           onChange={(e) => setType(e.target.value as Appointment['type'])}
           className="glass-input"
+          aria-label="Appointment type"
         >
           {APPOINTMENT_TYPES.map(t => (
             <option key={t} value={t}>
@@ -51,6 +52,7 @@ export function AppointmentForm({ onSubmit }: AppointmentFormProps) {
           value={date}
           onChange={(e) => setDate(e.target.value)}
           className="glass-input"
+          aria-label="Appointment date"
           required
         />
         <input
@@ -58,6 +60,7 @@ export function AppointmentForm({ onSubmit }: AppointmentFormProps) {
           value={time}
           onChange={(e) => setTime(e.target.value)}
           className="glass-input"
+          aria-label="Appointment time"
           required
         />
         <select

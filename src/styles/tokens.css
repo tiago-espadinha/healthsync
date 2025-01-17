@@ -3,6 +3,8 @@
   --color-card: rgba(255, 255, 255, 0.08);
   --color-border: rgba(255, 255, 255, 0.12);
   --color-primary: #3b82f6;
+  /* Behind white text: --color-primary alone is below 4.5:1. */
+  --color-primary-strong: #2563eb;
   --color-secondary: #14b8a6;
   --color-danger: #ef4444;
   --color-success: #22c55e;
