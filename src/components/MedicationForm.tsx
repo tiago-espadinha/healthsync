@@ -35,6 +35,7 @@ export function MedicationForm({ onSubmit }: MedicationFormProps) {
           value={time}
           onChange={(e) => setTime(e.target.value)}
           className="glass-input"
+          aria-label="Time to take"
           required
         />
         <input
