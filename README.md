@@ -81,6 +81,10 @@ not imported into accounts. Symptoms and doctor contacts are stored in the brows
 separately per account, and are not synchronized to Supabase. Local storage is not
 encrypted.
 
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md): data flow, storage, trust boundaries and failure behaviour.
+
 ## License
 
 [MIT](LICENSE). Third-party terms are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
