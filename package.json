@@ -10,6 +10,9 @@
     "preview": "vite preview",
     "typecheck": "tsc -b && tsc -p tsconfig.tests.json --noEmit",
     "test": "npm run typecheck && node --test tests/*.test.ts && npm run test:records && npm run test:lint-compat && npm run test:accounts",
+    "test:a11y": "playwright test --project=a11y",
+    "test:e2e": "playwright test --project=e2e",
+    "test:journeys": "playwright test --project=journeys",
     "test:records": "tsx --tsconfig tsconfig.app.json --experimental-test-module-mocks --test tests/healthRecords.test.mjs",
     "test:lint-compat": "node --test tests/lint-compat.test.mjs",
     "test:accounts": "tsx --tsconfig tsconfig.app.json --experimental-test-module-mocks --test tests/accountIsolation.test.mjs"
@@ -22,7 +25,9 @@
     "recharts": "^3.8.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.12.3",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
