@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added browser tests: a guest journey, axe scans in both themes and layout screenshots.
+- Named the appointment and medication date, time, type and status controls for screen
+  readers, and raised the contrast of the calendar's current day, the active mobile
+  navigation item and the skip link.
+- Fixed the unreadable active and hovered sidebar items in light mode.
 - Isolated data and forms between guest and signed-in accounts; late responses from a
   previous account are ignored.
 - Health records are saved before the form clears, with retry feedback, duplicate
