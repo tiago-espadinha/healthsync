@@ -33,11 +33,24 @@ npm run build
 npm run preview
 ```
 
+Browser tests run in Chromium against a guest-only build. Install the browser once with
+`npx playwright install chromium`.
+
+```sh
+npm run test:journeys  # guest start: log a reading, tick a dose, reload
+npm run test:a11y      # axe on every screen, light and dark, phone and desktop
+npm run test:e2e       # screenshots at 375, 768 and 1280 px, controls kept on screen
+```
+
+axe cannot judge contrast for text over gradients or translucent cards, which is most
+of the current interface, so a passing scan is not a contrast audit.
+
 `typecheck` checks application code and compile-only Supabase query contracts,
 including expected rejection of unknown tables, invalid inserts and recurrence values.
 `test` additionally runs database mapping, record submission, account isolation and
-lint-toolchain regressions using synthetic fixtures. These checks do not prove live authentication, RLS isolation,
-browser journeys or deployment readiness.
+lint-toolchain regressions using synthetic fixtures. None of these checks prove live
+authentication, RLS isolation or deployment readiness. Some Dashboard and Appointments
+controls are still cut off at 375 px; the layout test lists both screens as known defects.
 
 The production build currently emits a bundle-size warning. It builds successfully;
 PDF generation already loads on demand; further route splitting remains follow-up work.
