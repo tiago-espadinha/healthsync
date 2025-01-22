@@ -5,26 +5,37 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/ng.mjs build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "typecheck": "tsc -b && tsc -p tsconfig.tests.json --noEmit",
-    "test": "npm run typecheck && node --test tests/*.test.ts && npm run test:records && npm run test:lint-compat && npm run test:accounts",
+    "typecheck": "tsc -b && tsc -p tsconfig.tests.json --noEmit && ngc -p ng/tsconfig.app.json --noEmit && tsc -p ng/tsconfig.spec.json --noEmit",
+    "test": "npm run typecheck && node --test tests/*.test.ts && npm run test:records && npm run test:lint-compat && npm run test:accounts && npm run test:ng",
     "test:a11y": "playwright test --project=a11y",
     "test:e2e": "playwright test --project=e2e",
     "test:journeys": "playwright test --project=journeys",
     "test:records": "tsx --tsconfig tsconfig.app.json --experimental-test-module-mocks --test tests/healthRecords.test.mjs",
     "test:lint-compat": "node --test tests/lint-compat.test.mjs",
-    "test:accounts": "tsx --tsconfig tsconfig.app.json --experimental-test-module-mocks --test tests/accountIsolation.test.mjs"
+    "test:accounts": "tsx --tsconfig tsconfig.app.json --experimental-test-module-mocks --test tests/accountIsolation.test.mjs",
+    "dev:ng": "node scripts/ng.mjs serve",
+    "test:ng": "ng test --watch=false"
   },
   "dependencies": {
+    "@angular/common": "~22.3.4",
+    "@angular/compiler": "~22.3.4",
+    "@angular/core": "~22.3.4",
+    "@angular/platform-browser": "~22.3.4",
     "@supabase/supabase-js": "^2.107.0",
     "jspdf": "^4.2.1",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
-    "recharts": "^3.8.1"
+    "recharts": "^3.8.1",
+    "rxjs": "^7.8.2",
+    "tslib": "2.8.1"
   },
   "devDependencies": {
+    "@angular/build": "~22.3.2",
+    "@angular/cli": "~22.3.2",
+    "@angular/compiler-cli": "~22.3.4",
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
@@ -32,6 +43,7 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
+    "angular-eslint": "^22.9.0",
     "eslint": "^10.14.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
@@ -40,7 +52,8 @@
     "tsx": "^4.23.15",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.72.1",
-    "vite": "^8.3.5"
+    "vite": "^8.3.5",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "eslint": {
@@ -53,5 +66,8 @@
       "minimatch": "11.0.26"
     }
   },
-  "license": "MIT"
+  "license": "MIT",
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  }
 }
