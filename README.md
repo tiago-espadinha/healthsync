@@ -1,18 +1,20 @@
 # HealthSync
 
-A React and TypeScript health-tracking prototype with a guest mode backed by browser
+A React and TypeScript health-tracking prototype, moving to Angular, with a guest mode backed by browser
 local storage and an optional Supabase connection. The interface covers metrics,
 appointments, medications, symptoms, contacts, insights and PDF report preparation.
+The Angular app in `ng/` is so far a placeholder that shares the data code in `src/`.
 Authenticated end-to-end behavior and production deployment are not yet verified.
 
 ## Local setup
 
-Verified locally with Node 26.7.0. The DOM tests use experimental Node module
-mocking and have not been validated on other Node versions.
+Needs Node 22.22.3+, 24.15+ or 26+; verified locally with Node 26.7.0 only. The DOM
+tests use experimental Node module mocking.
 
 ```sh
 npm ci
-npm run dev
+npm run dev      # React app
+npm run dev:ng   # Angular app
 ```
 
 Install from the checked-in lockfile on the current OS. Do not copy node_modules
@@ -45,9 +47,12 @@ npm run test:e2e       # screenshots at 375, 768 and 1280 px, controls kept on s
 axe cannot judge contrast for text over gradients or translucent cards, which is most
 of the current interface, so a passing scan is not a contrast audit.
 
+`build` writes the React app to `dist/` and the Angular app to `dist-ng/`. Browser tests
+cover the React app only.
+
 `typecheck` checks application code and compile-only Supabase query contracts,
 including expected rejection of unknown tables, invalid inserts and recurrence values.
-`test` additionally runs database mapping, record submission, account isolation and
+`test` additionally runs the Angular unit tests, database mapping, record submission, account isolation and
 lint-toolchain regressions using synthetic fixtures. None of these checks prove live
 authentication, RLS isolation or deployment readiness. Some Dashboard and Appointments
 controls are still cut off at 375 px; the layout test lists both screens as known defects.
