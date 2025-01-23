@@ -15,6 +15,9 @@ pages and components
 ## Stack and runtime
 
 - React and TypeScript, built with Vite. Charts use Recharts; the PDF report uses jsPDF.
+- The app is moving to Angular. `ng/` holds a zoneless placeholder shell, built with the
+  Angular CLI. It uses `src/lib/supabase.ts` and type-checks the rest of `src/lib/`,
+  `src/services/`, `src/utils/` and `src/types.ts` unchanged. The rest of this document describes the React app.
 - npm with a committed lockfile.
 - Entry point: `src/main.tsx` mounts the theme and auth providers around `src/App.tsx`.
 - Screens are switched by state in `App.tsx`; they have no URLs.
@@ -66,10 +69,11 @@ previous rows before rendering. Responses that arrive for an earlier session are
 
 `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, both optional and read at build time.
 See `.env.example`.
+The Angular build gets them from `scripts/ng.mjs`, which reads them the way Vite does.
 
 ## Testing
 
-`npm test` covers mapping, record submission, account isolation and the lint toolchain.
+`npm test` covers the Angular shell, mapping, record submission, account isolation and the lint toolchain.
 Playwright covers the guest journey, axe scans and layout in a guest-only build. The
 [README](../README.md#checks) lists the commands and their limits. Live authentication,
 row level security and deployment are not tested.

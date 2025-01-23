@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added an Angular workspace next to the React app, sharing its data code; the minimum
+  Node version is now 22.22.3.
 - Added browser tests: a guest journey, axe scans in both themes and layout screenshots.
 - Named the appointment and medication date, time, type and status controls for screen
   readers, and raised the contrast of the calendar's current day, the active mobile
