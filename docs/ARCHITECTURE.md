@@ -15,9 +15,10 @@ pages and components
 ## Stack and runtime
 
 - React and TypeScript, built with Vite. Charts use Recharts; the PDF report uses jsPDF.
-- The app is moving to Angular. `ng/` holds a zoneless placeholder shell, built with the
-  Angular CLI. It uses `src/lib/supabase.ts` and type-checks the rest of `src/lib/`,
-  `src/services/`, `src/utils/` and `src/types.ts` unchanged. The rest of this document describes the React app.
+- The app is moving to Angular. `ng/` holds a zoneless placeholder screen, built with the
+  Angular CLI, and the data services in `ng/app/data/`, which no screen uses yet. Both share
+  `src/lib/`, `src/services/`, `src/utils/` and `src/types.ts`. Apart from
+  [Angular data services](#angular-data-services), this document describes the React app.
 - npm with a committed lockfile.
 - Entry point: `src/main.tsx` mounts the theme and auth providers around `src/App.tsx`.
 - Screens are switched by state in `App.tsx`; they have no URLs.
@@ -39,6 +40,18 @@ One hook per collection in `src/hooks/` chooses where its data lives.
 
 When the signed-in user changes, `App` remounts and `useAccountCollection` drops the
 previous rows before rendering. Responses that arrive for an earlier session are ignored.
+
+## Angular data services
+
+- `Auth` holds the user and an identity object that is replaced on every account change.
+- `AccountData.session` is derived from that identity and holds the five collections. An
+  old session ignores late responses and rejects further changes.
+- A change is saved before it is shown, and a failed save rejects. Unreadable local data is
+  left in place, and that collection reports an error and refuses changes.
+- `Reminders` follows the current session. Guest reminders start once guest mode is chosen.
+
+The storage keys are the ones the React app uses. Two open tabs still overwrite each
+other's local changes.
 
 ## Database
 
@@ -73,7 +86,7 @@ The Angular build gets them from `scripts/ng.mjs`, which reads them the way Vite
 
 ## Testing
 
-`npm test` covers the Angular shell, mapping, record submission, account isolation and the lint toolchain.
+`npm test` covers the Angular shell and data services, mapping, record submission, account isolation and the lint toolchain.
 Playwright covers the guest journey, axe scans and layout in a guest-only build. The
 [README](../README.md#checks) lists the commands and their limits. Live authentication,
 row level security and deployment are not tested.
