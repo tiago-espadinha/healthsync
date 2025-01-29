@@ -1,0 +1,375 @@
+import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { STORAGE_KEYS } from '../../../src/services/storage';
+import { AccountData, DATA_API } from './account-data';
+import { AUTH_CLIENT } from './auth';
+import type { DataApi } from './collections';
+import { deferred, fakeAuth } from './fake-auth';
+
+const flush = () => new Promise((done) => setTimeout(done));
+
+const item = (id: string) => ({
+  id,
+  type: 'heart_rate',
+  value: 72,
+  unit: 'BPM',
+  name: 'Synthetic',
+  time: '12:00',
+  date: '2026-01-01',
+  status: 'scheduled',
+  takenToday: true,
+  recordedAt: '2026-01-01T12:00:00Z',
+});
+
+function fakeApi() {
+  return {
+    fetchHealthRecords: vi.fn(async (): Promise<unknown[]> => []),
+    createHealthRecord: vi.fn(async (): Promise<unknown> => item('created')),
+    deleteHealthRecord: vi.fn(async (): Promise<void> => undefined),
+    fetchAppointments: vi.fn(async (): Promise<unknown[]> => []),
+    createAppointment: vi.fn(async (): Promise<unknown> => item('created')),
+    updateAppointmentStatus: vi.fn(async (): Promise<void> => undefined),
+    deleteAppointment: vi.fn(async (): Promise<void> => undefined),
+    fetchMedications: vi.fn(async (): Promise<unknown[]> => []),
+    createMedication: vi.fn(async (): Promise<unknown> => item('created')),
+    updateMedicationTaken: vi.fn(async (): Promise<void> => undefined),
+    resetMedicationsDaily: vi.fn(async (): Promise<void> => undefined),
+    deleteMedication: vi.fn(async (): Promise<void> => undefined),
+  };
+}
+
+let fake: ReturnType<typeof fakeAuth>;
+let api: ReturnType<typeof fakeApi>;
+
+function setUp({ guestOnly = false } = {}) {
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: AUTH_CLIENT, useValue: guestOnly ? null : fake.asClient },
+      { provide: DATA_API, useValue: api as unknown as DataApi },
+    ],
+  });
+  return TestBed.inject(AccountData);
+}
+
+/** Lets effects run and resolved requests settle. */
+async function settle() {
+  TestBed.tick();
+  await flush();
+}
+
+async function signIn(id: string | null) {
+  fake.emit(id);
+  await settle();
+}
+
+const ids = (rows: readonly { id: string }[]) => rows.map((row) => row.id);
+const seed = (key: string, ...rows: string[]) => localStorage.setItem(key, JSON.stringify(rows.map(item)));
+
+beforeEach(() => {
+  localStorage.clear();
+  fake = fakeAuth();
+  api = fakeApi();
+});
+
+const resources = [
+  {
+    name: 'healthRecords',
+    fetch: 'fetchHealthRecords',
+    create: 'createHealthRecord',
+    add: (data: AccountData) => data.session().healthRecords.add('heart_rate', 72),
+  },
+  {
+    name: 'appointments',
+    fetch: 'fetchAppointments',
+    create: 'createAppointment',
+    add: (data: AccountData) => data.session().appointments.add('Synthetic clinician', 'general', '2026-01-01', '12:00'),
+  },
+  {
+    name: 'medications',
+    fetch: 'fetchMedications',
+    create: 'createMedication',
+    add: (data: AccountData) => data.session().medications.add('Synthetic medication', '12:00'),
+  },
+] as const;
+
+describe.each(resources)('$name isolation', ({ name, fetch, create, add }) => {
+  const rows = (data: AccountData) => ids(data.session()[name].items());
+
+  it('never returns guest or prior-account rows after a change of account', async () => {
+    seed(STORAGE_KEYS[name], 'guest');
+    const data = setUp();
+    await signIn(null);
+    expect(rows(data)).toEqual(['guest']);
+
+    api[fetch].mockResolvedValue([item('A')]);
+    fake.emit('A');
+    // Read before any effect runs.
+    expect(rows(data)).toEqual([]);
+    await settle();
+    expect(rows(data)).toEqual(['A']);
+
+    const pending = deferred<unknown[]>();
+    api[fetch].mockReturnValue(pending.promise);
+    fake.emit('B');
+    expect(rows(data)).toEqual([]);
+    await settle();
+    pending.resolve([item('B')]);
+    await settle();
+    expect(rows(data)).toEqual(['B']);
+  });
+
+  it('restores guest rows on sign-out without storing account rows', async () => {
+    seed(STORAGE_KEYS[name], 'guest');
+    const stored = localStorage.getItem(STORAGE_KEYS[name]);
+    api[fetch].mockResolvedValue([item('A')]);
+    const data = setUp();
+    await signIn('A');
+
+    await signIn(null);
+
+    expect(rows(data)).toEqual(['guest']);
+    expect(localStorage.getItem(STORAGE_KEYS[name])).toBe(stored);
+    expect(localStorage.length).toBe(1);
+  });
+
+  it('drops a fetch from A that resolves after switching to B', async () => {
+    const a = deferred<unknown[]>();
+    api[fetch].mockReturnValueOnce(a.promise).mockResolvedValue([item('B')]);
+    const data = setUp();
+    await signIn('A');
+    await signIn('B');
+
+    a.resolve([item('A')]);
+    await settle();
+
+    expect(rows(data)).toEqual(['B']);
+  });
+
+  it('drops a late save in guest mode or in a new login of the same account', async () => {
+    const pending = deferred<unknown>();
+    api[create].mockReturnValue(pending.promise);
+    const data = setUp();
+    await signIn('A');
+    const saving = add(data);
+
+    // No read or effect between sign-out and sign-in: it must still be a new session.
+    api[fetch].mockResolvedValue([item('new-login')]);
+    fake.emit(null);
+    fake.emit('A');
+    await settle();
+    pending.resolve(item('old-save'));
+    await expect(saving).rejects.toThrow('session changed');
+
+    expect(rows(data)).toEqual(['new-login']);
+    expect(localStorage.length).toBe(0);
+  });
+});
+
+it('exposes and fetches nothing while auth is loading', async () => {
+  seed(STORAGE_KEYS.healthRecords, 'guest');
+  seed(STORAGE_KEYS.medications, 'guest');
+  const data = setUp();
+  await settle();
+
+  await expect(data.session().medications.add('Synthetic', '12:00')).rejects.toThrow('session changed');
+
+  expect(data.session().healthRecords.items()).toEqual([]);
+  expect(data.session().medications.items()).toEqual([]);
+  expect(api.fetchHealthRecords).not.toHaveBeenCalled();
+  expect(ids(JSON.parse(localStorage.getItem(STORAGE_KEYS.medications)!))).toEqual(['guest']);
+});
+
+const localResources = [
+  { name: 'symptoms', add: (data: AccountData) => data.session().symptoms.add('Synthetic symptom', 'mild') },
+  {
+    name: 'contacts',
+    add: (data: AccountData) =>
+      data.session().contacts.add({ name: 'Synthetic contact', specialty: 'General', phone: '000' }),
+  },
+] as const;
+
+describe.each(localResources)('$name isolation', ({ name, add }) => {
+  it('keeps local rows apart for guest and each account, across a restart', async () => {
+    let data = setUp();
+    const rows = () => ids(data.session()[name].items());
+    await signIn(null);
+    await add(data);
+    const [guestId] = rows();
+
+    await signIn('A');
+    expect(rows()).toEqual([]);
+    await add(data);
+    const [aId] = rows();
+    await signIn('B');
+    expect(rows()).toEqual([]);
+    await signIn('A');
+    expect(rows()).toEqual([aId]);
+
+    TestBed.resetTestingModule();
+    fake = fakeAuth();
+    data = setUp();
+    await signIn('A');
+    expect(rows()).toEqual([aId]);
+    await signIn(null);
+    expect(rows()).toEqual([guestId]);
+  });
+});
+
+const mutations = [
+  { api: 'deleteHealthRecord', run: (s: Session) => () => s.healthRecords.remove('shared') },
+  { api: 'deleteAppointment', run: (s: Session) => () => s.appointments.remove('shared') },
+  { api: 'updateAppointmentStatus', run: (s: Session) => () => s.appointments.setStatus('shared', 'completed') },
+  { api: 'deleteMedication', run: (s: Session) => () => s.medications.remove('shared') },
+  { api: 'updateMedicationTaken', run: (s: Session) => () => s.medications.toggleTaken('shared') },
+  { api: 'resetMedicationsDaily', run: (s: Session) => () => s.medications.resetDaily() },
+] as const;
+
+type Session = ReturnType<AccountData['session']>;
+
+describe.each(mutations)('$api', ({ api: name, run }) => {
+  it.each([['B'], ['A']])('when late, or retried from an old session, cannot change account %s', async (next) => {
+    for (const fetch of [api.fetchHealthRecords, api.fetchAppointments, api.fetchMedications]) {
+      fetch.mockResolvedValue([item('shared')]);
+    }
+    const pending = deferred<void>();
+    api[name].mockReturnValue(pending.promise);
+    const data = setUp();
+    await signIn('A');
+    const retained = run(data.session());
+    const running = retained();
+
+    await signIn(null);
+    await signIn(next);
+    const session = data.session();
+    const snapshot = () =>
+      structuredClone([session.healthRecords.items(), session.appointments.items(), session.medications.items()]);
+    const expected = snapshot();
+    pending.resolve();
+    await expect(running).rejects.toThrow('session changed');
+    await expect(retained()).rejects.toThrow('session changed');
+
+    expect(api[name]).toHaveBeenCalledTimes(1);
+    expect(snapshot()).toEqual(expected);
+  });
+});
+
+describe('device storage', () => {
+  it('loads what the React app saved, without rewriting it', async () => {
+    const saved = {
+      healthsync_health_records: 'record',
+      healthsync_appointments: 'appointment',
+      healthsync_medications: 'medication',
+      healthsync_doctor_contacts: 'contact',
+      healthsync_symptoms: 'symptom',
+    };
+    for (const [key, id] of Object.entries(saved)) seed(key, id);
+    const before = { ...localStorage };
+
+    const data = setUp({ guestOnly: true });
+    await settle();
+
+    const s = data.session();
+    expect([s.healthRecords, s.appointments, s.medications, s.contacts, s.symptoms].flatMap((c) => ids(c.items()))).toEqual(
+      Object.values(saved),
+    );
+    expect({ ...localStorage }).toEqual(before);
+  });
+
+  it("loads a signed-in user's local symptoms and contacts under their own key", async () => {
+    seed('healthsync_symptoms:account:user%2F1', 'symptom');
+    seed('healthsync_doctor_contacts:account:user%2F1', 'contact');
+    const data = setUp();
+
+    await signIn('user/1');
+
+    expect(ids(data.session().symptoms.items())).toEqual(['symptom']);
+    expect(ids(data.session().contacts.items())).toEqual(['contact']);
+  });
+
+  it.each(['{bad', '{}', 'null'])('keeps unreadable data (%s) and reports it', async (raw) => {
+    localStorage.setItem(STORAGE_KEYS.medications, raw);
+    const data = setUp({ guestOnly: true });
+    await settle();
+    const { medications } = data.session();
+
+    expect(medications.items()).toEqual([]);
+    expect(medications.error()).toContain('could not be read');
+    await expect(medications.add('Synthetic', '12:00')).rejects.toThrow();
+    expect(localStorage.getItem(STORAGE_KEYS.medications)).toBe(raw);
+  });
+
+  it('publishes nothing when the write fails', async () => {
+    seed(STORAGE_KEYS.medications, 'kept');
+    const data = setUp({ guestOnly: true });
+    const { medications } = data.session();
+    const before = medications.items();
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+
+    for (const change of [
+      () => medications.add('Synthetic', '12:00'),
+      () => medications.remove('kept'),
+      () => medications.toggleTaken('kept'),
+      () => medications.resetDaily(),
+    ]) {
+      await expect(change()).rejects.toThrow('quota');
+    }
+
+    expect(medications.items()).toBe(before);
+    write.mockRestore();
+  });
+
+  it('keeps both of two changes made back to back', async () => {
+    const data = setUp({ guestOnly: true });
+    const { healthRecords } = data.session();
+
+    await Promise.all([healthRecords.add('weight', 70), healthRecords.add('steps', 10)]);
+
+    expect(healthRecords.items().map((r) => r.type)).toEqual(['steps', 'weight']);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.healthRecords)!)).toEqual(healthRecords.items());
+  });
+});
+
+describe('server collections', () => {
+  it('rejects a failed save and leaves the rows alone', async () => {
+    api.fetchMedications.mockResolvedValue([item('A')]);
+    api.createMedication.mockRejectedValue(new Error('denied'));
+    const data = setUp();
+    await signIn('A');
+    const { medications } = data.session();
+
+    await expect(medications.add('Synthetic', '12:00')).rejects.toThrow('denied');
+
+    expect(ids(medications.items())).toEqual(['A']);
+  });
+
+  it('reports a failed load and recovers on retry', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    api.fetchAppointments.mockRejectedValueOnce(new Error('offline')).mockResolvedValue([item('A')]);
+    const data = setUp();
+    await signIn('A');
+    const { appointments } = data.session();
+    expect(appointments.error()).toBe('Could not load your data.');
+    expect(appointments.loading()).toBe(false);
+
+    await appointments.load();
+
+    expect(appointments.error()).toBeNull();
+    expect(ids(appointments.items())).toEqual(['A']);
+  });
+
+  it('reloads when a change was made during the load', async () => {
+    const stale = deferred<unknown[]>();
+    api.fetchMedications.mockReturnValueOnce(stale.promise).mockResolvedValue([item('old'), item('created')]);
+    const data = setUp();
+    await signIn('A');
+    const { medications } = data.session();
+
+    await medications.add('Synthetic', '12:00');
+    stale.resolve([item('old')]);
+    await settle();
+
+    expect(ids(medications.items())).toEqual(['old', 'created']);
+  });
+});

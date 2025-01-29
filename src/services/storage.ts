@@ -15,6 +15,15 @@ export function loadFromStorage<T>(key: keyof typeof STORAGE_KEYS, accountId?: s
   }
 }
 
+/** Like `loadFromStorage`, but throws on unreadable data, so a caller can avoid overwriting it. */
+export function readFromStorage<T>(key: keyof typeof STORAGE_KEYS, accountId?: string): T[] {
+  const data = localStorage.getItem(storageKey(key, accountId));
+  if (data === null) return [];
+  const rows: unknown = JSON.parse(data);
+  if (!Array.isArray(rows)) throw new Error('Stored data is not a list.');
+  return rows as T[];
+}
+
 export function saveToStorage<T>(key: keyof typeof STORAGE_KEYS, data: T[], accountId?: string): void {
   localStorage.setItem(storageKey(key, accountId), JSON.stringify(data));
 }
