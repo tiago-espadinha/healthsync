@@ -11,6 +11,7 @@ node_modules
 dist
 dist-ssr
 dist-e2e
+dist-e2e-ng
 dist-ng
 .angular
 test-results

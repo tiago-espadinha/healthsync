@@ -1,5 +1,8 @@
 import type { Page } from '@playwright/test';
 
+/** The Angular app, served next to the React one until it replaces it. */
+export const ANGULAR_URL = 'http://localhost:4174';
+
 export const SCREENS = [
   'Dashboard',
   'Health Metrics',
@@ -18,4 +21,15 @@ export async function continueAsGuest(page: Page) {
 export async function openScreen(page: Page, screen: (typeof SCREENS)[number]) {
   // Sidebar names start with an icon; only one of the two navigations is visible.
   await page.getByRole('button', { name: new RegExp(`^(\\S+ )?${screen}$`) }).click();
+}
+
+/** Collects requests to other origins, which would mean guest data could be leaving the browser. */
+export function watchOutsideRequests(page: Page, appUrl: string): string[] {
+  const outside: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (!url.protocol.startsWith('http') || url.origin === new URL(appUrl).origin) return;
+    if (!/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) outside.push(url.href);
+  });
+  return outside;
 }
