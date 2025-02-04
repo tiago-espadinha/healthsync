@@ -3,7 +3,7 @@
 A React and TypeScript health-tracking prototype, moving to Angular, with a guest mode backed by browser
 local storage and an optional Supabase connection. The interface covers metrics,
 appointments, medications, symptoms, contacts, insights and PDF report preparation.
-The Angular app in `ng/` is so far a placeholder that shares the data code in `src/`.
+The Angular app in `ng/` so far logs, lists and charts readings; it shares the data code in `src/`.
 Authenticated end-to-end behavior and production deployment are not yet verified.
 
 ## Local setup
@@ -35,11 +35,11 @@ npm run build
 npm run preview
 ```
 
-Browser tests run in Chromium against a guest-only build. Install the browser once with
+Browser tests run in Chromium against guest-only builds of both apps. Install the browser once with
 `npx playwright install chromium`.
 
 ```sh
-npm run test:journeys  # guest start: log a reading, tick a dose, reload
+npm run test:journeys  # log a reading in each app, tick a dose in React, reload
 npm run test:a11y      # axe on every screen, light and dark, phone and desktop
 npm run test:e2e       # screenshots at 375, 768 and 1280 px, controls kept on screen
 ```
@@ -47,8 +47,7 @@ npm run test:e2e       # screenshots at 375, 768 and 1280 px, controls kept on s
 axe cannot judge contrast for text over gradients or translucent cards, which is most
 of the current interface, so a passing scan is not a contrast audit.
 
-`build` writes the React app to `dist/` and the Angular app to `dist-ng/`. Browser tests
-cover the React app only.
+`build` writes the React app to `dist/` and the Angular app to `dist-ng/`.
 
 `typecheck` checks application code and compile-only Supabase query contracts,
 including expected rejection of unknown tables, invalid inserts and recurrence values.
