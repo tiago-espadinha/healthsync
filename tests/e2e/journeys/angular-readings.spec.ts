@@ -9,7 +9,7 @@ test('a guest logs a reading in the Angular app and finds it after a reload', as
   await enter.click();
   await page.getByLabel('Heart Rate (BPM)').fill('72');
   await page.getByRole('button', { name: 'Save reading' }).click();
-  await expect(page.getByRole('status')).toHaveText('Reading saved.');
+  await expect(page.getByText('Reading saved.')).toBeVisible();
 
   await page.reload();
   await enter.click();

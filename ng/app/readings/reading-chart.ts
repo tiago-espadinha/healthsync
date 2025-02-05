@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import type { HealthRecord, MetricType } from '../../../src/types';
-import { METRICS, metricLabel, readingText, readingTime } from './format';
+import { METRICS, metricLabel, numberText, readingText, readingTime } from './format';
 import { lastWeek, plot } from './week';
 
 const WIDTH = 260;
@@ -106,10 +106,10 @@ export class ReadingChart {
   });
   protected readonly ticks = computed(() => {
     const { low, high } = this.bounds();
-    if (low === high) return [{ y: HEIGHT / 2, label: low.toLocaleString() }];
+    if (low === high) return [{ y: HEIGHT / 2, label: numberText(low) }];
     return [
-      { y: 0, label: high.toLocaleString() },
-      { y: HEIGHT, label: low.toLocaleString() },
+      { y: 0, label: numberText(high) },
+      { y: HEIGHT, label: numberText(low) },
     ];
   });
   protected readonly summary = computed(() => {
@@ -118,7 +118,7 @@ export class ReadingChart {
     // Only the first blood-pressure number is drawn.
     const subject = this.type() === 'blood_pressure' ? 'Systolic blood pressure' : metricLabel(this.type());
     const count = week.length === 1 ? '1 reading' : `${week.length} readings`;
-    const range = low === high ? '' : ` Lowest ${low.toLocaleString()}, highest ${high.toLocaleString()}.`;
+    const range = low === high ? '' : ` Lowest ${numberText(low)}, highest ${numberText(high)}.`;
     return `${subject}: ${count} in the last 7 days.${range} Latest ${readingText(week[week.length - 1])}.`;
   });
 

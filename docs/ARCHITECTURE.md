@@ -61,7 +61,7 @@ no sign-in form yet. It creates the screen again for every `AccountData.session`
 values and messages never carry over to another account. It also starts `Reminders`.
 
 - The form keeps its values when a save fails. A failed load offers a retry, and a failed
-  delete keeps the reading.
+  delete keeps the reading. A successful delete is announced and moves focus to the list title.
 - When local readings cannot be read, the form is hidden because nothing could be saved.
 - The chart is inline SVG, placed by time over the last 7 days, with a text summary. For
   blood pressure it draws the systolic value only.

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import type { HealthRecord } from '../../../src/types';
 import type { HealthRecords } from '../data/collections';
 import { metricLabel, readingText, readingTime } from './format';
@@ -52,6 +52,7 @@ const SHOWN = 20;
 })
 export class ReadingList {
   readonly records = input.required<HealthRecords>();
+  readonly deleted = output<HealthRecord>();
 
   protected readonly metricLabel = metricLabel;
   protected readonly readingText = readingText;
@@ -60,12 +61,14 @@ export class ReadingList {
   protected readonly deleting = signal<ReadonlySet<string>>(new Set());
   protected readonly error = signal('');
 
-  protected async remove({ id }: HealthRecord): Promise<void> {
+  protected async remove(record: HealthRecord): Promise<void> {
+    const { id } = record;
     if (this.deleting().has(id)) return;
     this.error.set('');
     this.deleting.update((ids) => new Set(ids).add(id));
     try {
       await this.records().remove(id);
+      this.deleted.emit(record);
     } catch (error) {
       console.error(error);
       this.error.set('Could not delete that reading. Try again.');

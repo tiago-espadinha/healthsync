@@ -4,9 +4,11 @@ export const METRICS = Object.keys(METRIC_CONFIG) as MetricType[];
 
 export const metricLabel = (type: MetricType) => METRIC_CONFIG[type].label;
 
+export const numberText = (value: number) => value.toLocaleString('en-US');
+
 export function readingText(record: HealthRecord): string {
-  const value = record.value.toLocaleString();
-  return record.secondaryValue ? `${value}/${record.secondaryValue} ${record.unit}` : `${value} ${record.unit}`;
+  const value = numberText(record.value);
+  return record.secondaryValue ? `${value}/${numberText(record.secondaryValue)} ${record.unit}` : `${value} ${record.unit}`;
 }
 
 export function readingTime(record: HealthRecord): string {

@@ -190,6 +190,8 @@ describe('guest readings', () => {
     await submit();
     await press('Delete Heart Rate 72 BPM');
     expect(rows()).toHaveLength(0);
+    expect(page.textContent).toContain('Deleted Heart Rate 72 BPM.');
+    expect(document.activeElement?.textContent).toBe('Your readings');
     expect(stored()).toEqual([]);
     await openAsGuest();
     expect(page.textContent).toContain('No readings yet');
@@ -341,6 +343,22 @@ describe('signed-in readings', () => {
     expect(rows()).toHaveLength(1);
   });
 
+  it('still says it is loading once a new reading is shown', async () => {
+    const pending = deferred<unknown[]>();
+    api.fetchHealthRecords.mockReturnValueOnce(pending.promise);
+    api.fetchHealthRecords.mockResolvedValue([reading('created'), reading('older')]);
+    await openSignedIn();
+    await fill('72');
+    await submit();
+    expect(rows()).toHaveLength(1);
+    expect(page.textContent).toContain('Loading your readings');
+
+    pending.resolve([]);
+    await settle();
+    expect(rows()).toHaveLength(2);
+    expect(page.textContent).not.toContain('Loading your readings');
+  });
+
   it('keeps a reading that could not be deleted, and deletes once per press', async () => {
     api.fetchHealthRecords.mockResolvedValue([reading('r1')]);
     api.deleteHealthRecord.mockRejectedValueOnce(new Error('offline'));
@@ -432,6 +450,9 @@ describe('the chart', () => {
     expect(document.getElementById(chart.getAttribute('aria-labelledby')!)?.textContent).toBe(
       'Heart Rate: 2 readings in the last 7 days. Lowest 60, highest 80. Latest 80 BPM.',
     );
+    const dots = [...chart.querySelectorAll('.dot')].map((dot) => `${dot.getAttribute('cx')},${dot.getAttribute('cy')}`);
+    expect(new Set(dots).size).toBe(2);
+    expect(chart.querySelector('polyline')?.getAttribute('points')).toBe(dots.join(' '));
 
     await press('Delete Heart Rate 80 BPM');
     expect(summary()).toBe('Heart Rate: 1 reading in the last 7 days. Latest 60 BPM.');
