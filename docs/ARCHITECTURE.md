@@ -15,10 +15,11 @@ pages and components
 ## Stack and runtime
 
 - React and TypeScript, built with Vite. Charts use Recharts; the PDF report uses jsPDF.
-- The app is moving to Angular. `ng/` holds a zoneless placeholder screen, built with the
-  Angular CLI, and the data services in `ng/app/data/`, which no screen uses yet. Both share
+- The app is moving to Angular. `ng/` holds a zoneless app, built with the Angular
+  CLI: the data services in `ng/app/data/` and one screen, `ng/app/readings/`. It shares
   `src/lib/`, `src/services/`, `src/utils/` and `src/types.ts`. Apart from
-  [Angular data services](#angular-data-services), this document describes the React app.
+  [Angular data services](#angular-data-services) and [Angular readings](#angular-readings),
+  this document describes the React app.
 - npm with a committed lockfile.
 - Entry point: `src/main.tsx` mounts the theme and auth providers around `src/App.tsx`.
 - Screens are switched by state in `App.tsx`; they have no URLs.
@@ -53,6 +54,18 @@ previous rows before rendering. Responses that arrive for an earlier session are
 The storage keys are the ones the React app uses. Two open tabs still overwrite each
 other's local changes.
 
+## Angular readings
+
+`App` asks for guest mode, or goes straight to the readings of a restored account; there is
+no sign-in form yet. It creates the screen again for every `AccountData.session`, so typed
+values and messages never carry over to another account. It also starts `Reminders`.
+
+- The form keeps its values when a save fails. A failed load offers a retry, and a failed
+  delete keeps the reading. A successful delete is announced and moves focus to the list title.
+- When local readings cannot be read, the form is hidden because nothing could be saved.
+- The chart is inline SVG, placed by time over the last 7 days, with a text summary. For
+  blood pressure it draws the systolic value only.
+
 ## Database
 
 `supabase/schema.sql` creates the tables for a new project;
@@ -86,7 +99,7 @@ The Angular build gets them from `scripts/ng.mjs`, which reads them the way Vite
 
 ## Testing
 
-`npm test` covers the Angular shell and data services, mapping, record submission, account isolation and the lint toolchain.
-Playwright covers the guest journey, axe scans and layout in a guest-only build. The
+`npm test` covers the Angular screen and data services, mapping, record submission, account isolation and the lint toolchain.
+Playwright covers a guest journey and axe scans in guest-only builds of both apps, and the React layout. The
 [README](../README.md#checks) lists the commands and their limits. Live authentication,
 row level security and deployment are not tested.

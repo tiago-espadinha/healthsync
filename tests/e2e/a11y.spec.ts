@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { continueAsGuest, openScreen, SCREENS } from './app.ts';
+import { ANGULAR_URL, continueAsGuest, openScreen, SCREENS } from './app.ts';
 import { seedGuestData } from './sample-data.ts';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -35,6 +35,21 @@ for (const { width, theme } of RUNS) {
       found.push(...(await scan(page, testInfo, screen)));
     }
 
+    expect(found).toEqual([]);
+  });
+}
+
+for (const { width, theme } of RUNS) {
+  test(`axe reports no violations in the Angular app in ${theme} mode at ${width}px`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ width, height: 800 });
+    await seedGuestData(page);
+    await page.goto(ANGULAR_URL);
+    const found = await scan(page, testInfo, 'Angular start');
+
+    await page.getByRole('button', { name: 'Continue without account' }).click();
+    await expect(page.getByRole('img', { name: /^Heart Rate: 1 reading/ })).toBeVisible();
+    found.push(...(await scan(page, testInfo, 'Angular readings')));
     expect(found).toEqual([]);
   });
 }

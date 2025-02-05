@@ -1,12 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { continueAsGuest, openScreen } from '../app.ts';
+import { continueAsGuest, openScreen, watchOutsideRequests } from '../app.ts';
 
 test('a guest logs a reading and ticks a dose that stay in this browser', async ({ page, baseURL }) => {
-  const outside: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (url.protocol.startsWith('http') && url.origin !== new URL(baseURL!).origin) outside.push(url.href);
-  });
+  const outside = watchOutsideRequests(page, baseURL!);
 
   await continueAsGuest(page);
 
@@ -31,6 +27,5 @@ test('a guest logs a reading and ticks a dose that stay in this browser', async 
   await expect(page.getByRole('button', { name: 'Add Record' })).toBeVisible();
   await expect(page.getByText('72 bpm')).toBeVisible();
 
-  // Outside requests would mean guest data could be leaving the browser.
-  expect(outside.filter((url) => !/fonts\.(googleapis|gstatic)\.com/.test(url))).toEqual([]);
+  expect(outside).toEqual([]);
 });

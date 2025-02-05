@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added the first Angular screen: a guest can log, list and delete readings and see a
+  7-day chart with a text summary.
 - Added an Angular workspace next to the React app, sharing its data code; the minimum
   Node version is now 22.22.3.
 - Added browser tests: a guest journey, axe scans in both themes and layout screenshots.
