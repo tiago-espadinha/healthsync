@@ -39,10 +39,10 @@ for (const { width, theme } of RUNS) {
   });
 }
 
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`axe reports no violations in the Angular app in ${colorScheme} mode`, async ({ page }, testInfo) => {
-    await page.emulateMedia({ colorScheme });
-    await page.setViewportSize({ width: 375, height: 800 });
+for (const { width, theme } of RUNS) {
+  test(`axe reports no violations in the Angular app in ${theme} mode at ${width}px`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ width, height: 800 });
     await seedGuestData(page);
     await page.goto(ANGULAR_URL);
     const found = await scan(page, testInfo, 'Angular start');
