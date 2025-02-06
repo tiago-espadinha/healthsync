@@ -3,6 +3,21 @@ import type { Page } from '@playwright/test';
 /** The Angular app, served next to the React one until it replaces it. */
 export const ANGULAR_URL = 'http://localhost:4174';
 
+/** Every address of the Angular app with the heading it shows. */
+export const ANGULAR_SCREENS = [
+  ['/', 'Home'],
+  ['/track', 'Track'],
+  ['/plan', 'Plan'],
+  ['/meds', 'Meds'],
+  ['/visits', 'Visits'],
+  ['/routines', 'Routines'],
+  ['/trends', 'Trends'],
+  ['/care', 'Care'],
+  ['/account', 'Account'],
+  ['/sign-in', 'Sign in'],
+  ['/nope', 'Page not found'],
+] as const;
+
 export const SCREENS = [
   'Dashboard',
   'Health Metrics',

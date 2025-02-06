@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { ANGULAR_URL, continueAsGuest, openScreen, SCREENS } from './app.ts';
+import { ANGULAR_SCREENS, ANGULAR_URL, continueAsGuest, openScreen, SCREENS } from './app.ts';
 import { seedGuestData } from './sample-data.ts';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -44,12 +44,21 @@ for (const { width, theme } of RUNS) {
     await page.emulateMedia({ colorScheme: theme });
     await page.setViewportSize({ width, height: 800 });
     await seedGuestData(page);
-    await page.goto(ANGULAR_URL);
+    await page.goto(`${ANGULAR_URL}/track`);
     const found = await scan(page, testInfo, 'Angular start');
 
     await page.getByRole('button', { name: 'Continue without account' }).click();
     await expect(page.getByRole('img', { name: /^Heart Rate: 1 reading/ })).toBeVisible();
     found.push(...(await scan(page, testInfo, 'Angular readings')));
+
+    for (const [path, heading] of ANGULAR_SCREENS) {
+      if (path === '/track') continue;
+      await page.goto(ANGULAR_URL + path);
+      await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+      const enter = page.getByRole('button', { name: 'Continue without account' });
+      if (await enter.isVisible()) await enter.click();
+      found.push(...(await scan(page, testInfo, `Angular ${path}`)));
+    }
     expect(found).toEqual([]);
   });
 }

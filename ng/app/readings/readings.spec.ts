@@ -1,6 +1,8 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { App } from '../app';
+import { routes } from '../app.routes';
 import { DATA_API } from '../data/account-data';
 import { AUTH_CLIENT } from '../data/auth';
 import type { DataApi } from '../data/collections';
@@ -41,6 +43,7 @@ async function open(client: unknown) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
+      provideRouter(routes),
       { provide: AUTH_CLIENT, useValue: client },
       { provide: DATA_API, useValue: api as unknown as DataApi },
     ],
@@ -49,6 +52,7 @@ async function open(client: unknown) {
   page = fixture.nativeElement;
   // Focus only works on elements in the document.
   document.body.append(page);
+  await TestBed.inject(Router).navigateByUrl('/track');
   await settle();
 }
 
@@ -76,7 +80,7 @@ const metric = () => page.querySelector<HTMLSelectElement>('form select')!;
 const form = () => page.querySelector('form')!;
 const alert = () => page.querySelector('[role="alert"]');
 const status = () => page.querySelector('form [role="status"]')!.textContent;
-const rows = () => [...page.querySelectorAll('li')];
+const rows = () => [...page.querySelectorAll('main li')];
 const summary = () => page.querySelector('figcaption')?.textContent;
 const stored = () => JSON.parse(localStorage.getItem(KEY)!) as { id: string; value: number }[];
 const controls = () => [...form().querySelectorAll<HTMLInputElement>('input, select, button')];

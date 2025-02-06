@@ -1,14 +1,43 @@
 import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { App } from './app';
+import { routes } from './app.routes';
+import { AUTH_CLIENT } from './data/auth';
+import { DATA_API } from './data/account-data';
+import type { DataApi } from './data/collections';
+import { fakeAuth } from './data/fake-auth';
 
 const medication = { id: 'm1', name: 'Synthetic', time: '08:00', takenToday: false };
 
-async function open() {
+async function open(path = '/', client: unknown = null) {
+  const none = async () => [];
+  const api = { fetchHealthRecords: none, fetchAppointments: none, fetchMedications: none };
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter(routes),
+      { provide: AUTH_CLIENT, useValue: client },
+      { provide: DATA_API, useValue: api as unknown as DataApi },
+    ],
+  });
   const fixture = TestBed.createComponent(App);
-  await fixture.whenStable();
+  const router = TestBed.inject(Router);
   const page = fixture.nativeElement as HTMLElement;
-  return { fixture, page, enter: () => page.querySelector('button')!.click() };
+  // Focus only works on elements in the document.
+  document.body.append(page);
+  const go = async (url: string) => {
+    await router.navigateByUrl(url);
+    await fixture.whenStable();
+  };
+  await go(path);
+  return {
+    fixture,
+    router,
+    page,
+    go,
+    heading: () => page.querySelector('h1'),
+    gate: () => page.querySelector<HTMLButtonElement>('main button'),
+  };
 }
 
 describe('App', () => {
@@ -18,16 +47,18 @@ describe('App', () => {
     vi.unstubAllGlobals();
   });
 
-  it('asks before opening guest mode, then shows the readings', async () => {
-    const { fixture, page, enter } = await open();
-    expect(page.querySelector('h1')?.textContent).toBe('HealthSync');
+  it('asks before opening guest mode, then shows the readings at the same address', async () => {
+    const { fixture, router, page, heading, gate } = await open('/track');
+    expect(heading()?.textContent).toBe('Track');
     expect(page.querySelector('[role="alert"]')).toBeNull();
     expect(page.querySelector('form')).toBeNull();
 
-    enter();
+    gate()!.click();
     await fixture.whenStable();
     expect(page.querySelector('form')).not.toBeNull();
     expect(page.textContent).toContain('No readings yet');
+    expect(router.url).toBe('/track');
+    expect(document.activeElement).toBe(heading());
   });
 
   it('starts the medication reminders', async () => {
@@ -37,10 +68,66 @@ describe('App', () => {
     localStorage.setItem('healthsync_reminders_enabled', 'true');
     localStorage.setItem('healthsync_medications', JSON.stringify([medication]));
 
-    const { fixture, enter } = await open();
+    const { fixture, gate } = await open();
     expect(sent).not.toHaveBeenCalled();
-    enter();
+    gate()!.click();
     await fixture.whenStable();
     expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  it('links to every screen that has an address', async () => {
+    const { page } = await open();
+    const linked = [...page.querySelectorAll('nav a')].map((link) => link.getAttribute('href'));
+    expect(linked).toEqual(routes.filter((route) => route.path !== '**').map((route) => `/${route.path}`));
+  });
+
+  it('focuses a new heading after navigation, but not on the first load', async () => {
+    const { go, heading } = await open('/nope');
+    expect(heading()?.textContent).toBe('Page not found');
+    expect(document.activeElement).toBe(document.body);
+    const first = heading();
+    await go('/nope/again');
+    expect(document.activeElement).toBe(heading());
+    expect(heading()).not.toBe(first);
+  });
+
+  it.each(['/sign-in', '/nope', '/track/nope'])('opens %s without entering guest mode', async (path) => {
+    const { page, gate } = await open(path);
+    expect(gate()).toBeNull();
+    expect(page.querySelector('router-outlet')).not.toBeNull();
+  });
+
+  it('keeps the address while a session is restored, and after it ends', async () => {
+    const fake = fakeAuth();
+    const { fixture, router, page, gate } = await open('/track', fake.asClient);
+    expect(page.textContent).toContain('Loading…');
+    expect(page.querySelector('form')).toBeNull();
+
+    fake.emit('a');
+    await fixture.whenStable();
+    expect(page.querySelector('form')).not.toBeNull();
+
+    fake.emit(null);
+    await fixture.whenStable();
+    expect(page.querySelector('form')).toBeNull();
+    expect(gate()).not.toBeNull();
+    expect(router.url).toBe('/track');
+  });
+
+  it('creates the screen again for another account after navigating', async () => {
+    const fake = fakeAuth();
+    const { fixture, page, go } = await open('/plan', fake.asClient);
+    fake.emit('a');
+    await go('/track');
+    const input = () => page.querySelector<HTMLInputElement>('form [name="value"]')!;
+    const before = input();
+    before.value = '72';
+    before.dispatchEvent(new Event('input'));
+
+    fake.emit('b');
+    await fixture.whenStable();
+    expect(input()).not.toBe(before);
+    expect(input().value).toBe('');
+    expect(page.querySelectorAll('form')).toHaveLength(1);
   });
 });

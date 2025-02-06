@@ -1,0 +1,29 @@
+import type { Route, Routes } from '@angular/router';
+
+/** What `App` needs to know about the screen a URL leads to. */
+export interface ScreenData {
+  readonly heading: string;
+  /** Shown without an account or guest mode, because it holds no personal data. */
+  readonly open?: boolean;
+}
+
+function screen(path: string, data: ScreenData, loadComponent: Route['loadComponent']): Route {
+  return { path, title: `${data.heading} · HealthSync`, data, loadComponent };
+}
+
+const placeholder = () => import('./screens/placeholder').then((m) => m.Placeholder);
+
+/** One level deep: `App` reads the screen from the first child of the root route. */
+export const routes: Routes = [
+  screen('', { heading: 'Home' }, () => import('./screens/home').then((m) => m.Home)),
+  screen('track', { heading: 'Track' }, () => import('./readings/readings').then((m) => m.Readings)),
+  screen('plan', { heading: 'Plan' }, placeholder),
+  screen('meds', { heading: 'Meds' }, placeholder),
+  screen('visits', { heading: 'Visits' }, placeholder),
+  screen('routines', { heading: 'Routines' }, placeholder),
+  screen('trends', { heading: 'Trends' }, placeholder),
+  screen('care', { heading: 'Care' }, placeholder),
+  screen('account', { heading: 'Account' }, placeholder),
+  screen('sign-in', { heading: 'Sign in', open: true }, placeholder),
+  screen('**', { heading: 'Page not found', open: true }, () => import('./screens/not-found').then((m) => m.NotFound)),
+];
