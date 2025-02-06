@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Gave every screen of the Angular app its own URL, with links, working back and forward,
+  and a not-found page. Screens other than Track are placeholders.
 - Added the first Angular screen: a guest can log, list and delete readings and see a
   7-day chart with a text summary.
 - Added an Angular workspace next to the React app, sharing its data code; the minimum
