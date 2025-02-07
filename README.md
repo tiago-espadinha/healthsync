@@ -3,7 +3,8 @@
 A React and TypeScript health-tracking prototype, moving to Angular, with a guest mode backed by browser
 local storage and an optional Supabase connection. The interface covers metrics,
 appointments, medications, symptoms, contacts, insights and PDF report preparation.
-The Angular app in `ng/` so far logs, lists and charts readings; it shares the data code in `src/`.
+The Angular app in `ng/` has a URL for every screen; so far only `/track` has content, where it logs,
+lists and charts readings. It shares the data code in `src/`.
 Authenticated end-to-end behavior and production deployment are not yet verified.
 
 ## Local setup
@@ -39,7 +40,7 @@ Browser tests run in Chromium against guest-only builds of both apps. Install th
 `npx playwright install chromium`.
 
 ```sh
-npm run test:journeys  # log a reading in each app, tick a dose in React, reload
+npm run test:journeys  # log a reading in each app, tick a dose in React, open every Angular URL
 npm run test:a11y      # axe on every screen, light and dark, phone and desktop
 npm run test:e2e       # screenshots at 375, 768 and 1280 px, controls kept on screen
 ```

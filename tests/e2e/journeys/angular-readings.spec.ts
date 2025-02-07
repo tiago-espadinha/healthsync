@@ -4,8 +4,9 @@ import { ANGULAR_URL, watchOutsideRequests } from '../app.ts';
 test('a guest logs a reading in the Angular app and finds it after a reload', async ({ page }) => {
   const outside = watchOutsideRequests(page, ANGULAR_URL);
   const enter = page.getByRole('button', { name: 'Continue without account' });
+  const readings = page.getByRole('main').getByRole('listitem');
 
-  await page.goto(ANGULAR_URL);
+  await page.goto(`${ANGULAR_URL}/track`);
   await enter.click();
   await page.getByLabel('Heart Rate (BPM)').fill('72');
   await page.getByRole('button', { name: 'Save reading' }).click();
@@ -13,8 +14,8 @@ test('a guest logs a reading in the Angular app and finds it after a reload', as
 
   await page.reload();
   await enter.click();
-  await expect(page.getByRole('listitem')).toHaveCount(1);
-  await expect(page.getByRole('listitem')).toContainText('72 BPM');
+  await expect(readings).toHaveCount(1);
+  await expect(readings).toContainText('72 BPM');
   await expect(page.getByRole('img', { name: /1 reading in the last 7 days\. Latest 72 BPM/ })).toBeVisible();
 
   for (const width of [375, 768, 1280]) {

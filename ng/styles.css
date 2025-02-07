@@ -3,6 +3,7 @@
   font-family: system-ui, sans-serif;
 }
 
+header,
 main {
   max-width: 40rem;
   margin: 0 auto;
@@ -16,4 +17,29 @@ select {
   min-height: 44px;
   max-width: 100%;
   font: inherit;
+}
+
+/* The default link blue is too dark on a dark page. */
+a {
+  color: inherit;
+}
+
+nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+nav a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+nav a[aria-current='page'] {
+  font-weight: 700;
 }

@@ -16,13 +16,15 @@ pages and components
 
 - React and TypeScript, built with Vite. Charts use Recharts; the PDF report uses jsPDF.
 - The app is moving to Angular. `ng/` holds a zoneless app, built with the Angular
-  CLI: the data services in `ng/app/data/` and one screen, `ng/app/readings/`. It shares
+  CLI: the data services in `ng/app/data/`, a URL for every screen and one finished
+  screen, `ng/app/readings/`. It shares
   `src/lib/`, `src/services/`, `src/utils/` and `src/types.ts`. Apart from
-  [Angular data services](#angular-data-services) and [Angular readings](#angular-readings),
+  [Angular data services](#angular-data-services), [Angular routes](#angular-routes) and
+  [Angular readings](#angular-readings),
   this document describes the React app.
 - npm with a committed lockfile.
 - Entry point: `src/main.tsx` mounts the theme and auth providers around `src/App.tsx`.
-- Screens are switched by state in `App.tsx`; they have no URLs.
+- React screens are switched by state in `App.tsx`; they have no URLs.
 
 ## Data and state
 
@@ -54,11 +56,21 @@ previous rows before rendering. Responses that arrive for an earlier session are
 The storage keys are the ones the React app uses. Two open tabs still overwrite each
 other's local changes.
 
-## Angular readings
+## Angular routes
 
-`App` asks for guest mode, or goes straight to the readings of a restored account; there is
-no sign-in form yet. It creates the screen again for every `AccountData.session`, so typed
-values and messages never carry over to another account. It also starts `Reminders`.
+`ng/app/app.routes.ts` lists every address, and each screen's code loads on demand. Only
+`/track` has content; the others are placeholders, including `/sign-in`.
+
+- `App` shows the heading of the current route. Without an account it asks for guest mode
+  at the requested address, then opens that screen. The choice is not stored, so a reload
+  asks again. Routes marked `open` skip the question because they hold no personal data.
+- `App` creates the screen again for every `AccountData.session`, so typed values and
+  messages never carry over to another account. It also starts `Reminders`.
+- After a navigation, focus moves to the new heading. The first load leaves focus alone.
+- If a screen's code cannot be downloaded, the address is kept or offered as a retry link.
+- A host must serve `index.html` for unknown paths. No hosting is configured yet.
+
+## Angular readings
 
 - The form keeps its values when a save fails. A failed load offers a retry, and a failed
   delete keeps the reading. A successful delete is announced and moves focus to the list title.
@@ -99,7 +111,7 @@ The Angular build gets them from `scripts/ng.mjs`, which reads them the way Vite
 
 ## Testing
 
-`npm test` covers the Angular screen and data services, mapping, record submission, account isolation and the lint toolchain.
-Playwright covers a guest journey and axe scans in guest-only builds of both apps, and the React layout. The
+`npm test` covers the Angular routes, readings and data services, mapping, record submission, account isolation and the lint toolchain.
+Playwright covers a guest journey and axe scans in guest-only builds of both apps, navigation in the Angular app, and the React layout. The
 [README](../README.md#checks) lists the commands and their limits. Live authentication,
 row level security and deployment are not tested.
