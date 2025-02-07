@@ -67,6 +67,7 @@ other's local changes.
 - `App` creates the screen again for every `AccountData.session`, so typed values and
   messages never carry over to another account. It also starts `Reminders`.
 - After a navigation, focus moves to the new heading. The first load leaves focus alone.
+- If a screen's code cannot be downloaded, the address is kept or offered as a retry link.
 - A host must serve `index.html` for unknown paths. No hosting is configured yet.
 
 ## Angular readings

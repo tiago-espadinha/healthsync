@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { ANGULAR_SCREENS, ANGULAR_URL, continueAsGuest, openScreen, SCREENS } from './app.ts';
+import { ANGULAR_OPEN, ANGULAR_SCREENS, ANGULAR_URL, continueAsGuest, openScreen, SCREENS } from './app.ts';
 import { seedGuestData } from './sample-data.ts';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -55,8 +55,7 @@ for (const { width, theme } of RUNS) {
       if (path === '/track') continue;
       await page.goto(ANGULAR_URL + path);
       await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-      const enter = page.getByRole('button', { name: 'Continue without account' });
-      if (await enter.isVisible()) await enter.click();
+      if (!ANGULAR_OPEN.includes(path)) await page.getByRole('button', { name: 'Continue without account' }).click();
       found.push(...(await scan(page, testInfo, `Angular ${path}`)));
     }
     expect(found).toEqual([]);

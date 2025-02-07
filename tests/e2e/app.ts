@@ -18,6 +18,9 @@ export const ANGULAR_SCREENS = [
   ['/nope', 'Page not found'],
 ] as const;
 
+/** Shown without asking for guest mode. */
+export const ANGULAR_OPEN: readonly string[] = ['/sign-in', '/nope'];
+
 export const SCREENS = [
   'Dashboard',
   'Health Metrics',

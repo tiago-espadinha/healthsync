@@ -10,9 +10,14 @@ import { fakeAuth } from './data/fake-auth';
 
 const medication = { id: 'm1', name: 'Synthetic', time: '08:00', takenToday: false };
 
+const now = new Date().toISOString();
+const reading = (value: number) => ({ id: `r${value}`, type: 'heart_rate', value, unit: 'BPM', recordedAt: now });
+/** What the server returns, which depends on who is signed in. */
+let serverReadings: unknown[] = [];
+
 async function open(path = '/', client: unknown = null) {
   const none = async () => [];
-  const api = { fetchHealthRecords: none, fetchAppointments: none, fetchMedications: none };
+  const api = { fetchHealthRecords: async () => serverReadings, fetchAppointments: none, fetchMedications: none };
   TestBed.configureTestingModule({
     providers: [
       provideRouter(routes),
@@ -41,7 +46,10 @@ async function open(path = '/', client: unknown = null) {
 }
 
 describe('App', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    serverReadings = [];
+  });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -117,17 +125,22 @@ describe('App', () => {
   it('creates the screen again for another account after navigating', async () => {
     const fake = fakeAuth();
     const { fixture, page, go } = await open('/plan', fake.asClient);
+    serverReadings = [reading(61)];
     fake.emit('a');
     await go('/track');
     const input = () => page.querySelector<HTMLInputElement>('form [name="value"]')!;
+    const rows = () => [...page.querySelectorAll('main li')].map((row) => row.textContent);
+    await vi.waitFor(() => expect(rows()).toEqual([expect.stringContaining('61 BPM')]));
     const before = input();
     before.value = '72';
     before.dispatchEvent(new Event('input'));
 
+    serverReadings = [reading(82)];
     fake.emit('b');
     await fixture.whenStable();
     expect(input()).not.toBe(before);
     expect(input().value).toBe('');
     expect(page.querySelectorAll('form')).toHaveLength(1);
+    await vi.waitFor(() => expect(rows()).toEqual([expect.stringContaining('82 BPM')]));
   });
 });

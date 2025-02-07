@@ -1,7 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ANGULAR_SCREENS, ANGULAR_URL } from '../app.ts';
-
-const OPEN = ['/sign-in', '/nope'];
+import { ANGULAR_OPEN, ANGULAR_SCREENS, ANGULAR_URL } from '../app.ts';
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
 const enter = (page: Page) => page.getByRole('button', { name: 'Continue without account' });
@@ -18,7 +16,7 @@ for (const [path, name] of ANGULAR_SCREENS) {
       await expect(heading(page, name)).toBeVisible();
       await expect(heading(page, name)).not.toBeFocused();
       await expect(page).toHaveTitle(`${name} · HealthSync`);
-      if (OPEN.includes(path)) await expect(enter(page)).toHaveCount(0);
+      if (ANGULAR_OPEN.includes(path)) await expect(enter(page)).toHaveCount(0);
       else await enter(page).click();
       await expect(page.getByRole('main').getByText(content(path), { exact: true })).toBeVisible();
       await expect(page).toHaveURL(ANGULAR_URL + path);
@@ -55,11 +53,39 @@ test('links, back and forward change the screen and focus its heading', async ({
   await arrived('/track', 'Track');
 });
 
-test('a screen that cannot be downloaded says so', async ({ page }) => {
+/** Blocks the code of single screens, which index.html does not list. */
+async function blockScreens(page: Page) {
+  const index = await (await page.request.get(ANGULAR_URL)).text();
+  await page.route('**/*.js', (route) => {
+    const file = new URL(route.request().url()).pathname.slice(1);
+    return index.includes(file) ? route.continue() : route.abort();
+  });
+}
+
+test('a first screen that cannot be downloaded keeps its address and can be retried', async ({ page }) => {
+  await blockScreens(page);
+  await page.goto(`${ANGULAR_URL}/track`);
+  await expect(page.getByRole('alert')).toContainText('could not be loaded');
+  await expect(page).toHaveURL(`${ANGULAR_URL}/track`);
+
+  await page.unroute('**/*.js');
+  await page.getByRole('link', { name: 'try again' }).click();
+  await expect(heading(page, 'Track')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('a later screen that cannot be downloaded offers its own address', async ({ page }) => {
   await page.goto(ANGULAR_URL);
   await enter(page).click();
   await expect(heading(page, 'Home')).toBeFocused();
-  await page.route('**/*.js', (route) => route.abort());
+  await blockScreens(page);
+
   await link(page, 'Plan').click();
-  await expect(page.getByRole('alert')).toContainText('could not be loaded');
+  await expect(page.getByRole('link', { name: 'try again' })).toHaveAttribute('href', '/plan');
+  await link(page, 'Home').click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await page.unroute('**/*.js');
+  await link(page, 'Plan').click();
+  await expect(heading(page, 'Plan')).toBeFocused();
 });
