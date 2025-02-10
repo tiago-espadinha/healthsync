@@ -61,3 +61,36 @@ for (const { width, theme } of RUNS) {
     expect(found).toEqual([]);
   });
 }
+
+/** No screen uses every shared style yet, so this fills an empty one with a sample of each. */
+const SAMPLE = ['', 'block-subtle', 'block-blue', 'block-yellow', 'block-inverse'].map((variant) => `
+  <section class="block ${variant}">
+    <h2 class="block-label">Weight</h2>
+    <p class="stat stat-l">72.4 <small>kg</small></p>
+    <p class="stat stat-m">7<small>h</small></p>
+    <p class="stat">20<small>m</small></p>
+    <ul class="rows"><li>
+      <div class="row-main"><p class="row-value">72.4 kg</p><p class="meta">Today, 08:00</p></div>
+      <button type="button">Edit</button>
+    </li></ul>
+    <div class="field">
+      <label for="f${variant}">Value</label><input id="f${variant}" aria-invalid="true" value="1">
+      <p class="field-hint">Between 20 and 300 kg.</p><p class="field-error">Enter a weight.</p>
+    </div>
+    <a class="pill" href="/">Outline</a><a class="pill pill-action" href="/">Action</a>
+  </section>`).join('') + `
+  <p class="notice">Could not load. <a href="/">Try again</a></p>
+  <button class="pill-strong" type="button">Save</button><button type="button" disabled>Disabled</button>`;
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`axe reports no violations in the shared Angular styles in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${ANGULAR_URL}/nope`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.locator('main').evaluate((main, html) => { main.innerHTML = `<h1>Samples</h1>${html}`; }, SAMPLE);
+    await page.screenshot({ path: `screenshots/angular-components-${theme}.png`, fullPage: true });
+    expect(await scan(page, testInfo, 'Samples')).toEqual([]);
+    expect(testInfo.annotations).toContainEqual({ type: 'contrast not checked', description: 'Samples: 0' });
+  });
+}

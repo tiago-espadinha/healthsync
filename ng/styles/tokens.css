@@ -1,0 +1,70 @@
+/*
+ * The only file with colours and fonts. `light-dark()` follows `color-scheme`, which is
+ * the device setting unless `Theme` sets it on the root element.
+ */
+@font-face {
+  font-family: 'Archivo';
+  src: url('../fonts/archivo-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+
+  --surface: light-dark(#ffffff, #111111);
+  --surface-subtle: light-dark(#efefef, #1f1f1f);
+  --text: light-dark(#111111, #ffffff);
+  --text-muted: light-dark(#3d3d3d, #d6d6d6);
+  /* Blue as text, link, chart line or slash; blocks use --blue. */
+  --blue-text: light-dark(#2440e6, #9aa8ff);
+  --chart-neutral: light-dark(#6e6e6e, #a3a3a3);
+  --focus: light-dark(#2440e6, #ffd23f);
+
+  --blue: #2440e6;
+  --on-blue: #ffffff;
+  --on-blue-muted: #ffffff;
+  --blue-border: light-dark(#2440e6, #ffffff);
+  --focus-on-blue: #ffd23f;
+
+  --yellow: #ffd23f;
+  --on-yellow: #111111;
+  --yellow-border: light-dark(#111111, #ffd23f);
+
+  --inverse: light-dark(#111111, #ffffff);
+  --on-inverse: light-dark(#ffffff, #111111);
+  --on-inverse-muted: light-dark(#d6d6d6, #3d3d3d);
+  --chart-neutral-on-inverse: #6e6e6e;
+  --focus-on-inverse: light-dark(#ffd23f, #2440e6);
+
+  --font: 'Archivo', system-ui, sans-serif;
+  --text-display-l: 132px;
+  --text-display-m: 96px;
+  --text-display-s: 72px;
+  --text-section: 36px;
+  --text-label: 18px;
+  --text-body: 15px;
+  --text-meta: 13px;
+
+  --space-page: 32px;
+  --space-block: 28px;
+  --gap-block: 20px;
+
+  --radius-block: 24px;
+  --radius-row: 16px;
+  --radius-field: 14px;
+  --radius-pill: 999px;
+  --border: 2px;
+}
+
+@media (max-width: 767.98px) {
+  :root {
+    --text-display-l: 72px;
+    --text-display-m: 72px;
+    --text-display-s: 56px;
+    --text-section: 32px;
+    --space-page: 16px;
+    --space-block: 22px;
+    --gap-block: 12px;
+  }
+}

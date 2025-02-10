@@ -32,6 +32,12 @@ import { ReadingList } from './reading-list';
       }
     }
   `,
+  styles: `
+    :host {
+      display: grid;
+      gap: var(--gap-block);
+    }
+  `,
 })
 export class Readings {
   private readonly session = inject(AccountData).session();

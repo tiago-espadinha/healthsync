@@ -1,0 +1,86 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--text);
+  font: 400 var(--text-body) / 1.4 var(--font);
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  width: fit-content;
+  font-weight: 800;
+  font-size: var(--text-display-s);
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+}
+
+h2 {
+  font-weight: 800;
+  font-size: var(--text-section);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+a {
+  color: inherit;
+}
+
+a:hover {
+  color: var(--blue-text);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+input,
+select,
+textarea {
+  max-width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: var(--border) solid var(--text);
+  border-radius: var(--radius-field);
+  background: var(--surface);
+  color: var(--text);
+  font: 500 var(--text-body) var(--font);
+}
+
+textarea {
+  padding-block: 12px;
+  resize: vertical;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  min-height: 0;
+  accent-color: var(--blue);
+}
+
+/* iOS zooms the page when a focused field has smaller text. */
+@media (max-width: 767.98px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Keeps a focused control clear of the links fixed to the bottom of the screen. */
+@media (max-width: 767.98px) and (min-height: 480px) {
+  html {
+    scroll-padding-bottom: 82px;
+  }
+}
