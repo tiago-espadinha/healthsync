@@ -449,7 +449,7 @@ describe('the chart', () => {
       ]),
     );
     await openAsGuest();
-    const chart = page.querySelector('svg')!;
+    const chart = page.querySelector('main svg')!;
     expect(chart.getAttribute('role')).toBe('img');
     expect(document.getElementById(chart.getAttribute('aria-labelledby')!)?.textContent).toBe(
       'Heart Rate: 2 readings in the last 7 days. Lowest 60, highest 80. Latest 80 BPM.',
@@ -463,7 +463,7 @@ describe('the chart', () => {
     await select('blood_pressure', chartType());
     expect(summary()).toBe('Systolic blood pressure: 1 reading in the last 7 days. Latest 120/80 mmHg.');
     await select('sleep', chartType());
-    expect(page.querySelector('svg')).toBeNull();
+    expect(page.querySelector('main svg')).toBeNull();
     expect(page.textContent).toContain('No sleep readings in the last 7 days.');
   });
 });

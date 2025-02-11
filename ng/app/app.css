@@ -1,0 +1,174 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 100dvh;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 24px var(--space-page) 32px;
+}
+
+.skip {
+  position: absolute;
+  z-index: 2;
+  background: var(--surface);
+}
+
+.skip:not(:focus) {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+header,
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.name {
+  font-weight: 800;
+  font-size: 28px;
+  letter-spacing: -0.03em;
+}
+
+ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.new-entry {
+  gap: 6px;
+}
+
+.new-entry svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-block);
+}
+
+/* Focused only to move the reading position. */
+main:focus-visible {
+  outline: none;
+}
+
+footer {
+  margin-top: auto;
+  padding-top: 20px;
+  border-top: var(--border) solid var(--text);
+}
+
+/* Name and "New entry" share the first row until all links fit between them. */
+@media (max-width: 1119.98px) {
+  header nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+@media (min-width: 768px) {
+  .on-phone {
+    display: none;
+  }
+}
+
+@media (max-width: 767.98px) {
+  :host {
+    gap: 14px;
+    padding-top: 12px;
+    padding-bottom: 16px;
+  }
+
+  .on-desktop {
+    display: none;
+  }
+
+  .name {
+    font-size: 26px;
+  }
+
+  .new-entry {
+    width: 44px;
+    padding: 0;
+  }
+
+  .new-entry svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .new-entry span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  header ul,
+  .more ul {
+    gap: 6px;
+  }
+
+  header li,
+  .more li {
+    flex: 1;
+  }
+
+  header li .pill,
+  .more .pill {
+    width: 100%;
+    padding: 0 4px;
+    font-size: 14px;
+  }
+
+  header li .pill {
+    min-height: 48px;
+  }
+
+  .more .pill {
+    border-radius: 12px;
+  }
+
+  .more .pill[aria-current] {
+    border-color: var(--blue-border);
+    background: var(--blue);
+    color: var(--on-blue);
+  }
+}
+
+/* Low screens and high zoom keep the links in the page, where they cover nothing. */
+@media (max-width: 767.98px) and (min-height: 480px) {
+  :host {
+    padding-bottom: 82px;
+  }
+
+  header nav {
+    position: fixed;
+    z-index: 1;
+    inset: auto 0 0;
+    padding: 8px var(--space-page);
+    border-top: var(--border) solid var(--text);
+    background: var(--surface);
+  }
+}

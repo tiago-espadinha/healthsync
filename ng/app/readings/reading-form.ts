@@ -15,8 +15,9 @@ export function positiveNumber(text: string): number | null {
   selector: 'hs-reading-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <form novalidate aria-labelledby="reading-form-title" [attr.aria-busy]="saving()" (submit)="submit($event)">
-      <h2 id="reading-form-title">Log a reading</h2>
+    <form novalidate aria-labelledby="log" [attr.aria-busy]="saving()" (submit)="submit($event)">
+      <!-- "+ New entry" in the header links here. -->
+      <h2 id="log" tabindex="-1">Log a reading</h2>
 
       <label for="reading-type">Metric</label>
       <select id="reading-type" #typeSelect [disabled]="saving()" (change)="changeType(typeSelect.value)">
