@@ -26,11 +26,12 @@ import type { ScreenData } from './app.routes';
 import { AccountData } from './data/account-data';
 import { Auth } from './data/auth';
 import { Reminders } from './data/reminders';
+import { ThemeChoice } from './shell/theme-choice';
 
 @Component({
   selector: 'hs-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, ThemeChoice],
   template: `
     <a class="skip pill" href="#main" (click)="skipToMain($event)">Skip to content</a>
     <header>
@@ -127,6 +128,7 @@ import { Reminders } from './data/reminders';
           }
         </ul>
       </nav>
+      <hs-theme-choice />
     </footer>
   `,
   styleUrl: './app.css',
