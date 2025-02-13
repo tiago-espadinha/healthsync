@@ -51,10 +51,20 @@ const LABELS = { system: 'System', light: 'Light', dark: 'Dark' } as const;
       font-weight: 600;
       cursor: pointer;
     }
+    label:has(:checked) {
+      border-color: var(--inverse);
+      background: var(--inverse);
+      color: var(--on-inverse);
+    }
+    label:has(:focus-visible) {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
     input {
       width: 18px;
       height: 18px;
       margin: 0;
+      outline: none;
       accent-color: currentColor;
     }
     /* All three choices fit in one row below the title. */
@@ -62,6 +72,13 @@ const LABELS = { system: 'System', light: 'Light', dark: 'Dark' } as const;
       legend {
         float: none;
         margin-bottom: 6px;
+      }
+      fieldset {
+        gap: 6px;
+      }
+      label {
+        gap: 6px;
+        padding: 0 10px 0 8px;
       }
     }
   `,

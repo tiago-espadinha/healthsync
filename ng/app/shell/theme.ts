@@ -1,7 +1,7 @@
 import { DOCUMENT, Injectable, inject, signal } from '@angular/core';
 
 export const THEME_CHOICES = ['system', 'light', 'dark'] as const;
-export type ThemeChoice = (typeof THEME_CHOICES)[number];
+export type ThemeName = (typeof THEME_CHOICES)[number];
 
 /** Not the React app's `healthsync_theme`, which holds "dark" even for people who never chose. */
 const STORAGE_KEY = 'healthsync_color_scheme';
@@ -10,10 +10,10 @@ const STORAGE_KEY = 'healthsync_color_scheme';
 @Injectable({ providedIn: 'root' })
 export class Theme {
   private readonly document = inject(DOCUMENT);
-  private readonly current = signal<ThemeChoice>(stored());
+  private readonly current = signal<ThemeName>(stored());
   readonly choice = this.current.asReadonly();
 
-  choose(choice: ThemeChoice): void {
+  choose(choice: ThemeName): void {
     this.current.set(choice);
     this.document.documentElement.style.colorScheme = choice === 'system' ? '' : choice;
     try {
@@ -26,7 +26,7 @@ export class Theme {
   }
 }
 
-function stored(): ThemeChoice {
+function stored(): ThemeName {
   try {
     const value = localStorage.getItem(STORAGE_KEY);
     return value === 'light' || value === 'dark' ? value : 'system';
