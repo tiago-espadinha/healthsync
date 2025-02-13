@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { continueAsGuest, openScreen, SCREENS } from './app.ts';
+import { ANGULAR_SCREENS, ANGULAR_URL, continueAsGuest, openScreen, SCREENS } from './app.ts';
 import { seedGuestData } from './sample-data.ts';
 
 /** Controls still cut off, by screen; every other screen must fit. */
@@ -15,7 +15,7 @@ async function capture(page: Page, width: number, name: string) {
   // The page hides sideways overflow, so look for controls pushed out of view.
   // The mobile navigation scrolls sideways on purpose.
   const clipped = await page.evaluate(() =>
-    [...document.querySelectorAll('input, select, textarea, button')]
+    [...document.querySelectorAll('input, select, textarea, button, a')]
       .filter((el) => !el.closest('.mobile-nav') && el.getClientRects().length > 0)
       .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1).length);
   const where = `${name} at ${width}px`;
@@ -35,4 +35,30 @@ for (const width of [375, 768, 1280]) {
       await capture(page, width, screen);
     }
   });
+}
+
+for (const width of [320, 375, 768, 1280]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`the Angular shell is captured and checked in ${theme} mode at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 800 });
+      await seedGuestData(page);
+      for (const [path, name] of ANGULAR_SCREENS) {
+        await page.goto(ANGULAR_URL + path);
+        await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+        if (path === '/') await capture(page, width, `Angular start ${theme}`);
+        const enter = page.getByRole('button', { name: 'Continue without account' });
+        if (await enter.isVisible()) await enter.click();
+        await capture(page, width, `Angular ${name} ${theme}`);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect.soft(overflow, `sideways overflow on ${path}`).toBeLessThanOrEqual(0);
+        const small = await page.evaluate(() =>
+          [...document.querySelectorAll('nav a, header a, button, fieldset label')]
+            .filter((el) => el.getClientRects().length > 0 && !el.classList.contains('skip'))
+            .filter((el) => el.getBoundingClientRect().height < 44 || el.getBoundingClientRect().width < 44)
+            .map((el) => el.textContent));
+        expect.soft(small, `targets under 44px on ${path}`).toEqual([]);
+      }
+    });
+  }
 }

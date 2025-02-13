@@ -1,0 +1,229 @@
+/* Looks shared by every screen. `hs-field` adds the behaviour of a form field. */
+
+/* Pill: <a class="pill"> or any <button>. Outlined unless a variant fills it. */
+button,
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: var(--border) solid currentColor;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font: 600 var(--text-body) var(--font);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pill:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+button:active,
+.pill:active {
+  transform: translateY(1px);
+}
+
+.pill-action,
+.pill-action:hover {
+  border-color: var(--yellow-border);
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font-weight: 800;
+}
+
+.pill-strong,
+.pill-strong:hover,
+.pill[aria-current],
+.pill[aria-current]:hover {
+  border-color: var(--inverse);
+  background: var(--inverse);
+  color: var(--on-inverse);
+}
+
+.pill-strong {
+  min-height: 52px;
+  font-weight: 800;
+}
+
+button:disabled,
+button[aria-disabled='true'],
+.pill[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Block: one topic. Outlined unless a variant fills it. */
+.block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+  padding: var(--space-block);
+  border: var(--border) solid var(--text);
+  border-radius: var(--radius-block);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.block > * {
+  max-width: 100%;
+}
+
+.block-label {
+  font-weight: 600;
+  font-size: var(--text-label);
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.block-subtle {
+  border-color: var(--surface-subtle);
+  background: var(--surface-subtle);
+}
+
+.block-blue {
+  --surface: var(--blue);
+  --blue-text: var(--on-blue);
+  --text: var(--on-blue);
+  --text-muted: var(--on-blue-muted);
+  --focus: var(--focus-on-blue);
+
+  border-color: var(--blue-border);
+  background: var(--blue);
+}
+
+/* Yellow keeps black text in both themes, so everything inside uses the light values. */
+.block-yellow {
+  color-scheme: light;
+  --focus: var(--on-yellow);
+
+  border-color: var(--yellow);
+  background: var(--yellow);
+}
+
+.block-inverse {
+  --surface: var(--inverse);
+  --blue-text: var(--blue-text-on-inverse);
+  --yellow-border: var(--on-yellow);
+  --text: var(--on-inverse);
+  --text-muted: var(--on-inverse-muted);
+  --focus: var(--focus-on-inverse);
+  --chart-neutral: var(--chart-neutral-on-inverse);
+
+  border-color: var(--inverse);
+  background: var(--inverse);
+}
+
+.block-inverse .pill-strong {
+  border-color: var(--on-inverse);
+  background: var(--on-inverse);
+  color: var(--inverse);
+}
+
+/* Stat: <p class="stat">72.4 <small>kg</small></p> */
+.stat {
+  font-weight: 800;
+  font-size: var(--text-display-s);
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+}
+
+.stat-m {
+  font-size: var(--text-display-m);
+  letter-spacing: -0.05em;
+}
+
+.stat-l {
+  font-size: var(--text-display-l);
+  letter-spacing: -0.05em;
+}
+
+.stat small {
+  font-size: 0.33em;
+  letter-spacing: 0;
+}
+
+/* Row list: <ul class="rows"><li>…</li></ul> */
+.rows {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 8px 0;
+  border-bottom: var(--border) solid var(--text);
+}
+
+.row-main {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+
+.row-value {
+  font-weight: 800;
+  font-size: 26px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.meta {
+  color: var(--text-muted);
+  font-size: var(--text-meta);
+}
+
+/* Field: rendered by `hs-field`. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.field label {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.field-hint,
+.field-error {
+  font-size: var(--text-meta);
+}
+
+.field-error {
+  font-weight: 600;
+}
+
+.field [aria-invalid='true'] {
+  border-width: 4px;
+}
+
+/* A message about the whole screen, such as a failed download. */
+.notice {
+  width: 100%;
+  padding: 16px;
+  border: var(--border) solid var(--text);
+  border-radius: var(--radius-row);
+  font-weight: 600;
+}
+
+/* Forced colours drop the fill that marks the current page or choice. */
+@media (forced-colors: active) {
+  .pill[aria-current],
+  .pill[aria-current]:hover {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

@@ -85,8 +85,27 @@ describe('App', () => {
 
   it('links to every screen that has an address', async () => {
     const { page } = await open();
-    const linked = [...page.querySelectorAll('nav a')].map((link) => link.getAttribute('href'));
-    expect(linked).toEqual(routes.filter((route) => route.path !== '**').map((route) => `/${route.path}`));
+    const linked = new Set([...page.querySelectorAll('nav a')].map((link) => link.getAttribute('href')));
+    expect([...linked]).toEqual(routes.filter((route) => route.path !== '**').map((route) => `/${route.path}`));
+  });
+
+  it('marks More and its own row of links on the screens behind it', async () => {
+    const { page, go } = await open('/plan');
+    const more = () => [...page.querySelectorAll('header nav a')].find((link) => link.textContent === 'More')!;
+    const row = () => page.querySelector('[aria-label="More sections"]');
+    expect(more().hasAttribute('aria-current')).toBe(false);
+    expect(row()).toBeNull();
+
+    await go('/care');
+    expect(more().getAttribute('aria-current')).toBe('true');
+    expect(row()!.querySelector('[aria-current="page"]')!.textContent).toBe('Care');
+  });
+
+  it('skips to the content without changing the address', async () => {
+    const { page, router } = await open('/plan');
+    page.querySelector<HTMLAnchorElement>('.skip')!.click();
+    expect(document.activeElement).toBe(page.querySelector('main'));
+    expect(router.url).toBe('/plan');
   });
 
   it('focuses a new heading after navigation, but not on the first load', async () => {

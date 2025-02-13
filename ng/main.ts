@@ -4,5 +4,5 @@ import { App } from './app/app';
 import { routes } from './app/app.routes';
 
 bootstrapApplication(App, {
-  providers: [provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }))],
+  providers: [provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' }))],
 }).catch((error: unknown) => console.error(error));

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Gave the Angular app its new look: bold colour blocks, pill navigation with a bottom bar
+  on phones, a "New entry" link, and light and dark themes that follow the device or a
+  choice remembered in the browser.
 - Gave every screen of the Angular app its own URL, with links, working back and forward,
   and a not-found page. Screens other than Track are placeholders.
 - Added the first Angular screen: a guest can log, list and delete readings and see a

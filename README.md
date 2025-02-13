@@ -4,7 +4,7 @@ A React and TypeScript health-tracking prototype, moving to Angular, with a gues
 local storage and an optional Supabase connection. The interface covers metrics,
 appointments, medications, symptoms, contacts, insights and PDF report preparation.
 The Angular app in `ng/` has a URL for every screen; so far only `/track` has content, where it logs,
-lists and charts readings. It shares the data code in `src/`.
+lists and charts readings. It has light and dark themes and shares the data code in `src/`.
 Authenticated end-to-end behavior and production deployment are not yet verified.
 
 ## Local setup
@@ -40,13 +40,13 @@ Browser tests run in Chromium against guest-only builds of both apps. Install th
 `npx playwright install chromium`.
 
 ```sh
-npm run test:journeys  # log a reading in each app, tick a dose in React, open every Angular URL
+npm run test:journeys  # log a reading in each app, tick a dose in React, open every Angular URL, switch theme
 npm run test:a11y      # axe on every screen, light and dark, phone and desktop
 npm run test:e2e       # screenshots at 375, 768 and 1280 px, controls kept on screen
 ```
 
 axe cannot judge contrast for text over gradients or translucent cards, which is most
-of the current interface, so a passing scan is not a contrast audit.
+of the React interface, so a passing scan is not a contrast audit.
 
 `build` writes the React app to `dist/` and the Angular app to `dist-ng/`.
 

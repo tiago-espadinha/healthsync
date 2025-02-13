@@ -19,7 +19,8 @@ pages and components
   CLI: the data services in `ng/app/data/`, a URL for every screen and one finished
   screen, `ng/app/readings/`. It shares
   `src/lib/`, `src/services/`, `src/utils/` and `src/types.ts`. Apart from
-  [Angular data services](#angular-data-services), [Angular routes](#angular-routes) and
+  [Angular data services](#angular-data-services), [Angular routes](#angular-routes),
+  [Angular look and themes](#angular-look-and-themes) and
   [Angular readings](#angular-readings),
   this document describes the React app.
 - npm with a committed lockfile.
@@ -70,6 +71,20 @@ other's local changes.
 - If a screen's code cannot be downloaded, the address is kept or offered as a retry link.
 - A host must serve `index.html` for unknown paths. No hosting is configured yet.
 
+## Angular look and themes
+
+- `ng/styles/tokens.css` is the only file with colours and fonts. Each colour is a
+  `light-dark()` pair, so the theme is whatever `color-scheme` is on the root element.
+  The React app keeps its own `src/styles/tokens.css`.
+- System is the default and follows the device. `Theme` stores Light or Dark under
+  `healthsync_color_scheme` and sets it on the root element. An inline script in
+  `ng/index.html` does the same before first paint; a content security policy has to allow it.
+- `ng/styles/components.css` holds the shared looks (`.block`, `.pill`, `.stat`, `.rows`).
+  `hs-field` ties a label, hint and error message to the control marked `hsControl`.
+- Below 768 px the main links are fixed to the bottom of the screen and "More" opens the
+  screens that do not fit. On low screens they stay in the page.
+- The Archivo font is served with the app, so opening it contacts no font service.
+
 ## Angular readings
 
 - The form keeps its values when a save fails. A failed load offers a retry, and a failed
@@ -112,6 +127,6 @@ The Angular build gets them from `scripts/ng.mjs`, which reads them the way Vite
 ## Testing
 
 `npm test` covers the Angular routes, readings and data services, mapping, record submission, account isolation and the lint toolchain.
-Playwright covers a guest journey and axe scans in guest-only builds of both apps, navigation in the Angular app, and the React layout. The
+Playwright covers a guest journey and axe scans in guest-only builds of both apps, navigation and themes in the Angular app, and the layout of both apps. The
 [README](../README.md#checks) lists the commands and their limits. Live authentication,
 row level security and deployment are not tested.

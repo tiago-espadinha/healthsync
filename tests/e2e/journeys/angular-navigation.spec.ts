@@ -53,6 +53,59 @@ test('links, back and forward change the screen and focus its heading', async ({
   await arrived('/track', 'Track');
 });
 
+for (const width of [375, 768, 1280]) {
+  test(`every screen can be reached and is marked in the navigation at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(ANGULAR_URL);
+    await enter(page).click();
+    const [home, ...others] = ANGULAR_SCREENS.filter(([path]) => path !== '/nope');
+    for (const [, name] of [...others, home]) {
+      const target = page.getByRole('navigation').getByRole('link', { name, exact: true });
+      if (!(await target.isVisible())) {
+        await link(page, 'More').click();
+        await expect(target).toBeVisible();
+      }
+      // More opens the first of its screens.
+      if ((await target.getAttribute('aria-current')) === null) await target.click();
+      await expect(heading(page, name)).toBeFocused();
+      await expect(target).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator('nav [aria-current="page"]:visible')).toHaveCount(1);
+    }
+  });
+}
+
+test('New entry opens the form from any screen, and again from further down Track', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  await page.goto(`${ANGULAR_URL}/plan`);
+  await enter(page).click();
+  const form = page.getByRole('heading', { name: 'Log a reading' });
+  const newEntry = page.getByRole('link', { name: 'New entry' });
+  await newEntry.click();
+  await expect(form).toBeFocused();
+  await expect(form).toBeInViewport();
+
+  await page.getByLabel('Metric').focus();
+  await newEntry.click();
+  await expect(form).toBeFocused();
+});
+
+test('controls focused by keyboard are not covered by the phone navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  await page.goto(`${ANGULAR_URL}/track`);
+  await enter(page).click();
+  const bar = page.getByRole('navigation', { name: 'Main' });
+  const outsideBar = page.locator('main button, main input, main select, footer a, footer input');
+  await expect(page.getByLabel('Metric')).toBeVisible();
+  await page.getByLabel('Metric').focus();
+  for (let step = 0; step < 6; step++) {
+    const focused = outsideBar.and(page.locator(':focus'));
+    await expect(focused).toHaveCount(1);
+    const control = (await focused.boundingBox())!;
+    expect(control.y + control.height).toBeLessThanOrEqual((await bar.boundingBox())!.y);
+    await page.keyboard.press('Tab');
+  }
+});
+
 /** Blocks the code of single screens, which index.html does not list. */
 async function blockScreens(page: Page) {
   const index = await (await page.request.get(ANGULAR_URL)).text();
