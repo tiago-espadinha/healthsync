@@ -34,6 +34,7 @@
   --inverse: light-dark(#111111, #ffffff);
   --on-inverse: light-dark(#ffffff, #111111);
   --on-inverse-muted: light-dark(#d6d6d6, #3d3d3d);
+  --blue-text-on-inverse: light-dark(#9aa8ff, #2440e6);
   --chart-neutral-on-inverse: #6e6e6e;
   --focus-on-inverse: light-dark(#ffd23f, #2440e6);
 
@@ -55,6 +56,9 @@
   --radius-field: 14px;
   --radius-pill: 999px;
   --border: 2px;
+
+  /* Height of the links fixed to the bottom of a phone screen, with some room above. */
+  --phone-nav-space: 82px;
 }
 
 @media (max-width: 767.98px) {

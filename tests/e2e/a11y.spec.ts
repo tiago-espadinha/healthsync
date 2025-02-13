@@ -78,6 +78,7 @@ const SAMPLE = ['', 'block-subtle', 'block-blue', 'block-yellow', 'block-inverse
       <p class="field-hint">Between 20 and 300 kg.</p><p class="field-error">Enter a weight.</p>
     </div>
     <a class="pill" href="/">Outline</a><a class="pill pill-action" href="/">Action</a>
+    <button class="pill-strong" type="button">Strong</button><p><a class="plain" href="/">Plain link</a></p>
   </section>`).join('') + `
   <p class="notice">Could not load. <a href="/">Try again</a></p>
   <button class="pill-strong" type="button">Save</button><button type="button" disabled>Disabled</button>`;
@@ -92,5 +93,9 @@ for (const theme of ['light', 'dark'] as const) {
     await page.screenshot({ path: `screenshots/angular-components-${theme}.png`, fullPage: true });
     expect(await scan(page, testInfo, 'Samples')).toEqual([]);
     expect(testInfo.annotations).toContainEqual({ type: 'contrast not checked', description: 'Samples: 0' });
+    for (const link of await page.locator('.plain').all()) {
+      await link.hover();
+      expect(await scan(page, testInfo, 'Hovered link')).toEqual([]);
+    }
   });
 }

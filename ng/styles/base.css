@@ -81,6 +81,6 @@ input[type='radio'] {
 /* Keeps a focused control clear of the links fixed to the bottom of the screen. */
 @media (max-width: 767.98px) and (min-height: 480px) {
   html {
-    scroll-padding-bottom: 82px;
+    scroll-padding-bottom: var(--phone-nav-space);
   }
 }

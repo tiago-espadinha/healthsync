@@ -50,6 +50,7 @@ button:active,
 }
 
 button:disabled,
+button[aria-disabled='true'],
 .pill[aria-disabled='true'] {
   opacity: 0.55;
   cursor: not-allowed;
@@ -87,6 +88,7 @@ button:disabled,
 
 .block-blue {
   --surface: var(--blue);
+  --blue-text: var(--on-blue);
   --text: var(--on-blue);
   --text-muted: var(--on-blue-muted);
   --focus: var(--focus-on-blue);
@@ -106,6 +108,8 @@ button:disabled,
 
 .block-inverse {
   --surface: var(--inverse);
+  --blue-text: var(--blue-text-on-inverse);
+  --yellow-border: var(--on-yellow);
   --text: var(--on-inverse);
   --text-muted: var(--on-inverse-muted);
   --focus: var(--focus-on-inverse);
@@ -113,6 +117,12 @@ button:disabled,
 
   border-color: var(--inverse);
   background: var(--inverse);
+}
+
+.block-inverse .pill-strong {
+  border-color: var(--on-inverse);
+  background: var(--on-inverse);
+  color: var(--inverse);
 }
 
 /* Stat: <p class="stat">72.4 <small>kg</small></p> */
@@ -209,7 +219,8 @@ button:disabled,
 
 /* Forced colours drop the fill that marks the current page or choice. */
 @media (forced-colors: active) {
-  .pill[aria-current] {
+  .pill[aria-current],
+  .pill[aria-current]:hover {
     forced-color-adjust: none;
     border-color: Highlight;
     background: Highlight;
