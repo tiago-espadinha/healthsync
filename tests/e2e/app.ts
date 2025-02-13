@@ -41,13 +41,14 @@ export async function openScreen(page: Page, screen: (typeof SCREENS)[number]) {
   await page.getByRole('button', { name: new RegExp(`^(\\S+ )?${screen}$`) }).click();
 }
 
-/** Collects requests to other origins, which would mean guest data could be leaving the browser. */
+/** Collects requests to other origins, which would mean guest data could be leaving the browser.
+    Only the React app loads its font from Google. */
 export function watchOutsideRequests(page: Page, appUrl: string): string[] {
   const outside: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
     if (!url.protocol.startsWith('http') || url.origin === new URL(appUrl).origin) return;
-    if (!/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) outside.push(url.href);
+    if (appUrl === ANGULAR_URL || !/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) outside.push(url.href);
   });
   return outside;
 }
