@@ -3,6 +3,8 @@ import { getNotificationPermission, sendNotification } from '../../../src/servic
 import type { Medication } from '../../../src/types';
 import { AccountData, type AccountSession } from './account-data';
 import { Auth } from './auth';
+import { dayOf } from './days';
+import { takenSince } from './doses';
 
 const STORAGE_KEY = 'healthsync_reminders_enabled';
 const CHECK_EVERY_MS = 30_000;
@@ -16,7 +18,7 @@ export function dueDay(time: string, now: Date): string | null {
   const late = (now.getHours() * 60 + now.getMinutes() - (hours * 60 + minutes) + DAY_MINUTES) % DAY_MINUTES;
   if (!(late >= 0 && late <= LATE_MINUTES)) return null;
   // Just after midnight the dose still belongs to the day before.
-  return new Date(now.getTime() - late * 60_000).toDateString();
+  return dayOf(new Date(now.getTime() - late * 60_000));
 }
 
 @Injectable({ providedIn: 'root' })
@@ -55,10 +57,10 @@ export class Reminders {
 
     const now = new Date();
     for (const medication of medications) {
-      if (medication.takenToday) continue;
       const day = dueDay(medication.time, now);
+      if (day === null || takenSince(medication, day)) continue;
       const tag = `${medication.id}_${day}`;
-      if (day === null || this.sent.has(tag)) continue;
+      if (this.sent.has(tag)) continue;
       try {
         sendNotification('💊 Medication Reminder', {
           body: `Time to take ${medication.name}${medication.dosage ? ` (${medication.dosage})` : ''}`,

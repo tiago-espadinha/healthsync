@@ -18,7 +18,7 @@
     "test:lint-compat": "node --test tests/lint-compat.test.mjs",
     "test:accounts": "tsx --tsconfig tsconfig.app.json --experimental-test-module-mocks --test tests/accountIsolation.test.mjs",
     "dev:ng": "node scripts/ng.mjs serve",
-    "test:ng": "ng test --watch=false"
+    "test:ng": "TZ=America/New_York ng test --watch=false"
   },
   "dependencies": {
     "@angular/common": "~22.3.4",
