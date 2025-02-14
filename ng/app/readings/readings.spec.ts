@@ -327,7 +327,7 @@ describe('signed-in readings', () => {
     await select('weight');
     await fill('65.5');
     await submit();
-    expect(api.createHealthRecord.mock.calls).toEqual([['a', 'weight', 65.5, 'kg', undefined]]);
+    expect(api.createHealthRecord.mock.calls).toEqual([['a', 'weight', 65.5, 'kg', undefined, undefined]]);
     expect(input('secondaryValue')).toBeNull();
   });
 

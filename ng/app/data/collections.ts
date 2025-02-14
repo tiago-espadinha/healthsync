@@ -31,10 +31,14 @@ const nothing = () => undefined;
 const without = <T extends { id: string }>(id: string) => (rows: T[]) => rows.filter((row) => row.id !== id);
 
 const changed = <T extends { id: string }>(id: string, change: Partial<T>) => (rows: T[]) =>
-  rows.map((row) => (row.id === id ? { ...row, ...change, updatedAt: new Date().toISOString() } : row));
+  rows.map((row) => (row.id === id ? { ...row, updatedAt: new Date().toISOString(), ...change } : row));
 
 /** A load that finished while the save was pending may already hold the new row. */
 const others = <T extends { id: string }>(rows: T[], added: T) => rows.filter((row) => row.id !== added.id);
+
+/** Keeps the order of rows with the same time, so the newest addition stays first. */
+const newestFirst = <T extends { recordedAt: string }>(rows: T[]) =>
+  [...rows].sort((a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt));
 
 /** `server` is true for a signed-in account; otherwise the rows live in this browser. */
 export class HealthRecords extends Collection<HealthRecord> {
@@ -42,12 +46,21 @@ export class HealthRecords extends Collection<HealthRecord> {
     super(session, 'healthRecords', server ? () => api.fetchHealthRecords() : undefined);
   }
 
-  add(type: MetricType, value: number, secondaryValue?: number): Promise<void> {
+  /** Without `recordedAt` the reading is dated when it is saved. */
+  add(type: MetricType, value: number, secondaryValue?: number, recordedAt?: string): Promise<void> {
     const unit = UNITS[type];
     return this.write<HealthRecord>(
-      () => this.api.createHealthRecord(this.session.accountId!, type, value, unit, secondaryValue),
-      () => stamped({ type, value, unit, secondaryValue, recordedAt: new Date().toISOString() }),
-      (rows, record) => [record, ...others(rows, record)],
+      () => this.api.createHealthRecord(this.session.accountId!, type, value, unit, secondaryValue, recordedAt),
+      () => stamped({ type, value, unit, secondaryValue, recordedAt: recordedAt ?? new Date().toISOString() }),
+      (rows, record) => newestFirst([record, ...others(rows, record)]),
+    );
+  }
+
+  update(id: string, change: api.HealthRecordChange): Promise<void> {
+    return this.write<Partial<HealthRecord>>(
+      () => this.api.updateHealthRecord(id, change),
+      () => change,
+      (rows, saved) => newestFirst(changed<HealthRecord>(id, saved)(rows)),
     );
   }
 
@@ -101,11 +114,9 @@ export class Medications extends Collection<Medication> {
     return this.write(() => this.api.deleteMedication(id), nothing, without(id));
   }
 
-  async toggleTaken(id: string): Promise<void> {
-    const medication = this.items().find((row) => row.id === id);
-    if (!medication) return;
-    const takenToday = !medication.takenToday;
-    await this.write(() => this.api.updateMedicationTaken(id, takenToday), nothing, changed<Medication>(id, { takenToday }));
+  /** Counts for the day it is set; see `takenSince`. */
+  setTaken(id: string, takenToday: boolean): Promise<void> {
+    return this.write(() => this.api.updateMedicationTaken(id, takenToday), nothing, changed<Medication>(id, { takenToday }));
   }
 
   resetDaily(): Promise<void> {
@@ -117,16 +128,24 @@ export class Medications extends Collection<Medication> {
   }
 }
 
+export type SymptomChange = Pick<SymptomEntry, 'name' | 'severity' | 'notes'> & { recordedAt?: string };
+
 export class Symptoms extends Collection<SymptomEntry> {
   constructor(session: Scope) {
     super(session, 'symptoms');
   }
 
-  add(name: string, severity: SymptomSeverity, notes?: string): Promise<void> {
+  /** Without `recordedAt` the symptom is dated when it is saved. */
+  add(name: string, severity: SymptomSeverity, notes?: string, recordedAt?: string): Promise<void> {
     return this.writeLocal(
-      () => stamped({ name, severity, notes, recordedAt: new Date().toISOString() }),
-      (rows, entry) => [entry, ...rows],
+      () => stamped({ name, severity, notes, recordedAt: recordedAt ?? new Date().toISOString() }),
+      (rows, entry) => newestFirst([entry, ...rows]),
     );
+  }
+
+  /** Leave `recordedAt` out when the time was not changed. */
+  update(id: string, change: SymptomChange): Promise<void> {
+    return this.writeLocal(nothing, (rows) => newestFirst(changed<SymptomEntry>(id, change)(rows)));
   }
 
   remove(id: string): Promise<void> {
