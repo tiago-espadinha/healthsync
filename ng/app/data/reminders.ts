@@ -31,9 +31,7 @@ export class Reminders {
   private readonly sent = new Set<string>();
 
   readonly enabled = this.on.asReadonly();
-  private readonly allowed = computed(
-    () => this.on() && (this.auth.identity().accountId !== undefined || this.auth.guestMode()),
-  );
+  private readonly allowed = computed(() => this.on() && this.auth.entered());
 
   constructor() {
     effect((onCleanup) => {

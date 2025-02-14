@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
@@ -121,7 +122,35 @@ describe('App', () => {
   it.each(['/sign-in', '/nope', '/track/nope'])('opens %s without entering guest mode', async (path) => {
     const { page, gate } = await open(path);
     expect(gate()).toBeNull();
-    expect(page.querySelector('router-outlet')).not.toBeNull();
+    expect(page.querySelector('hs-screen-outlet')).not.toBeNull();
+  });
+
+  it('creates no personal screen before entry, whichever way it is reached', async () => {
+    const created = vi.fn();
+    @Component({ template: 'Personal' })
+    class Personal {
+      constructor() {
+        created();
+      }
+    }
+    const { router, fixture, page, go, gate } = await open('/sign-in');
+    router.resetConfig(
+      routes.map((route) => (route.path === 'track' ? { ...route, loadComponent: () => Personal } : route)),
+    );
+    await go('/track');
+    expect(gate()).not.toBeNull();
+    await go('/nope');
+    await go('/track');
+    expect(created).not.toHaveBeenCalled();
+
+    gate()!.click();
+    await fixture.whenStable();
+    expect(created).toHaveBeenCalledTimes(1);
+    expect(page.textContent).toContain('Personal');
+    expect(router.url).toBe('/track');
+    await go('/plan');
+    await go('/track');
+    expect(created).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the address while a session is restored, and after it ends', async () => {
