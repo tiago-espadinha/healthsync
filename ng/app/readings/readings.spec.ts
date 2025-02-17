@@ -423,6 +423,40 @@ describe('editing', () => {
     expect(button('Edit').disabled).toBe(false);
   });
 
+  it('starts a new entry when a search hides the edited one before it is deleted', async () => {
+    api.fetchHealthRecords.mockResolvedValue([reading('r1'), reading('r2', { value: 80 })]);
+    const deletion = deferred<void>();
+    api.deleteHealthRecord.mockReturnValueOnce(deletion.promise);
+    await openSignedIn();
+    await press('Edit');
+    await remove('Heart rate');
+    page.querySelector<HTMLInputElement>('#search')!.focus();
+    await search('nothing like this');
+    deletion.resolve();
+    await settle();
+    expect(title()).toBe('Log a reading');
+    // Typing goes on where it was.
+    expect(document.activeElement?.id).toBe('search');
+    expect(listStatus()).toContain('Deleted');
+    await search('');
+    expect(listStatus()).toBe('Showing 1 of 1 entry.');
+  });
+
+  it.each(['resolves', 'rejects'])('ignores a delete that %s after leaving Track', async (outcome) => {
+    api.fetchHealthRecords.mockResolvedValue([reading('r1')]);
+    const deletion = deferred<void>();
+    api.deleteHealthRecord.mockReturnValueOnce(deletion.promise);
+    await openSignedIn();
+    await remove('Heart rate');
+    await TestBed.inject(Router).navigateByUrl('/plan');
+    await settle();
+    if (outcome === 'resolves') deletion.resolve();
+    else deletion.reject(new Error('offline'));
+    await settle();
+    // An unhandled rejection would fail this run.
+    expect(page.querySelector('h1')!.textContent).toBe('Plan');
+  });
+
   it('starts a new entry when the edited one is deleted, even during a save', async () => {
     api.fetchHealthRecords.mockResolvedValue([reading('r1')]);
     const deletion = deferred<void>();
@@ -529,6 +563,7 @@ describe('signed-in readings', () => {
 
     api.fetchHealthRecords.mockResolvedValueOnce([reading('r1')]);
     await press('Retry');
+    expect(document.activeElement?.id).toBe('entries');
     expect(alert()).toBeNull();
     expect(rows()).toHaveLength(1);
   });

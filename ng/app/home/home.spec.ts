@@ -105,6 +105,13 @@ describe('the blocks', () => {
     expect(block('Weight').querySelector('a')!.getAttribute('href')).toBe('/track#log');
   });
 
+  it('open the form on the metric of the block', async () => {
+    await openAsGuest();
+    block('Sleep').querySelector('a')!.click();
+    await settle();
+    expect(page.querySelector<HTMLSelectElement>('form [name="type"]')!.value).toBe('sleep');
+  });
+
   it('lead with the latest values', async () => {
     const health_records = [
       reading('weight', 72.4),

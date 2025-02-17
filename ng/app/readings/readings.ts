@@ -8,6 +8,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { AccountData } from '../data/account-data';
 import { Clock } from '../data/clock';
 import { dateOf } from '../data/days';
@@ -49,7 +50,8 @@ const PAGE = 20;
       <div class="notice" role="alert">
         <p>Readings: {{ error }}</p>
         @if (records.onServer) {
-          <button type="button" [disabled]="records.loading()" (click)="records.load()">Retry</button>
+          <!-- Not disabled while loading, which would lose the focus. -->
+          <button type="button" [attr.aria-disabled]="records.loading() || null" (click)="retry()">Retry</button>
         }
       </div>
     }
@@ -60,7 +62,8 @@ const PAGE = 20;
     <div class="columns">
       <section class="block list" id="entries" tabindex="-1" aria-labelledby="entries-title">
         <h2 id="entries-title" class="visually-hidden">Your entries</h2>
-        @if (shown().length > 0) {
+        <!-- Stays while nothing matches, because a delete may still be running. -->
+        @if (entries().length > 0) {
           <hs-entry-list
             [entries]="shown()"
             [session]="session"
@@ -68,8 +71,9 @@ const PAGE = 20;
             (edit)="startEdit($event)"
             (deleted)="afterDelete($event)"
           />
-        } @else if (entries().length > 0) {
-          <p class="none">Nothing matches. Clear the search or pick another metric.</p>
+          @if (shown().length === 0) {
+            <p class="none">Nothing matches. Clear the search or pick another metric.</p>
+          }
         } @else if (!records.loading() && !records.error() && !symptoms.error()) {
           <p class="none">No entries yet. Log your first reading to see it here.</p>
         }
@@ -235,7 +239,9 @@ export class Readings {
   private readonly limit = linkedSignal({ source: () => [this.filter(), this.search()], computation: () => PAGE });
   protected readonly shown = computed(() => this.found().slice(0, this.limit()));
 
-  protected readonly draft = signal<Draft>({ type: this.types[0] });
+  /** Home names the metric of the block that led here. */
+  private readonly asked = inject(Router).currentNavigation()?.extras.state?.['metric'];
+  protected readonly draft = signal<Draft>({ type: this.types.find((type) => type === this.asked) ?? this.types[0] });
   protected readonly saving = signal(false);
   protected readonly formStatus = signal('');
   protected readonly title = computed(() => {
@@ -244,7 +250,8 @@ export class Readings {
     return `Edit ${type === 'symptom' ? 'symptom' : LABELS[type].toLowerCase()}`;
   });
 
-  private readonly deleted = signal('');
+  /** Announced once, not again with every later count. */
+  private readonly deleted = linkedSignal({ source: () => [this.filter(), this.search()], computation: () => '' });
   protected readonly listStatus = computed(() => {
     const total = this.entries().length;
     const found = this.found().length;
@@ -277,12 +284,12 @@ export class Readings {
   }
 
   protected afterDelete(entry: Entry): void {
-    this.deleted.set(`Deleted ${entry.label.toLowerCase()} ${entry.value}.`);
     if (this.draft().entry?.key === entry.key) {
       this.startDraft({ type: entry.type });
       // A save of the deleted entry has nobody left to report to.
       this.saving.set(false);
     }
+    this.deleted.set(`Deleted ${entry.label.toLowerCase()} ${entry.value}.`);
     // The pressed button is gone, which would send keyboard users back to the top.
     this.focus('entries');
   }
@@ -290,12 +297,27 @@ export class Readings {
   private startDraft(draft: Draft): void {
     this.draft.set(draft);
     this.formStatus.set('');
+    this.deleted.set('');
   }
 
-  /** Falls back to the form when the entry is filtered out or further down the list. */
+  protected async retry(): Promise<void> {
+    if (this.records.loading()) return;
+    await this.records.load();
+    if (!this.records.error()) this.focus('entries');
+  }
+
+  /**
+   * Falls back to the form when the entry is filtered out or further down the list. Does
+   * nothing when the visitor has gone on to type somewhere else.
+   */
   private focus(id: string): void {
     afterNextRender(
-      { write: () => (document.getElementById(id) ?? document.getElementById('log'))?.focus() },
+      {
+        write: () => {
+          if (document.activeElement?.matches('input, select, textarea')) return;
+          (document.getElementById(id) ?? document.getElementById('log'))?.focus();
+        },
+      },
       { injector: this.injector },
     );
   }

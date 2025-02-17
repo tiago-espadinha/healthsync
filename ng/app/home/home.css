@@ -28,6 +28,13 @@ hs-topic {
   flex: 2 1 420px;
 }
 
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
 .trend {
   padding: 6px 14px;
   border-radius: var(--radius-pill);
@@ -94,12 +101,16 @@ polyline {
 .bars {
   display: flex;
   align-items: flex-end;
+  justify-content: flex-end;
   gap: 8px;
   height: 100px;
 }
 
 .bars span {
   flex: 1;
+  max-width: 48px;
+  /* A night without an entry keeps a mark. */
+  min-height: 4px;
   border-radius: 8px;
   background: var(--chart-neutral);
 }

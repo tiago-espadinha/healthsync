@@ -18,7 +18,7 @@ interface Source {
       <ng-content select="[aside]" />
     </div>
     @if (source().error(); as error) {
-      <p role="alert">{{ source().loading() ? 'Loading…' : error }}</p>
+      <p class="notice" role="alert">{{ label() }}: {{ source().loading() ? 'Loading…' : error }}</p>
       @if (source().onServer) {
         <!-- Not disabled while loading, which would lose the focus. -->
         <button

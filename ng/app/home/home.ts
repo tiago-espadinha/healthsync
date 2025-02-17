@@ -38,8 +38,10 @@ const COMING_UP = 3;
             </svg>
           }
         } @else {
-          <p>No weight logged yet.</p>
-          <a class="pill" routerLink="/track" fragment="log">Log a reading</a>
+          <div class="empty">
+            <p>No weight logged yet.</p>
+            <a class="pill" routerLink="/track" fragment="log" [state]="{ metric: 'weight' }">Log weight</a>
+          </div>
         }
       </hs-topic>
 
@@ -85,8 +87,10 @@ const COMING_UP = 3;
             <p class="average">Week average {{ sleep.average }}</p>
           </div>
         } @else {
-          <p>No sleep logged in the last 7 days.</p>
-          <a class="pill" routerLink="/track" fragment="log">Log a reading</a>
+          <div class="empty">
+            <p>No sleep logged in the last 7 days.</p>
+            <a class="pill" routerLink="/track" fragment="log" [state]="{ metric: 'sleep' }">Log sleep</a>
+          </div>
         }
       </hs-topic>
     </div>
@@ -114,8 +118,10 @@ const COMING_UP = 3;
             </div>
           }
         } @else {
-          <p>No blood pressure logged yet.</p>
-          <a class="pill" routerLink="/track" fragment="log">Log a reading</a>
+          <div class="empty">
+            <p>No blood pressure logged yet.</p>
+            <a class="pill" routerLink="/track" fragment="log" [state]="{ metric: 'blood_pressure' }">Log blood pressure</a>
+          </div>
         }
       </hs-topic>
 
