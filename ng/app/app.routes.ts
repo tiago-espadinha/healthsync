@@ -17,7 +17,7 @@ const placeholder = () => import('./screens/placeholder').then((m) => m.Placehol
 
 /** One level deep: `App` reads the screen from the first child of the root route. */
 export const routes: Routes = [
-  screen('', { heading: 'Home' }, () => import('./screens/home').then((m) => m.Home)),
+  screen('', { heading: 'Home' }, () => import('./home/home').then((m) => m.Home)),
   screen('track', { heading: 'Track', titled: true }, () => import('./readings/readings').then((m) => m.Readings)),
   screen('plan', { heading: 'Plan', titled: true }, placeholder),
   screen('meds', { heading: 'Meds' }, placeholder),

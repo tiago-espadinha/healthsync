@@ -5,8 +5,12 @@ const heading = (page: Page, name: string) => page.getByRole('heading', { level:
 const enter = (page: Page) => page.getByRole('button', { name: 'Continue without account' });
 const link = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
 
-const content = (path: string) =>
-  path === '/track' ? 'Log a reading' : path === '/nope' ? 'There is no page at this address.' : 'This screen is not ready yet.';
+const CONTENT: Record<string, string> = {
+  '/': 'No weight logged yet.',
+  '/track': 'Log a reading',
+  '/nope': 'There is no page at this address.',
+};
+const content = (path: string) => CONTENT[path] ?? 'This screen is not ready yet.';
 
 for (const [path, name] of ANGULAR_SCREENS) {
   test(`${path} opens on a direct load and on reload`, async ({ page }) => {
