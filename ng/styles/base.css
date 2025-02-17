@@ -73,6 +73,12 @@ textarea {
   font: 500 var(--text-body) var(--font);
 }
 
+/* The browser's own grey is too faint on the dark surface. */
+::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
 textarea {
   padding-block: 12px;
   resize: vertical;

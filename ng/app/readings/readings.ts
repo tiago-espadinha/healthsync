@@ -76,6 +76,8 @@ const PAGE = 20;
           }
         } @else if (!records.loading() && !records.error() && !symptoms.error()) {
           <p class="none">No entries yet. Log your first reading to see it here.</p>
+        } @else if (!records.loading()) {
+          <p class="none">There are no entries to show.</p>
         }
         @if (found().length > shown().length) {
           <button type="button" class="more" (click)="showMore()">Show more</button>
