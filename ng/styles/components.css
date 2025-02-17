@@ -44,6 +44,12 @@ button:active,
   color: var(--on-inverse);
 }
 
+button[aria-pressed='true'] {
+  border-color: var(--blue-border);
+  background: var(--blue);
+  color: var(--on-blue);
+}
+
 .pill-strong {
   min-height: 52px;
   font-weight: 800;
@@ -229,6 +235,7 @@ button[aria-disabled='true'],
 
 /* Forced colours drop the fill that marks the current page or choice. */
 @media (forced-colors: active) {
+  button[aria-pressed='true'],
   .pill[aria-current],
   .pill[aria-current]:hover {
     forced-color-adjust: none;

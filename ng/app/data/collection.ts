@@ -23,12 +23,20 @@ export class Collection<T extends { id: string }> {
   readonly items = this.rows.asReadonly();
   readonly error = this.failure.asReadonly();
   readonly loading = this.pending.asReadonly();
+  /** Whether a failed load can be tried again; rows on this device are read only once. */
+  readonly onServer: boolean;
+
+  /** False when rows on this device are unreadable, because a save would overwrite them. */
+  get canSave(): boolean {
+    return !this.unreadable;
+  }
 
   constructor(
     private readonly scope: Scope,
     private readonly key: keyof typeof STORAGE_KEYS,
     private readonly fetch?: () => Promise<T[]>,
   ) {
+    this.onServer = fetch !== undefined;
     if (!scope.ready || fetch) return;
     try {
       this.rows.set(readFromStorage<T>(key, scope.accountId));

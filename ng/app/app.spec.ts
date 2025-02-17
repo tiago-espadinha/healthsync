@@ -65,7 +65,7 @@ describe('App', () => {
     gate()!.click();
     await fixture.whenStable();
     expect(page.querySelector('form')).not.toBeNull();
-    expect(page.textContent).toContain('No readings yet');
+    expect(page.textContent).toContain('No entries yet');
     expect(router.url).toBe('/track');
     expect(document.activeElement).toBe(heading());
   });
@@ -186,9 +186,9 @@ describe('App', () => {
     serverReadings = [reading(61)];
     fake.emit('a');
     await go('/track');
-    const input = () => page.querySelector<HTMLInputElement>('form [name="value"]')!;
+    const input = () => page.querySelector<HTMLInputElement>('form [name="first"]')!;
     const rows = () => [...page.querySelectorAll('main li')].map((row) => row.textContent);
-    await vi.waitFor(() => expect(rows()).toEqual([expect.stringContaining('61 BPM')]));
+    await vi.waitFor(() => expect(rows()).toEqual([expect.stringContaining('61 bpm')]));
     const before = input();
     before.value = '72';
     before.dispatchEvent(new Event('input'));
@@ -199,6 +199,6 @@ describe('App', () => {
     expect(input()).not.toBe(before);
     expect(input().value).toBe('');
     expect(page.querySelectorAll('form')).toHaveLength(1);
-    await vi.waitFor(() => expect(rows()).toEqual([expect.stringContaining('82 BPM')]));
+    await vi.waitFor(() => expect(rows()).toEqual([expect.stringContaining('82 bpm')]));
   });
 });

@@ -87,11 +87,16 @@ other's local changes.
 
 ## Angular readings
 
-- The form keeps its values when a save fails. A failed load offers a retry, and a failed
-  delete keeps the reading. A successful delete is announced and moves focus to the list title.
-- When local readings cannot be read, the form is hidden because nothing could be saved.
-- The chart is inline SVG, placed by time over the last 7 days, with a text summary. For
-  blood pressure it draws the systolic value only.
+- Track lists readings and symptoms together, newest first, with a metric filter and a
+  search over every entry. It shows 20 at a time.
+- `ng/app/readings/validate.ts` holds the accepted range of each metric. Times in the
+  future are rejected. The database only checks that a value is positive.
+- One form logs and edits. It keeps its values when a save fails. An edit sends a time only
+  when the time was changed. Rows cannot be edited or deleted while the form saves.
+- Deleting asks for confirmation in the row. A failed delete keeps the entry, and a
+  successful one is announced and moves focus to the list.
+- Symptoms stay on the device, also for an account. Readings and symptoms fail apart: the
+  form offers only the types that can be saved, and is hidden when there are none.
 
 ## Database
 

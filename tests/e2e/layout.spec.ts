@@ -49,11 +49,12 @@ for (const width of [320, 375, 768, 1280]) {
         if (path === '/') await capture(page, width, `Angular start ${theme}`);
         const enter = page.getByRole('button', { name: 'Continue without account' });
         if (await enter.isVisible()) await enter.click();
+        await expect(enter).toHaveCount(0);
         await capture(page, width, `Angular ${name} ${theme}`);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect.soft(overflow, `sideways overflow on ${path}`).toBeLessThanOrEqual(0);
         const small = await page.evaluate(() =>
-          [...document.querySelectorAll('nav a, header a, button, fieldset label')]
+          [...document.querySelectorAll('nav a, header a, button, label:has(input)')]
             .filter((el) => el.getClientRects().length > 0 && !el.classList.contains('skip'))
             .filter((el) => el.getBoundingClientRect().height < 44 || el.getBoundingClientRect().width < 44)
             .map((el) => el.textContent));

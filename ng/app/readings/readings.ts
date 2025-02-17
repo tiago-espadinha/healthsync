@@ -1,56 +1,302 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
-import type { HealthRecord } from '../../../src/types';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { AccountData } from '../data/account-data';
-import { metricLabel, readingText } from './format';
-import { ReadingChart } from './reading-chart';
-import { ReadingForm } from './reading-form';
-import { ReadingList } from './reading-list';
+import { Clock } from '../data/clock';
+import { dateOf } from '../data/days';
+import { entriesOf, matching, type Entry, type EntryType } from './entries';
+import { EntryForm, type Draft } from './entry-form';
+import { EntryList } from './entry-list';
+import { LABELS, METRICS } from './format';
 
-/** Belongs to one session. `App` creates a new one when the session changes. */
+const PAGE = 20;
+
+/** Track. Belongs to one session: `App` creates a new one when the session changes. */
 @Component({
   selector: 'hs-readings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReadingChart, ReadingForm, ReadingList],
+  imports: [EntryForm, EntryList],
   template: `
+    <div class="tools">
+      <div class="filters" role="group" aria-label="Filter by metric">
+        @for (option of filters; track option.type) {
+          <button type="button" [attr.aria-pressed]="option.type === filter()" (click)="filter.set(option.type)">
+            {{ option.label }}
+          </button>
+        }
+      </div>
+      <div class="search">
+        <label for="search">Search</label>
+        <input
+          #searchInput
+          id="search"
+          type="search"
+          placeholder="72 or 14 Nov"
+          autocomplete="off"
+          (input)="search.set(searchInput.value)"
+        />
+      </div>
+    </div>
+
     @if (records.error(); as error) {
-      <p role="alert">{{ error }}</p>
-      @if (onServer) {
-        <button type="button" [disabled]="records.loading()" (click)="records.load()">Retry</button>
-      }
+      <div class="notice" role="alert">
+        <p>Readings: {{ error }}</p>
+        @if (records.onServer) {
+          <button type="button" [disabled]="records.loading()" (click)="records.load()">Retry</button>
+        }
+      </div>
     }
-    @if (onServer || !records.error()) {
-      <hs-reading-form [records]="records" />
-      @if (records.items().length > 0) {
-        <hs-reading-chart [records]="records.items()" />
-      }
-      <h2 #listTitle tabindex="-1">Your readings</h2>
-      <p role="status">{{ records.loading() ? 'Loading your readings…' : deleted() }}</p>
-      @if (records.items().length > 0) {
-        <hs-reading-list [records]="records" (deleted)="afterDelete($event)" />
-      } @else if (!records.loading() && !records.error()) {
-        <p>No readings yet. Log your first one to see it here.</p>
-      }
+    @if (symptoms.error(); as error) {
+      <p class="notice" role="alert">Symptoms: {{ error }}</p>
     }
+
+    <div class="columns">
+      <section class="block list" id="entries" tabindex="-1" aria-labelledby="entries-title">
+        <h2 id="entries-title" class="visually-hidden">Your entries</h2>
+        @if (shown().length > 0) {
+          <hs-entry-list
+            [entries]="shown()"
+            [session]="session"
+            [locked]="saving()"
+            (edit)="startEdit($event)"
+            (deleted)="afterDelete($event)"
+          />
+        } @else if (entries().length > 0) {
+          <p class="none">Nothing matches. Clear the search or pick another metric.</p>
+        } @else if (!records.loading() && !records.error() && !symptoms.error()) {
+          <p class="none">No entries yet. Log your first reading to see it here.</p>
+        }
+        @if (found().length > shown().length) {
+          <button type="button" class="more" (click)="showMore()">Show more</button>
+        }
+        <p class="meta" role="status">{{ records.loading() ? 'Loading your readings…' : listStatus() }}</p>
+      </section>
+
+      @if (types.length > 0) {
+        <section class="block block-yellow form" aria-labelledby="log">
+          <!-- "+ New entry" in the header links here. -->
+          <h2 id="log" tabindex="-1">{{ title() }}</h2>
+          @for (current of [draft()]; track current) {
+            <hs-entry-form
+              [draft]="current"
+              [session]="session"
+              [types]="types"
+              [(saving)]="saving"
+              (input)="formStatus.set('')"
+              (saved)="afterSave($event)"
+              (dropped)="drop()"
+            />
+          }
+          <p class="form-status" role="status">{{ saving() ? 'Saving…' : formStatus() }}</p>
+        </section>
+      }
+    </div>
   `,
   styles: `
     :host {
-      display: grid;
+      display: contents;
+    }
+    .tools,
+    .columns,
+    .notice {
+      grid-column: 1 / -1;
+    }
+    .tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 12px;
+      min-width: 0;
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .search {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .search label {
+      font-weight: 600;
+      font-size: var(--text-meta);
+    }
+    .search input {
+      width: 200px;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-pill);
+    }
+    div.notice {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    .columns {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
       gap: var(--gap-block);
+    }
+    .list {
+      flex: 3 1 480px;
+      gap: 0;
+      padding: 12px 28px 20px;
+    }
+    .none {
+      padding: 24px 0 8px;
+      font-weight: 600;
+    }
+    .more {
+      margin-top: 14px;
+    }
+    .list .meta {
+      padding-top: 14px;
+    }
+    .form {
+      flex: 2 1 300px;
+    }
+    .form-status {
+      font-weight: 600;
+    }
+    .form-status:empty {
+      margin-top: -16px;
+    }
+    /* The title and the tools share a row once all of them fit. */
+    @media (min-width: 1240px) {
+      .tools {
+        grid-column: 2;
+        grid-row: 1;
+        flex-wrap: nowrap;
+        align-self: end;
+        justify-self: end;
+      }
+    }
+    @media (max-width: 767.98px) {
+      .search {
+        order: -1;
+        width: 100%;
+      }
+      .search input {
+        width: 100%;
+        min-height: 48px;
+      }
+      .filters {
+        gap: 6px;
+      }
+      .filters button {
+        padding: 0 14px;
+        font-size: 14px;
+      }
+      .list,
+      .form {
+        flex-basis: 100%;
+      }
+      .list {
+        padding: 6px 18px 16px;
+      }
     }
   `,
 })
 export class Readings {
-  private readonly session = inject(AccountData).session();
+  protected readonly session = inject(AccountData).session();
   protected readonly records = this.session.healthRecords;
-  /** An error in rows kept on this device means they are unreadable, so nothing can be saved or retried. */
-  protected readonly onServer = this.session.accountId !== undefined;
-  protected readonly deleted = signal('');
+  protected readonly symptoms = this.session.symptoms;
+  private readonly clock = inject(Clock);
+  private readonly injector = inject(Injector);
 
-  private readonly listTitle = viewChild<ElementRef<HTMLElement>>('listTitle');
+  protected readonly filters: readonly { type: EntryType | 'all'; label: string }[] = [
+    { type: 'all', label: 'All' },
+    ...METRICS.map((type) => ({ type, label: LABELS[type] })),
+    { type: 'symptom', label: 'Symptoms' },
+  ];
+  /** Readings and symptoms are stored apart, so one can still be saved when the other cannot. */
+  protected readonly types: readonly EntryType[] = [
+    ...(this.records.canSave ? METRICS : []),
+    ...(this.symptoms.canSave ? (['symptom'] as const) : []),
+  ];
 
-  protected afterDelete(record: HealthRecord): void {
-    this.deleted.set(`Deleted ${metricLabel(record.type)} ${readingText(record)}.`);
+  protected readonly filter = signal<EntryType | 'all'>('all');
+  protected readonly search = signal('');
+  protected readonly entries = computed(() =>
+    entriesOf(this.records.items(), this.symptoms.items(), dateOf(this.clock.today()).getFullYear()),
+  );
+  protected readonly found = computed(() => matching(this.entries(), this.filter(), this.search()));
+  /** Starts over with every filter and search. */
+  private readonly limit = linkedSignal({ source: () => [this.filter(), this.search()], computation: () => PAGE });
+  protected readonly shown = computed(() => this.found().slice(0, this.limit()));
+
+  protected readonly draft = signal<Draft>({ type: this.types[0] });
+  protected readonly saving = signal(false);
+  protected readonly formStatus = signal('');
+  protected readonly title = computed(() => {
+    const { type, entry } = this.draft();
+    if (!entry) return 'Log a reading';
+    return `Edit ${type === 'symptom' ? 'symptom' : LABELS[type].toLowerCase()}`;
+  });
+
+  private readonly deleted = signal('');
+  protected readonly listStatus = computed(() => {
+    const total = this.entries().length;
+    const found = this.found().length;
+    const count = `${found}${found === total ? '' : ' matching'} ${found === 1 ? 'entry' : 'entries'}`;
+    return [this.deleted(), found > 0 && `Showing ${this.shown().length} of ${count}.`].filter(Boolean).join(' ');
+  });
+
+  protected showMore(): void {
+    const next = this.found()[this.limit()];
+    this.limit.update((limit) => limit + PAGE);
+    this.focus(`edit-${next.key}`);
+  }
+
+  protected startEdit(entry: Entry): void {
+    this.startDraft({ type: entry.type, entry });
+    this.focus('log');
+  }
+
+  protected afterSave(type: EntryType): void {
+    const { entry } = this.draft();
+    this.startDraft({ type });
+    this.formStatus.set(entry ? 'Changes saved.' : type === 'symptom' ? 'Symptom saved.' : 'Reading saved.');
+    this.focus(entry ? `edit-${entry.key}` : 'log');
+  }
+
+  protected drop(): void {
+    const { type, entry } = this.draft();
+    this.startDraft({ type });
+    this.focus(entry ? `edit-${entry.key}` : 'log');
+  }
+
+  protected afterDelete(entry: Entry): void {
+    this.deleted.set(`Deleted ${entry.label.toLowerCase()} ${entry.value}.`);
+    if (this.draft().entry?.key === entry.key) {
+      this.startDraft({ type: entry.type });
+      // A save of the deleted entry has nobody left to report to.
+      this.saving.set(false);
+    }
     // The pressed button is gone, which would send keyboard users back to the top.
-    this.listTitle()?.nativeElement.focus();
+    this.focus('entries');
+  }
+
+  private startDraft(draft: Draft): void {
+    this.draft.set(draft);
+    this.formStatus.set('');
+  }
+
+  /** Falls back to the form when the entry is filtered out or further down the list. */
+  private focus(id: string): void {
+    afterNextRender(
+      { write: () => (document.getElementById(id) ?? document.getElementById('log'))?.focus() },
+      { injector: this.injector },
+    );
   }
 }
