@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Injector, afterNextRender, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, inject, input, output, signal } from '@angular/core';
 import type { AccountSession } from '../data/account-data';
 import type { Entry } from './entries';
 
@@ -106,7 +106,7 @@ import type { Entry } from './entries';
       display: none;
     }
     time {
-      flex: 0 0 140px;
+      flex: 0 0 170px;
       color: var(--text-muted);
     }
     .notes {
@@ -170,6 +170,7 @@ export class EntryList {
   protected readonly failed = signal(false);
 
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected name(entry: Entry): string {
     return `${entry.label} ${entry.value} from ${entry.when}`;
@@ -201,8 +202,8 @@ export class EntryList {
       failed = true;
     }
     this.deleting.update((keys) => new Set([...keys].filter((other) => other !== key)));
-    // Another account's screen has taken over; outputs can no longer be used.
-    if (!this.session().isCurrent()) return;
+    // Another screen or account has taken over; outputs can no longer be used.
+    if (this.destroyRef.destroyed || !this.session().isCurrent()) return;
     // The question may have moved to another row meanwhile.
     const asking = this.confirming() === key;
     if (asking) this.confirming.set(null);

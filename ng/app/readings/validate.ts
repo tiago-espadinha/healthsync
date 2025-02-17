@@ -88,6 +88,8 @@ export function checkTime({ date, time }: When, now: Date): CheckedTime {
   if (date === '' || time === '') {
     return { errors: { ...(date === '' && { date: 'Enter a full date.' }), ...(time === '' && { time: 'Enter a full time.' }) } };
   }
+  // Two digits typed as the year arrive as the year 26, which `Date` would take for 1926.
+  if (date < '1900') return { errors: { date: 'Enter all four digits of the year.' } };
   const at = dateOf(date);
   const [hours, minutes] = time.split(':').map(Number);
   at.setHours(hours, minutes);

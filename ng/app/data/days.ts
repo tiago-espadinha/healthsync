@@ -2,7 +2,8 @@
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const pad = (value: number) => String(value).padStart(2, '0');
+/** Two digits, as in dates and times. */
+export const pad = (value: number) => String(value).padStart(2, '0');
 
 export const dayOf = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 

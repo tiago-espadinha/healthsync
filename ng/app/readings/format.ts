@@ -1,4 +1,5 @@
 import type { HealthRecord, MetricType, SymptomSeverity } from '../../../src/types';
+import { pad } from '../data/days';
 
 export const LABELS: Record<MetricType, string> = {
   weight: 'Weight',
@@ -34,9 +35,7 @@ export function readingText({ type, value, secondaryValue }: Pick<HealthRecord, 
   return `${numberText(value)} ${UNIT_TEXT[type]}`;
 }
 
-const two = (value: number) => String(value).padStart(2, '0');
-
-export const clockTime = (date: Date) => `${two(date.getHours())}:${two(date.getMinutes())}`;
+export const clockTime = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 
 /** "Sun 15 Nov", with the year when it is not the one given. */
 export function dayText(date: Date, thisYear: number): string {

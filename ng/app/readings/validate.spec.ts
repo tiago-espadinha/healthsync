@@ -76,6 +76,10 @@ describe('checkTime', () => {
     expect(checkTime({ date: '2026-03-02', time: '00:00' }, now).errors).toEqual({ date: expect.any(String) });
   });
 
+  it('does not take a year of two digits for one of the last century', () => {
+    expect(checkTime({ date: '0026-02-28', time: '10:00' }, now).errors).toEqual({ date: expect.stringContaining('year') });
+  });
+
   it('asks for the half that is missing', () => {
     expect(Object.keys(checkTime({ date: '', time: '10:00' }, now).errors!)).toEqual(['date']);
     expect(Object.keys(checkTime({ date: '', time: '' }, now).errors!)).toEqual(['date', 'time']);
