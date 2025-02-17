@@ -83,7 +83,7 @@ import { ThemeChoice } from './shell/theme-choice';
     <main #main id="main" tabindex="-1">
       <!-- A new element for every navigation, so focusing it is announced each time. -->
       @for (shown of screens(); track shown) {
-        <h1 #heading tabindex="-1">{{ shown.heading }}</h1>
+        <h1 #heading tabindex="-1" [class.visually-hidden]="!shown.titled">{{ shown.heading }}</h1>
       }
       @if (configurationError) {
         <p class="notice" role="alert">{{ configurationError }}</p>
