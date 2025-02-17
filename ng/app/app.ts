@@ -19,19 +19,19 @@ import {
   Router,
   RouterLink,
   RouterLinkActive,
-  RouterOutlet,
 } from '@angular/router';
 import { supabaseConfigurationError } from '../../src/lib/supabase';
 import type { ScreenData } from './app.routes';
 import { AccountData } from './data/account-data';
 import { Auth } from './data/auth';
 import { Reminders } from './data/reminders';
+import { ScreenOutlet } from './shell/screen-outlet';
 import { ThemeChoice } from './shell/theme-choice';
 
 @Component({
   selector: 'hs-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, ThemeChoice],
+  imports: [RouterLink, RouterLinkActive, ScreenOutlet, ThemeChoice],
   template: `
     <a class="skip pill" href="#main" (click)="skipToMain($event)">Skip to content</a>
     <header>
@@ -83,7 +83,7 @@ import { ThemeChoice } from './shell/theme-choice';
     <main #main id="main" tabindex="-1">
       <!-- A new element for every navigation, so focusing it is announced each time. -->
       @for (shown of screens(); track shown) {
-        <h1 #heading tabindex="-1">{{ shown.heading }}</h1>
+        <h1 #heading tabindex="-1" [class.visually-hidden]="!shown.titled">{{ shown.heading }}</h1>
       }
       @if (configurationError) {
         <p class="notice" role="alert">{{ configurationError }}</p>
@@ -99,10 +99,10 @@ import { ThemeChoice } from './shell/theme-choice';
         @if (!failedUrl()) {
           <p role="status">Loading…</p>
         }
-      } @else if (entered() || screen()?.open) {
+      } @else if (auth.entered() || screen()?.open) {
         <!-- Tracked by session, so a change of account starts every screen afresh. -->
         @for (session of [data.session()]; track session) {
-          <router-outlet />
+          <hs-screen-outlet />
         }
       } @else {
         <section class="block block-yellow">
@@ -137,7 +137,6 @@ export class App {
   protected readonly auth = inject(Auth);
   protected readonly data = inject(AccountData);
   protected readonly configurationError = supabaseConfigurationError;
-  protected readonly entered = computed(() => this.auth.identity().accountId !== undefined || this.auth.guestMode());
   /** Phones have room for four links and "More", which opens the first of the rest. */
   protected readonly links = [
     { path: '/', label: 'Home', more: false },

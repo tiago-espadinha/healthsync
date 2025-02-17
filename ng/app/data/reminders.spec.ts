@@ -4,12 +4,19 @@ import { STORAGE_KEYS } from '../../../src/services/storage';
 import { AccountData, DATA_API } from './account-data';
 import { AUTH_CLIENT, Auth } from './auth';
 import type { DataApi } from './collections';
+import { dayOf } from './days';
 import { deferred, fakeAuth } from './fake-auth';
 import { Reminders, dueDay } from './reminders';
 
 const notify = vi.fn();
 
 const medication = (name: string, time = '12:00') => ({ id: name, name, time, takenToday: false });
+
+const taken = (name: string, at: Date, time?: string) => ({
+  ...medication(name, time),
+  takenToday: true,
+  updatedAt: at.toISOString(),
+});
 
 let fake: ReturnType<typeof fakeAuth>;
 let fetchMedications: ReturnType<typeof vi.fn<() => Promise<unknown[]>>>;
@@ -141,11 +148,35 @@ it('sends one reminder per dose, also across signing in again', async () => {
 });
 
 it('skips a medication already taken', async () => {
-  fetchMedications.mockResolvedValue([{ ...medication('A pill'), takenToday: true }]);
+  fetchMedications.mockResolvedValue([taken('A pill', new Date(2026, 0, 10, 0, 1))]);
   setUp();
   fake.emit('A');
 
   await settle(60_000);
+
+  expect(notify).not.toHaveBeenCalled();
+});
+
+it('reminds again the day after a dose was taken, with the app left open', async () => {
+  fetchMedications.mockResolvedValue([taken('A pill', new Date(2026, 0, 10, 12, 0))]);
+  setUp();
+  fake.emit('A');
+  await settle(60_000);
+  expect(notify).not.toHaveBeenCalled();
+
+  vi.setSystemTime(new Date(2026, 0, 11, 11, 59));
+  await settle(60_000);
+
+  expect(bodies()).toEqual(['Time to take A pill']);
+});
+
+it('sends nothing after midnight for a late dose taken just before it', async () => {
+  vi.setSystemTime(new Date(2026, 0, 11, 0, 1));
+  fetchMedications.mockResolvedValue([taken('A pill', new Date(2026, 0, 10, 23, 59), '23:58')]);
+  setUp();
+  fake.emit('A');
+
+  await settle(30_000);
 
   expect(notify).not.toHaveBeenCalled();
 });
@@ -168,13 +199,13 @@ describe('dueDay', () => {
 
   it('covers the scheduled minute and the five after it', () => {
     expect(dueDay('12:00', at(11, 59))).toBeNull();
-    expect(dueDay('12:00', at(12, 0))).toBe(at(12, 0).toDateString());
-    expect(dueDay('12:00', at(12, 5))).toBe(at(12, 0).toDateString());
+    expect(dueDay('12:00', at(12, 0))).toBe(dayOf(at(12, 0)));
+    expect(dueDay('12:00', at(12, 5))).toBe(dayOf(at(12, 0)));
     expect(dueDay('12:00', at(12, 6))).toBeNull();
   });
 
   it('counts a window that crosses midnight as the earlier day', () => {
-    expect(dueDay('23:58', at(0, 1, 11))).toBe(at(23, 58, 10).toDateString());
+    expect(dueDay('23:58', at(0, 1, 11))).toBe(dayOf(at(23, 58, 10)));
   });
 
   it('ignores an unreadable time', () => {

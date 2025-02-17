@@ -32,6 +32,21 @@ h2 {
   letter-spacing: -0.03em;
 }
 
+/* Two columns, so that a screen can put its controls beside the large title. */
+main > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+/* Only marks the place of the screen, which follows it. */
+hs-screen-outlet {
+  display: none;
+}
+
+main > h1 {
+  grid-column: 1;
+}
+
 a {
   color: inherit;
 }
@@ -56,6 +71,12 @@ textarea {
   background: var(--surface);
   color: var(--text);
   font: 500 var(--text-body) var(--font);
+}
+
+/* The browser's own grey is too faint on the dark surface. */
+::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
 }
 
 textarea {

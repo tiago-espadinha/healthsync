@@ -16,12 +16,12 @@ pages and components
 
 - React and TypeScript, built with Vite. Charts use Recharts; the PDF report uses jsPDF.
 - The app is moving to Angular. `ng/` holds a zoneless app, built with the Angular
-  CLI: the data services in `ng/app/data/`, a URL for every screen and one finished
-  screen, `ng/app/readings/`. It shares
+  CLI: the data services in `ng/app/data/`, a URL for every screen and two finished
+  screens, Home in `ng/app/home/` and Track in `ng/app/readings/`. It shares
   `src/lib/`, `src/services/`, `src/utils/` and `src/types.ts`. Apart from
   [Angular data services](#angular-data-services), [Angular routes](#angular-routes),
-  [Angular look and themes](#angular-look-and-themes) and
-  [Angular readings](#angular-readings),
+  [Angular look and themes](#angular-look-and-themes),
+  [Angular home](#angular-home) and [Angular readings](#angular-readings),
   this document describes the React app.
 - npm with a committed lockfile.
 - Entry point: `src/main.tsx` mounts the theme and auth providers around `src/App.tsx`.
@@ -60,7 +60,7 @@ other's local changes.
 ## Angular routes
 
 `ng/app/app.routes.ts` lists every address, and each screen's code loads on demand. Only
-`/track` has content; the others are placeholders, including `/sign-in`.
+Home and `/track` have content; the others are placeholders, including `/sign-in`.
 
 - `App` shows the heading of the current route. Without an account it asks for guest mode
   at the requested address, then opens that screen. The choice is not stored, so a reload
@@ -85,13 +85,31 @@ other's local changes.
   screens that do not fit. On low screens they stay in the page.
 - The Archivo font is served with the app, so opening it contacts no font service.
 
+## Angular home
+
+- Six blocks: latest weight with its trend, next appointment, sleep, blood pressure, today's
+  doses and coming up. `ng/app/home/summary.ts` works out what they show.
+- Each block loads, fails and retries with the collection it reads, so one failure leaves
+  the others usable. Everything follows `Clock`, so an open tab moves on at midnight.
+- The weight trend covers the last 12 weeks and needs two weights. Sleep is added up by the
+  local day it was logged, and the average counts only nights with an entry.
+- Blood pressure bands follow ACC/AHA: normal below 120 and 80, elevated at 120 to 129 with
+  below 80, high above that. The app gives no advice.
+- A dose counts as taken only on the day it was ticked. A failed save resets the box.
+- Appointments use their stored date; repeats are not worked out yet.
+
 ## Angular readings
 
-- The form keeps its values when a save fails. A failed load offers a retry, and a failed
-  delete keeps the reading. A successful delete is announced and moves focus to the list title.
-- When local readings cannot be read, the form is hidden because nothing could be saved.
-- The chart is inline SVG, placed by time over the last 7 days, with a text summary. For
-  blood pressure it draws the systolic value only.
+- Track lists readings and symptoms together, newest first, with a metric filter and a
+  search over every entry. It shows 20 at a time.
+- `ng/app/readings/validate.ts` holds the accepted range of each metric. Times in the
+  future are rejected. The database only checks that a value is positive.
+- One form logs and edits. It keeps its values when a save fails. An edit sends a time only
+  when the time was changed. Rows cannot be edited or deleted while the form saves.
+- Deleting asks for confirmation in the row. A failed delete keeps the entry, and a
+  successful one is announced and moves focus to the list.
+- Symptoms stay on the device, also for an account. Readings and symptoms fail apart: the
+  form offers only the types that can be saved, and is hidden when there are none.
 
 ## Database
 
@@ -126,7 +144,7 @@ The Angular build gets them from `scripts/ng.mjs`, which reads them the way Vite
 
 ## Testing
 
-`npm test` covers the Angular routes, readings and data services, mapping, record submission, account isolation and the lint toolchain.
-Playwright covers a guest journey and axe scans in guest-only builds of both apps, navigation and themes in the Angular app, and the layout of both apps. The
+`npm test` covers the Angular routes, Home, readings and data services, mapping, record submission, account isolation and the lint toolchain.
+Playwright covers guest journeys and axe scans in guest-only builds of both apps, navigation and themes in the Angular app, and the layout of both apps. The
 [README](../README.md#checks) lists the commands and their limits. Live authentication,
 row level security and deployment are not tested.

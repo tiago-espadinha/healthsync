@@ -48,8 +48,17 @@ for (const { width, theme } of RUNS) {
     const found = await scan(page, testInfo, 'Angular start');
 
     await page.getByRole('button', { name: 'Continue without account' }).click();
-    await expect(page.getByRole('img', { name: /^Heart Rate: 1 reading/ })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(3);
     found.push(...(await scan(page, testInfo, 'Angular readings')));
+    await page.getByRole('button', { name: 'Weight', exact: true }).click();
+    await page.getByRole('button', { name: 'Save reading' }).click();
+    await expect(page.getByText('Nothing matches.')).toBeVisible();
+    await expect(page.getByText('Enter a value between')).toBeVisible();
+    found.push(...(await scan(page, testInfo, 'Angular readings with errors')));
+    await page.getByRole('button', { name: 'All', exact: true }).click();
+    await page.getByRole('button', { name: /^Delete Symptom/ }).click();
+    await page.getByLabel('Metric', { exact: true }).selectOption('Symptom');
+    found.push(...(await scan(page, testInfo, 'Angular symptoms')));
 
     for (const [path, heading] of ANGULAR_SCREENS) {
       if (path === '/track') continue;

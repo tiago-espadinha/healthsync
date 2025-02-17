@@ -1,0 +1,267 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-block);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-block);
+}
+
+.row > * {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+hs-topic {
+  justify-content: space-between;
+}
+
+.row > .tall {
+  flex-basis: 250px;
+  min-height: 360px;
+}
+
+.row > .weight {
+  flex: 2 1 420px;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.trend {
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--on-blue);
+  /* Black in both themes, as the pill is white in both. */
+  color-scheme: light;
+  color: var(--inverse);
+  font-weight: 600;
+  font-size: var(--text-meta);
+}
+
+.when {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: var(--text-meta);
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: 90px;
+  overflow: visible;
+}
+
+polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.countdown > * {
+  display: block;
+}
+
+.days {
+  margin-top: 4px;
+  font-weight: 800;
+  font-size: 32px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.next {
+  width: 100%;
+  padding-top: 16px;
+  border-top: var(--border) solid var(--text);
+  overflow-wrap: anywhere;
+}
+
+.title {
+  font-weight: 800;
+  font-size: var(--text-label);
+}
+
+.nights {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+  height: 100px;
+}
+
+.bars span {
+  flex: 1;
+  max-width: 48px;
+  /* A night without an entry keeps a mark. */
+  min-height: 4px;
+  border-radius: 8px;
+  background: var(--chart-neutral);
+}
+
+.bars .last {
+  background: var(--highlight-on-inverse);
+}
+
+.average {
+  color: var(--text-muted);
+}
+
+.slash {
+  color: var(--blue-text);
+}
+
+.scale {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.meter {
+  display: flex;
+  height: 16px;
+  border: var(--border) solid var(--text);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.meter span {
+  flex: 2;
+}
+
+.meter span + span {
+  border-left: var(--border) solid var(--text);
+}
+
+.meter span:nth-child(1) {
+  flex: 3;
+  background: var(--blue);
+}
+
+.meter span:nth-child(2) {
+  background: var(--yellow);
+}
+
+.bands {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+  font-size: var(--text-meta);
+}
+
+.coming {
+  gap: 12px;
+}
+
+.rows > li {
+  flex-wrap: nowrap;
+  padding: 10px 0;
+}
+
+.rows > li:last-child {
+  border-bottom: 0;
+}
+
+.number {
+  flex: none;
+  width: 56px;
+  font-weight: 800;
+  font-size: 32px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.what {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.calendar {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 800;
+}
+
+@media (max-width: 767.98px) {
+  .row > * {
+    flex-basis: 100%;
+  }
+
+  /* Next appointment and sleep share a row, except on the narrowest screens. */
+  .row > .tall:not(.weight) {
+    flex: 1 1 150px;
+    min-height: 200px;
+    padding: 16px;
+    gap: 10px;
+  }
+
+  .row > .weight {
+    min-height: 0;
+  }
+
+  .tall:not(.weight) .pill {
+    padding: 0 12px;
+  }
+
+  .tall:not(.weight) .stat:not(.stat-m) {
+    font-size: 40px;
+  }
+
+  .tall:not(.weight) .stat small {
+    font-size: 0.45em;
+  }
+
+  svg {
+    height: 70px;
+  }
+
+  .days {
+    font-size: 20px;
+  }
+
+  .next {
+    padding-top: 10px;
+    font-size: var(--text-meta);
+  }
+
+  .title {
+    font-size: var(--text-body);
+  }
+
+  .bars {
+    gap: 5px;
+    height: 56px;
+  }
+
+  .bars span {
+    border-radius: 5px;
+  }
+
+  .average,
+  .wide {
+    display: none;
+  }
+}

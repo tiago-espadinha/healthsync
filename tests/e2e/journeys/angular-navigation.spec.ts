@@ -5,8 +5,12 @@ const heading = (page: Page, name: string) => page.getByRole('heading', { level:
 const enter = (page: Page) => page.getByRole('button', { name: 'Continue without account' });
 const link = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
 
-const content = (path: string) =>
-  path === '/track' ? 'Log a reading' : path === '/nope' ? 'There is no page at this address.' : 'This screen is not ready yet.';
+const CONTENT: Record<string, string> = {
+  '/': 'No weight logged yet.',
+  '/track': 'Log a reading',
+  '/nope': 'There is no page at this address.',
+};
+const content = (path: string) => CONTENT[path] ?? 'This screen is not ready yet.';
 
 for (const [path, name] of ANGULAR_SCREENS) {
   test(`${path} opens on a direct load and on reload`, async ({ page }) => {
@@ -39,14 +43,14 @@ test('links, back and forward change the screen and focus its heading', async ({
 
   await link(page, 'Track').click();
   await arrived('/track', 'Track');
-  await expect(page.getByLabel('Heart Rate (BPM)')).toBeVisible();
+  await expect(page.getByLabel('Value in kg')).toBeVisible();
   await link(page, 'Plan').click();
   await arrived('/plan', 'Plan');
-  await expect(page.getByLabel('Heart Rate (BPM)')).toHaveCount(0);
+  await expect(page.getByLabel('Value in kg')).toHaveCount(0);
 
   await page.goBack();
   await arrived('/track', 'Track');
-  await expect(page.getByLabel('Heart Rate (BPM)')).toBeVisible();
+  await expect(page.getByLabel('Value in kg')).toBeVisible();
   await page.goBack();
   await arrived('/', 'Home');
   await page.goForward();
@@ -84,7 +88,7 @@ test('New entry opens the form from any screen, and again from further down Trac
   await expect(form).toBeFocused();
   await expect(form).toBeInViewport();
 
-  await page.getByLabel('Metric').focus();
+  await page.getByLabel('Metric', { exact: true }).focus();
   await newEntry.click();
   await expect(form).toBeFocused();
 });
@@ -95,10 +99,11 @@ test('controls focused by keyboard are not covered by the phone navigation', asy
   await enter(page).click();
   const bar = page.getByRole('navigation', { name: 'Main' });
   const outsideBar = page.locator('main button, main input, main select, footer a, footer input');
-  await expect(page.getByLabel('Metric')).toBeVisible();
-  await page.getByLabel('Metric').focus();
+  await expect(page.getByLabel('Metric', { exact: true })).toBeVisible();
+  await page.getByLabel('Metric', { exact: true }).focus();
   for (let step = 0; step < 6; step++) {
-    const focused = outsideBar.and(page.locator(':focus'));
+    // Not `:focus`, which misses the picker button inside a date input.
+    const focused = outsideBar.and(page.locator(':focus-within'));
     await expect(focused).toHaveCount(1);
     const control = (await focused.boundingBox())!;
     expect(control.y + control.height).toBeLessThanOrEqual((await bar.boundingBox())!.y);

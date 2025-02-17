@@ -36,6 +36,8 @@ export class Auth {
   readonly identity = this.currentIdentity.asReadonly();
   readonly loading = computed(() => this.identity().owner === 'loading');
   readonly guestMode = this.guestChosen.asReadonly();
+  /** Whether personal data may be shown: there is an account, or guest mode was chosen. */
+  readonly entered = computed(() => this.identity().accountId !== undefined || this.guestMode());
   readonly error = this.restoreError.asReadonly();
   readonly canSignIn = this.client !== null;
 

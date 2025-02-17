@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
@@ -64,7 +65,7 @@ describe('App', () => {
     gate()!.click();
     await fixture.whenStable();
     expect(page.querySelector('form')).not.toBeNull();
-    expect(page.textContent).toContain('No readings yet');
+    expect(page.textContent).toContain('No entries yet');
     expect(router.url).toBe('/track');
     expect(document.activeElement).toBe(heading());
   });
@@ -121,7 +122,45 @@ describe('App', () => {
   it.each(['/sign-in', '/nope', '/track/nope'])('opens %s without entering guest mode', async (path) => {
     const { page, gate } = await open(path);
     expect(gate()).toBeNull();
-    expect(page.querySelector('router-outlet')).not.toBeNull();
+    expect(page.querySelector('hs-screen-outlet')).not.toBeNull();
+  });
+
+  it('creates no personal screen before entry, whichever way it is reached', async () => {
+    const created = vi.fn();
+    @Component({ template: 'Personal' })
+    class Personal {
+      constructor() {
+        created();
+      }
+    }
+    const { router, fixture, page, go, gate } = await open('/sign-in');
+    router.resetConfig(
+      routes.map((route) => (route.path === 'track' ? { ...route, loadComponent: () => Personal } : route)),
+    );
+    await go('/track');
+    expect(gate()).not.toBeNull();
+    await go('/nope');
+    await go('/track');
+    expect(created).not.toHaveBeenCalled();
+
+    gate()!.click();
+    await fixture.whenStable();
+    expect(created).toHaveBeenCalledTimes(1);
+    expect(page.textContent).toContain('Personal');
+    expect(router.url).toBe('/track');
+    await go('/plan');
+    await go('/track');
+    expect(created).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a large title on Track and Plan only', async () => {
+    const { go, heading } = await open('/');
+    const large = [];
+    for (const path of routes.map((route) => `/${route.path === '**' ? 'nope' : route.path}`)) {
+      await go(path);
+      if (!heading()!.classList.contains('visually-hidden')) large.push(path);
+    }
+    expect(large).toEqual(['/track', '/plan']);
   });
 
   it('keeps the address while a session is restored, and after it ends', async () => {
@@ -147,9 +186,9 @@ describe('App', () => {
     serverReadings = [reading(61)];
     fake.emit('a');
     await go('/track');
-    const input = () => page.querySelector<HTMLInputElement>('form [name="value"]')!;
+    const input = () => page.querySelector<HTMLInputElement>('form [name="first"]')!;
     const rows = () => [...page.querySelectorAll('main li')].map((row) => row.textContent);
-    await vi.waitFor(() => expect(rows()).toEqual([expect.stringContaining('61 BPM')]));
+    await vi.waitFor(() => expect(rows()).toEqual([expect.stringContaining('61 bpm')]));
     const before = input();
     before.value = '72';
     before.dispatchEvent(new Event('input'));
@@ -160,6 +199,6 @@ describe('App', () => {
     expect(input()).not.toBe(before);
     expect(input().value).toBe('');
     expect(page.querySelectorAll('form')).toHaveLength(1);
-    await vi.waitFor(() => expect(rows()).toEqual([expect.stringContaining('82 BPM')]));
+    await vi.waitFor(() => expect(rows()).toEqual([expect.stringContaining('82 bpm')]));
   });
 });

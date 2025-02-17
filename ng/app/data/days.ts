@@ -1,0 +1,30 @@
+/** Local calendar days as `YYYY-MM-DD`, the form in which appointments store theirs. */
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Two digits, as in dates and times. */
+export const pad = (value: number) => String(value).padStart(2, '0');
+
+export const dayOf = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+const parts = (day: string) => day.split('-').map(Number) as [number, number, number];
+
+/** Midnight here. `new Date(day)` would be midnight in Greenwich, which is another day west of it. */
+export function dateOf(day: string): Date {
+  const [year, month, date] = parts(day);
+  return new Date(year, month - 1, date);
+}
+
+export function addDays(day: string, count: number): string {
+  const [year, month, date] = parts(day);
+  return dayOf(new Date(year, month - 1, date + count));
+}
+
+/** Counted in the calendar, so a day of 23 or 25 hours is still one. */
+export function daysBetween(from: string, to: string): number {
+  const count = (day: string) => {
+    const [year, month, date] = parts(day);
+    return Date.UTC(year, month - 1, date) / DAY_MS;
+  };
+  return count(to) - count(from);
+}

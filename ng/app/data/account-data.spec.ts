@@ -25,6 +25,7 @@ function fakeApi() {
   return {
     fetchHealthRecords: vi.fn(async (): Promise<unknown[]> => []),
     createHealthRecord: vi.fn(async (): Promise<unknown> => item('created')),
+    updateHealthRecord: vi.fn(async (): Promise<unknown> => item('updated')),
     deleteHealthRecord: vi.fn(async (): Promise<void> => undefined),
     fetchAppointments: vi.fn(async (): Promise<unknown[]> => []),
     createAppointment: vi.fn(async (): Promise<unknown> => item('created')),
@@ -217,10 +218,11 @@ describe.each(localResources)('$name isolation', ({ name, add }) => {
 
 const mutations = [
   { api: 'deleteHealthRecord', run: (s: Session) => () => s.healthRecords.remove('shared') },
+  { api: 'updateHealthRecord', run: (s: Session) => () => s.healthRecords.update('shared', { value: 1 }) },
   { api: 'deleteAppointment', run: (s: Session) => () => s.appointments.remove('shared') },
   { api: 'updateAppointmentStatus', run: (s: Session) => () => s.appointments.setStatus('shared', 'completed') },
   { api: 'deleteMedication', run: (s: Session) => () => s.medications.remove('shared') },
-  { api: 'updateMedicationTaken', run: (s: Session) => () => s.medications.toggleTaken('shared') },
+  { api: 'updateMedicationTaken', run: (s: Session) => () => s.medications.setTaken('shared', false) },
   { api: 'resetMedicationsDaily', run: (s: Session) => () => s.medications.resetDaily() },
 ] as const;
 
@@ -231,8 +233,8 @@ describe.each(mutations)('$api', ({ api: name, run }) => {
     for (const fetch of [api.fetchHealthRecords, api.fetchAppointments, api.fetchMedications]) {
       fetch.mockResolvedValue([item('shared')]);
     }
-    const pending = deferred<void>();
-    api[name].mockReturnValue(pending.promise);
+    const pending = deferred<unknown>();
+    api[name].mockReturnValue(pending.promise as Promise<void>);
     const data = setUp();
     await signIn('A');
     const retained = run(data.session());
@@ -244,7 +246,7 @@ describe.each(mutations)('$api', ({ api: name, run }) => {
     const snapshot = () =>
       structuredClone([session.healthRecords.items(), session.appointments.items(), session.medications.items()]);
     const expected = snapshot();
-    pending.resolve();
+    pending.resolve(item('shared'));
     await expect(running).rejects.toThrow('session changed');
     await expect(retained()).rejects.toThrow('session changed');
 
@@ -310,7 +312,7 @@ describe('device storage', () => {
     for (const change of [
       () => medications.add('Synthetic', '12:00'),
       () => medications.remove('kept'),
-      () => medications.toggleTaken('kept'),
+      () => medications.setTaken('kept', false),
       () => medications.resetDaily(),
     ]) {
       await expect(change()).rejects.toThrow('quota');
@@ -371,5 +373,58 @@ describe('server collections', () => {
     await settle();
 
     expect(ids(medications.items())).toEqual(['old', 'created']);
+  });
+});
+
+describe('dated rows', () => {
+  const dates = (rows: readonly { recordedAt: string }[]) => rows.map((row) => row.recordedAt.slice(0, 10));
+
+  it('places additions and edits by date, and stores them that way', async () => {
+    const data = setUp({ guestOnly: true });
+    const { healthRecords, symptoms } = data.session();
+    await healthRecords.add('weight', 70, undefined, '2026-01-02T08:00:00.000Z');
+    await healthRecords.add('weight', 71, undefined, '2026-01-03T08:00:00.000Z');
+    await healthRecords.add('weight', 72, undefined, '2026-01-01T08:00:00.000Z');
+    expect(dates(healthRecords.items())).toEqual(['2026-01-03', '2026-01-02', '2026-01-01']);
+
+    await healthRecords.update(healthRecords.items()[0].id, { value: 71, recordedAt: '2025-12-31T08:00:00.000Z' });
+    expect(dates(healthRecords.items())).toEqual(['2026-01-02', '2026-01-01', '2025-12-31']);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.healthRecords)!)).toEqual(healthRecords.items());
+
+    await symptoms.add('Headache', 'mild', undefined, '2026-01-02T08:00:00.000Z');
+    await symptoms.add('Cough', 'mild', undefined, '2026-01-01T08:00:00.000Z');
+    expect(symptoms.items().map((row) => row.name)).toEqual(['Headache', 'Cough']);
+    await symptoms.update(symptoms.items()[1].id, { name: 'Fever', severity: 'severe', recordedAt: '2026-01-03T08:00:00.000Z' });
+    expect(symptoms.items().map((row) => row.name)).toEqual(['Fever', 'Headache']);
+  });
+
+  it('keeps the exact time when only the values are edited', async () => {
+    const data = setUp({ guestOnly: true });
+    const { healthRecords, symptoms } = data.session();
+    const time = '2026-01-02T08:12:34.567Z';
+    await healthRecords.add('blood_pressure', 120, 80, time);
+    await symptoms.add('Headache', 'mild', 'Synthetic', time);
+
+    await healthRecords.update(healthRecords.items()[0].id, { value: 121, secondaryValue: 81 });
+    await symptoms.update(symptoms.items()[0].id, { name: 'Headache', severity: 'severe', notes: undefined });
+
+    expect(healthRecords.items()[0]).toMatchObject({ value: 121, secondaryValue: 81, recordedAt: time });
+    expect(symptoms.items()[0]).toMatchObject({ severity: 'severe', recordedAt: time });
+    expect(symptoms.items()[0].notes).toBeUndefined();
+  });
+
+  it('shows the row the server returned after an edit, or no change when it fails', async () => {
+    api.fetchHealthRecords.mockResolvedValue([item('new'), { ...item('old'), recordedAt: '2025-12-31T12:00:00Z' }]);
+    const data = setUp();
+    await signIn('A');
+    const { healthRecords } = data.session();
+
+    api.updateHealthRecord.mockRejectedValueOnce(new Error('denied'));
+    await expect(healthRecords.update('old', { value: 75 })).rejects.toThrow('denied');
+    expect(healthRecords.items().map((row) => row.value)).toEqual([72, 72]);
+
+    api.updateHealthRecord.mockResolvedValue({ ...item('old'), value: 75, recordedAt: '2026-01-02T12:00:00+00:00' });
+    await healthRecords.update('old', { value: 75 });
+    expect(healthRecords.items().map((row) => [row.id, row.value])).toEqual([['old', 75], ['new', 72]]);
   });
 });

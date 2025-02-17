@@ -60,10 +60,11 @@ ul {
   stroke-linecap: round;
 }
 
+/* `styles/base.css` places what is inside: screens may put controls beside the title. */
 main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-block);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--gap-block) 16px;
 }
 
 /* Focused only to move the reading position. */
