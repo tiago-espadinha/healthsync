@@ -20,6 +20,19 @@ export function addDays(day: string, count: number): string {
   return dayOf(new Date(year, month - 1, date + count));
 }
 
+/** The 31st becomes the last day of a shorter month. */
+export function addMonths(day: string, count: number): string {
+  const [year, month, date] = parts(day);
+  const lastDate = new Date(year, month + count, 0).getDate();
+  return dayOf(new Date(year, month - 1 + count, Math.min(date, lastDate)));
+}
+
+export function monthsBetween(from: string, to: string): number {
+  const [fromYear, fromMonth] = parts(from);
+  const [toYear, toMonth] = parts(to);
+  return (toYear - fromYear) * 12 + toMonth - fromMonth;
+}
+
 /** Counted in the calendar, so a day of 23 or 25 hours is still one. */
 export function daysBetween(from: string, to: string): number {
   const count = (day: string) => {
