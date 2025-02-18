@@ -22,7 +22,15 @@ export interface Identity {
 }
 
 const NOT_CONFIGURED = 'Supabase not configured';
+const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
+const UNEXPECTED = 'Something went wrong. Try again.';
 const SIGN_OUT_FAILED = 'Could not sign out. You are still signed in.';
+
+/** An outage or an unreadable answer carries a technical message, sometimes only "{}". */
+function messageOf(error: { name: string; message: string }): string {
+  if (error.name === 'AuthRetryableFetchError') return UNREACHABLE;
+  return error.name === 'AuthUnknownError' ? UNEXPECTED : error.message;
+}
 
 @Injectable({ providedIn: 'root' })
 export class Auth {
@@ -70,16 +78,28 @@ export class Auth {
     this.guestChosen.set(true);
   }
 
-  async signUp(email: string, password: string): Promise<{ error: string | null }> {
-    if (!this.client) return { error: NOT_CONFIGURED };
-    const { error } = await this.client.signUp({ email, password });
-    return { error: error?.message ?? null };
+  /** `confirmEmail` when the account cannot be used until the link in an email is opened. */
+  async signUp(email: string, password: string): Promise<{ error: string | null; confirmEmail: boolean }> {
+    if (!this.client) return { error: NOT_CONFIGURED, confirmEmail: false };
+    try {
+      const { data, error } = await this.client.signUp({ email, password });
+      if (error) return { error: messageOf(error), confirmEmail: false };
+      return { error: null, confirmEmail: data.session === null };
+    } catch (error) {
+      console.error(error);
+      return { error: UNEXPECTED, confirmEmail: false };
+    }
   }
 
   async signIn(email: string, password: string): Promise<{ error: string | null }> {
     if (!this.client) return { error: NOT_CONFIGURED };
-    const { error } = await this.client.signInWithPassword({ email, password });
-    return { error: error?.message ?? null };
+    try {
+      const { error } = await this.client.signInWithPassword({ email, password });
+      return { error: error && messageOf(error) };
+    } catch (error) {
+      console.error(error);
+      return { error: UNEXPECTED };
+    }
   }
 
   async signOut(): Promise<{ error: string | null }> {

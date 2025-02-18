@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { AUTH_CLIENT, Auth, type AuthClient } from './auth';
-import { fakeAuth } from './fake-auth';
+import { vi } from 'vitest';
+import { authResult, fakeAuth } from './fake-auth';
 
 function setUp(client: AuthClient | null) {
   TestBed.configureTestingModule({ providers: [{ provide: AUTH_CLIENT, useValue: client }] });
@@ -102,10 +103,39 @@ describe('Auth', () => {
   it('passes on sign-in and sign-up errors', async () => {
     const fake = fakeAuth();
     const auth = setUp(fake.asClient);
-    fake.client.signInWithPassword.mockResolvedValueOnce({ error: { message: 'Invalid login' } });
+    fake.client.signInWithPassword.mockResolvedValueOnce(authResult(null, { message: 'Invalid login' }));
+    fake.client.signUp.mockResolvedValueOnce(authResult(null, { message: 'Weak password' }));
 
     expect(await auth.signIn('a@example.test', 'wrong')).toEqual({ error: 'Invalid login' });
-    expect(await auth.signUp('a@example.test', 'password')).toEqual({ error: null });
+    expect(await auth.signUp('a@example.test', 'short')).toEqual({ error: 'Weak password', confirmEmail: false });
+  });
+
+  it('asks to confirm the email only when sign-up opens no session', async () => {
+    const fake = fakeAuth();
+    const auth = setUp(fake.asClient);
+
+    expect(await auth.signUp('a@example.test', 'password')).toEqual({ error: null, confirmEmail: true });
+    fake.client.signUp.mockResolvedValueOnce(authResult('A'));
+    expect(await auth.signUp('a@example.test', 'password')).toEqual({ error: null, confirmEmail: false });
+  });
+
+  it('explains an outage and an unexpected failure in plain words', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const fake = fakeAuth();
+    const auth = setUp(fake.asClient);
+    const outage = authResult(null, { name: 'AuthRetryableFetchError', message: '{}' });
+    const unreachable = 'Could not reach the server. Check your connection and try again.';
+    const unexpected = 'Something went wrong. Try again.';
+
+    fake.client.signInWithPassword.mockResolvedValueOnce(outage).mockRejectedValueOnce(new Error('storage is full'));
+    fake.client.signUp.mockResolvedValueOnce(outage).mockRejectedValueOnce(new Error('storage is full'));
+
+    expect((await auth.signIn('a@example.test', 'password')).error).toBe(unreachable);
+    expect((await auth.signIn('a@example.test', 'password')).error).toBe(unexpected);
+    expect((await auth.signUp('a@example.test', 'password')).error).toBe(unreachable);
+    expect((await auth.signUp('a@example.test', 'password')).error).toBe(unexpected);
+    expect(logged).toHaveBeenCalledTimes(2);
+    logged.mockRestore();
   });
 
   it('leaves guest mode and the account on sign-out', async () => {
