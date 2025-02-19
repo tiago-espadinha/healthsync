@@ -119,10 +119,13 @@ describe('App', () => {
     expect(heading()).not.toBe(first);
   });
 
-  it.each(['/sign-in', '/nope', '/track/nope'])('opens %s without entering guest mode', async (path) => {
-    const { page, gate } = await open(path);
-    expect(gate()).toBeNull();
-    expect(page.querySelector('hs-screen-outlet')).not.toBeNull();
+  it.each([
+    ['/sign-in', 'hs-sign-in'],
+    ['/nope', 'hs-not-found'],
+    ['/track/nope', 'hs-not-found'],
+  ])('opens %s without entering guest mode', async (path, screen) => {
+    const { page } = await open(path);
+    expect(page.querySelector(screen)).not.toBeNull();
   });
 
   it('creates no personal screen before entry, whichever way it is reached', async () => {

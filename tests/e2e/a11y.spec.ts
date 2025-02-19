@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { SIGN_IN_STEPS, stubAccount } from './account.ts';
 import { ANGULAR_OPEN, ANGULAR_SCREENS, ANGULAR_URL, continueAsGuest, openScreen, SCREENS } from './app.ts';
 import { seedGuestData } from './sample-data.ts';
 
@@ -66,6 +67,20 @@ for (const { width, theme } of RUNS) {
       await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
       if (!ANGULAR_OPEN.includes(path)) await page.getByRole('button', { name: 'Continue without account' }).click();
       found.push(...(await scan(page, testInfo, `Angular ${path}`)));
+    }
+    expect(found).toEqual([]);
+  });
+}
+
+for (const { width, theme } of RUNS) {
+  test(`axe reports no violations while signing in, in ${theme} mode at ${width}px`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ width, height: 800 });
+    await stubAccount(page);
+    const found: string[] = [];
+    for (const step of SIGN_IN_STEPS) {
+      await step.open(page);
+      found.push(...(await scan(page, testInfo, step.name)));
     }
     expect(found).toEqual([]);
   });

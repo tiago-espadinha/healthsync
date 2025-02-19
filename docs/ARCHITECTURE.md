@@ -60,7 +60,7 @@ other's local changes.
 ## Angular routes
 
 `ng/app/app.routes.ts` lists every address, and each screen's code loads on demand. Only
-Home and `/track` have content; the others are placeholders, including `/sign-in`.
+Home, `/track` and `/sign-in` have content; the others are placeholders.
 
 - `App` shows the heading of the current route. Without an account it asks for guest mode
   at the requested address, then opens that screen. The choice is not stored, so a reload
@@ -110,6 +110,22 @@ Home and `/track` have content; the others are placeholders, including `/sign-in
   successful one is announced and moves focus to the list.
 - Symptoms stay on the device, also for an account. Readings and symptoms fail apart: the
   form offers only the types that can be saved, and is hidden when there are none.
+
+## Angular sign-in
+
+- `/sign-in` signs in, creates an account and signs out. It opens Home afterwards, unless
+  the visitor has gone to another screen meanwhile.
+- The account changes before the request itself ends, and `App` then creates the screen
+  again. Code that runs after the request must not rely on the form still being there.
+- A new account needs its email confirmed only when Supabase answers without a session. The
+  message is then the same for an address that already has an account. With confirmation
+  turned off in Supabase, a known address is refused openly.
+- `Auth` turns outages and unexpected failures into plain messages. Other messages, such as
+  a wrong password, come from Supabase unchanged.
+- Without Supabase settings the page explains that and offers guest entry. Guest entries
+  are not moved to an account.
+- Browser tests use a separate build with an invented Supabase address and answer its
+  requests themselves. Nothing here has run against a real project yet.
 
 ## Database
 

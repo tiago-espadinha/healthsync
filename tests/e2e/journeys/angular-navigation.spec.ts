@@ -8,6 +8,7 @@ const link = (page: Page, name: string) => page.getByRole('navigation', { name: 
 const CONTENT: Record<string, string> = {
   '/': 'No weight logged yet.',
   '/track': 'Log a reading',
+  '/sign-in': 'Sign-in is not available',
   '/nope': 'There is no page at this address.',
 };
 const content = (path: string) => CONTENT[path] ?? 'This screen is not ready yet.';
@@ -20,8 +21,7 @@ for (const [path, name] of ANGULAR_SCREENS) {
       await expect(heading(page, name)).toBeVisible();
       await expect(heading(page, name)).not.toBeFocused();
       await expect(page).toHaveTitle(`${name} · HealthSync`);
-      if (ANGULAR_OPEN.includes(path)) await expect(enter(page)).toHaveCount(0);
-      else await enter(page).click();
+      if (!ANGULAR_OPEN.includes(path)) await enter(page).click();
       await expect(page.getByRole('main').getByText(content(path), { exact: true })).toBeVisible();
       await expect(page).toHaveURL(ANGULAR_URL + path);
     }
