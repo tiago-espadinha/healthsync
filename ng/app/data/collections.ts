@@ -88,6 +88,14 @@ export class Appointments extends Collection<Appointment> {
     );
   }
 
+  update(id: string, change: api.AppointmentChange): Promise<void> {
+    return this.write<Partial<Appointment>>(
+      () => this.api.updateAppointment(id, change),
+      () => change,
+      (rows, saved) => changed<Appointment>(id, saved)(rows),
+    );
+  }
+
   remove(id: string): Promise<void> {
     return this.write(() => this.api.deleteAppointment(id), nothing, without(id));
   }

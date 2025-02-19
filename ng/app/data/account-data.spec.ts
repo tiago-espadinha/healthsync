@@ -29,6 +29,7 @@ function fakeApi() {
     deleteHealthRecord: vi.fn(async (): Promise<void> => undefined),
     fetchAppointments: vi.fn(async (): Promise<unknown[]> => []),
     createAppointment: vi.fn(async (): Promise<unknown> => item('created')),
+    updateAppointment: vi.fn(async (): Promise<unknown> => item('updated')),
     updateAppointmentStatus: vi.fn(async (): Promise<void> => undefined),
     deleteAppointment: vi.fn(async (): Promise<void> => undefined),
     fetchMedications: vi.fn(async (): Promise<unknown[]> => []),
@@ -216,10 +217,13 @@ describe.each(localResources)('$name isolation', ({ name, add }) => {
   });
 });
 
+const moved = { doctorName: 'Dr Synthetic', type: 'dental', date: '2026-02-01', time: '09:30', recurrence: 'monthly' } as const;
+
 const mutations = [
   { api: 'deleteHealthRecord', run: (s: Session) => () => s.healthRecords.remove('shared') },
   { api: 'updateHealthRecord', run: (s: Session) => () => s.healthRecords.update('shared', { value: 1 }) },
   { api: 'deleteAppointment', run: (s: Session) => () => s.appointments.remove('shared') },
+  { api: 'updateAppointment', run: (s: Session) => () => s.appointments.update('shared', moved) },
   { api: 'updateAppointmentStatus', run: (s: Session) => () => s.appointments.setStatus('shared', 'completed') },
   { api: 'deleteMedication', run: (s: Session) => () => s.medications.remove('shared') },
   { api: 'updateMedicationTaken', run: (s: Session) => () => s.medications.setTaken('shared', false) },
@@ -426,5 +430,52 @@ describe('dated rows', () => {
     api.updateHealthRecord.mockResolvedValue({ ...item('old'), value: 75, recordedAt: '2026-01-02T12:00:00+00:00' });
     await healthRecords.update('old', { value: 75 });
     expect(healthRecords.items().map((row) => [row.id, row.value])).toEqual([['old', 75], ['new', 72]]);
+  });
+});
+
+describe('appointment edits', () => {
+  it('keeps the id, status and creation time of a guest appointment, and stores the rest', async () => {
+    const data = setUp({ guestOnly: true });
+    const { appointments } = data.session();
+    await appointments.add('Synthetic clinician', 'general', '2026-01-01', '12:00');
+    const [before] = appointments.items();
+    await appointments.setStatus(before.id, 'cancelled');
+
+    await appointments.update(before.id, moved);
+
+    const { id, createdAt } = before;
+    expect(appointments.items()).toEqual([expect.objectContaining({ ...moved, id, createdAt, status: 'cancelled' })]);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.appointments)!)).toEqual(appointments.items());
+  });
+
+  it('changes nothing when the write fails', async () => {
+    seed(STORAGE_KEYS.appointments, 'kept');
+    const data = setUp({ guestOnly: true });
+    const { appointments } = data.session();
+    const before = appointments.items();
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+
+    await expect(appointments.update('kept', moved)).rejects.toThrow('quota');
+
+    expect(appointments.items()).toBe(before);
+    write.mockRestore();
+  });
+
+  it('shows the row the server returned, or no change when it fails', async () => {
+    api.fetchAppointments.mockResolvedValue([item('other'), item('edited')]);
+    const data = setUp();
+    await signIn('A');
+    const { appointments } = data.session();
+    const dates = () => appointments.items().map(({ id, date }) => [id, date]);
+
+    api.updateAppointment.mockRejectedValueOnce(new Error('denied'));
+    await expect(appointments.update('edited', moved)).rejects.toThrow('denied');
+    expect(dates()).toEqual([['other', '2026-01-01'], ['edited', '2026-01-01']]);
+
+    api.updateAppointment.mockResolvedValue({ ...item('edited'), date: '2026-02-02' });
+    await appointments.update('edited', moved);
+    expect(dates()).toEqual([['other', '2026-01-01'], ['edited', '2026-02-02']]);
   });
 });
