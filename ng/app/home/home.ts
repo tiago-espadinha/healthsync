@@ -130,7 +130,7 @@ const COMING_UP = 3;
       <hs-topic class="block block-subtle coming" label="Coming up" [source]="appointments">
         @if (visits().length > 0) {
           <ul class="rows">
-            @for (visit of visits(); track visit.id) {
+            @for (visit of visits(); track visit.id + visit.date) {
               <li>
                 <span class="number">{{ visit.dayNumber }}</span>
                 <div class="what">
