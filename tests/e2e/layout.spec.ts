@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ANGULAR_SCREENS, ANGULAR_URL, continueAsGuest, openScreen, SCREENS } from './app.ts';
+import { SIGN_IN_STEPS, stubAccount } from './account.ts';
+import { ANGULAR_OPEN, ANGULAR_SCREENS, ANGULAR_URL, continueAsGuest, openScreen, SCREENS } from './app.ts';
 import { seedGuestData } from './sample-data.ts';
 
 /** Controls still cut off, by screen; every other screen must fit. */
@@ -20,6 +21,19 @@ async function capture(page: Page, width: number, name: string) {
       .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1).length);
   const where = `${name} at ${width}px`;
   expect.soft(clipped, `controls cut off on ${where}`).toBe(KNOWN_CLIPPED[where] ?? 0);
+}
+
+/** Also checks for sideways scrolling and small targets. */
+async function captureAngular(page: Page, width: number, name: string) {
+  await capture(page, width, name);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect.soft(overflow, `sideways overflow on ${name}`).toBeLessThanOrEqual(0);
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll('nav a, header a, .pill, button, label:has(input)')]
+      .filter((el) => el.getClientRects().length > 0 && !el.classList.contains('skip'))
+      .filter((el) => el.getBoundingClientRect().height < 44 || el.getBoundingClientRect().width < 44)
+      .map((el) => el.textContent));
+  expect.soft(small, `targets under 44px on ${name}`).toEqual([]);
 }
 
 for (const width of [375, 768, 1280]) {
@@ -48,17 +62,21 @@ for (const width of [320, 375, 768, 1280]) {
         await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
         if (path === '/') await capture(page, width, `Angular start ${theme}`);
         const enter = page.getByRole('button', { name: 'Continue without account' });
-        if (await enter.isVisible()) await enter.click();
-        await expect(enter).toHaveCount(0);
-        await capture(page, width, `Angular ${name} ${theme}`);
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-        expect.soft(overflow, `sideways overflow on ${path}`).toBeLessThanOrEqual(0);
-        const small = await page.evaluate(() =>
-          [...document.querySelectorAll('nav a, header a, button, label:has(input)')]
-            .filter((el) => el.getClientRects().length > 0 && !el.classList.contains('skip'))
-            .filter((el) => el.getBoundingClientRect().height < 44 || el.getBoundingClientRect().width < 44)
-            .map((el) => el.textContent));
-        expect.soft(small, `targets under 44px on ${path}`).toEqual([]);
+        if (!ANGULAR_OPEN.includes(path)) {
+          await enter.click();
+          await expect(enter).toHaveCount(0);
+        }
+        await captureAngular(page, width, `Angular ${name} ${theme}`);
+      }
+    });
+
+    test(`every step of signing in is captured and checked in ${theme} mode at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 800 });
+      await stubAccount(page);
+      for (const step of SIGN_IN_STEPS) {
+        await step.open(page);
+        await captureAngular(page, width, `Account ${step.name} ${theme}`);
       }
     });
   }

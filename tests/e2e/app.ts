@@ -3,6 +3,10 @@ import type { Page } from '@playwright/test';
 /** The Angular app, served next to the React one until it replaces it. */
 export const ANGULAR_URL = 'http://localhost:4174';
 
+/** The Angular app with accounts. Its server does not exist: `account.ts` answers for it. */
+export const ACCOUNTS_URL = 'http://localhost:4175';
+export const SUPABASE_URL = 'http://supabase.test';
+
 /** Every address of the Angular app with the heading it shows. */
 export const ANGULAR_SCREENS = [
   ['/', 'Home'],

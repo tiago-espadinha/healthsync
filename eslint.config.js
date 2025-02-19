@@ -7,7 +7,7 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'dist-e2e', 'dist-e2e-ng', 'dist-ng', '.angular']),
+  globalIgnores(['dist', 'dist-e2e', 'dist-e2e-ng', 'dist-e2e-ng-accounts', 'dist-ng', '.angular']),
   {
     files: ['tests/**/*.mjs', 'scripts/**/*.mjs'],
     extends: [js.configs.recommended],
