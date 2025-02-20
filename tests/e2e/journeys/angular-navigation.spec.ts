@@ -8,6 +8,7 @@ const link = (page: Page, name: string) => page.getByRole('navigation', { name: 
 const CONTENT: Record<string, string> = {
   '/': 'No weight logged yet.',
   '/track': 'Log a reading',
+  '/plan': 'Nothing booked. A free day.',
   '/nope': 'There is no page at this address.',
 };
 const content = (path: string) => CONTENT[path] ?? 'This screen is not ready yet.';
