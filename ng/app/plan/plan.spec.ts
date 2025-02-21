@@ -30,6 +30,8 @@ function fakeApi() {
         visit('created', { doctorName, type, date, time: `${time}:00`, recurrence }),
     ),
     updateAppointment: vi.fn(async (id: string, change: object): Promise<unknown> => visit(id, change)),
+    updateAppointmentStatus: vi.fn(async (): Promise<void> => undefined),
+    deleteAppointment: vi.fn(async (): Promise<void> => undefined),
   };
 }
 
@@ -425,6 +427,143 @@ describe('editing', () => {
     await settle();
     expect(locked()).not.toContain(true);
   });
+});
+
+describe('cancelling, restoring and deleting', () => {
+  it('asks first, with the focus on Keep, and can be taken back', async () => {
+    store(visit('a', { recurrence: 'monthly' }));
+    await openAsGuest();
+    await press('Cancel Dental');
+    expect(document.activeElement).toBe(button('Keep Dental'));
+    expect(panel()).toContain('Cancel this appointment on every date, past ones included?');
+    await press('Keep Dental');
+    expect(document.activeElement).toBe(button('Cancel Dental'));
+    expect(stored()).toMatchObject([{ status: 'scheduled' }]);
+
+    await press('Cancel Dental');
+    await press('Yes, cancel Dental');
+    expect(stored()).toMatchObject([{ status: 'cancelled' }]);
+    expect(booked()).toEqual([]);
+    expect(comingUp()).toContain('Nothing planned');
+    expect([panel(), status()]).toEqual([expect.stringContaining('Cancelled.'), 'Appointment cancelled.']);
+    expect(button('Edit Dental')).toBeUndefined();
+    expect(document.activeElement).toBe(button('Restore Dental'));
+
+    button('Restore Dental').dispatchEvent(new MouseEvent('click', { detail: 2, bubbles: true }));
+    await settle();
+    expect(stored()).toMatchObject([{ status: 'cancelled' }]);
+    await press('Restore Dental');
+    expect(stored()).toMatchObject([{ status: 'scheduled' }]);
+    expect(booked()).toEqual(['2026-01-31']);
+    expect([document.activeElement, status()]).toEqual([button('Edit Dental'), 'Appointment restored.']);
+  });
+
+  it('deletes cancelled and completed appointments after asking', async () => {
+    store(visit('off', { status: 'cancelled' }), visit('done', { type: 'general', status: 'completed' }));
+    await openAsGuest();
+    expect([button('Cancel General'), button('Edit Dental')]).toEqual([undefined, undefined]);
+    for (const name of ['General', 'Dental']) {
+      await press(`Delete ${name}`);
+      expect(document.activeElement).toBe(button(`Keep ${name}`));
+      expect(panel()).toContain('Delete this appointment? This cannot be undone.');
+      await press(`Yes, delete ${name}`);
+      expect(panel()).not.toContain(name);
+      expect([document.activeElement?.id, status()]).toEqual(['day', 'Appointment deleted.']);
+    }
+    expect(stored()).toEqual([]);
+  });
+
+  it('calls the service once and only after the answer', async () => {
+    const pending = deferred<void>();
+    api.fetchAppointments.mockResolvedValue([visit('a')]);
+    api.updateAppointmentStatus.mockReturnValueOnce(pending.promise);
+    await openSignedIn();
+    await press('Cancel Dental');
+    expect(api.updateAppointmentStatus).not.toHaveBeenCalled();
+    const yes = button('Yes, cancel Dental');
+    yes.click();
+    yes.click();
+    pending.resolve();
+    await settle();
+    expect(api.updateAppointmentStatus).toHaveBeenCalledExactlyOnceWith('a', 'cancelled');
+    await press('Restore Dental');
+    expect(api.updateAppointmentStatus).toHaveBeenLastCalledWith('a', 'scheduled');
+    await press('Cancel Dental');
+    await press('Yes, cancel Dental');
+    await press('Delete Dental');
+    await press('Yes, delete Dental');
+    expect(api.deleteAppointment).toHaveBeenCalledExactlyOnceWith('a');
+  });
+
+  it('keeps the appointment as it was after a failure', async () => {
+    api.fetchAppointments.mockResolvedValue([visit('a'), visit('off', { type: 'general', status: 'cancelled' })]);
+    api.updateAppointmentStatus.mockRejectedValue(new Error('offline'));
+    api.deleteAppointment.mockRejectedValue(new Error('offline'));
+    await openSignedIn();
+    await press('Cancel Dental');
+    await press('Yes, cancel Dental');
+    expect(alert()).toBe('Could not cancel Dental at 09:30, Dr. Example. Try again.');
+    expect(document.activeElement).toBe(button('Cancel Dental'));
+    expect(booked()).toEqual(['2026-01-31']);
+    await press('Restore General');
+    expect(alert()).toContain('Could not restore General');
+    expect(document.activeElement).toBe(button('Restore General'));
+    await press('Delete General');
+    await press('Yes, delete General');
+    expect(alert()).toContain('Could not delete General');
+    expect(document.activeElement).toBe(button('Delete General'));
+  });
+
+  it('forgets the question on another day', async () => {
+    store(visit('a', { recurrence: 'weekly' }));
+    await openAsGuest();
+    await press('Cancel Dental');
+    await press('Saturday 7 February');
+    expect(button('Yes, cancel')).toBeUndefined();
+    expect(button('Cancel Dental')).toBeDefined();
+  });
+
+  it('leaves a cancelled appointment cancelled when it is edited at the same time', async () => {
+    store(visit('a'));
+    await openAsGuest();
+    await press('Edit Dental');
+    await press('Cancel Dental');
+    await press('Yes, cancel Dental');
+    await fill({ time: '10:15' });
+    await submit();
+    expect(stored()).toMatchObject([{ time: '10:15', status: 'cancelled' }]);
+    expect(document.activeElement?.id).toBe('day');
+  });
+
+  it('closes the form of an appointment that is deleted, but not another one', async () => {
+    store(visit('a', { status: 'completed' }), visit('b', { type: 'general', status: 'completed' }));
+    await openAsGuest();
+    await press('Edit Dental');
+    await press('Delete General');
+    await press('Yes, delete General');
+    expect(form()).not.toBeNull();
+    await press('Delete Dental');
+    await press('Yes, delete Dental');
+    expect(form()).toBeNull();
+    expect(button('Book on this day').disabled).toBe(false);
+  });
+
+  for (const outcome of ['resolves', 'rejects'] as const) {
+    it(`has no effect on another account when it ${outcome} late`, async () => {
+      const pending = deferred<void>();
+      api.fetchAppointments.mockResolvedValue([visit('a')]);
+      api.updateAppointmentStatus.mockReturnValue(pending.promise);
+      await openSignedIn();
+      await press('Cancel Dental');
+      await press('Yes, cancel Dental');
+      await signIn('b');
+      if (outcome === 'resolves') pending.resolve();
+      else pending.reject(new Error('offline'));
+      await settle();
+      expect(booked()).toEqual(['2026-01-31']);
+      expect([alert(), status()]).toEqual([undefined, '']);
+    });
+  }
 });
 
 describe('a save that is still running', () => {

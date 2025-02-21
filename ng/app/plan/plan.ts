@@ -44,11 +44,12 @@ const COMING_UP = 4;
         [day]="selected()"
         [appointments]="onDay()"
         [empty]="empty() ?? 'Nothing booked. A free day.'"
-        [status]="status()"
-        [canSave]="appointments.canSave"
+        [session]="session"
+        [(status)]="status"
         [locked]="saving()"
         (book)="book()"
         (edit)="startEdit($event)"
+        (deleted)="afterDelete($event)"
       />
 
       @if (draft(); as open) {
@@ -224,6 +225,13 @@ export class Plan {
     this.draft.set(null);
     this.status.set(id === undefined ? 'Appointment booked.' : 'Changes saved.');
     this.focus(id === undefined ? 'day' : `edit-${id}`);
+  }
+
+  protected afterDelete(id: string): void {
+    if (this.draft()?.appointment?.id !== id) return;
+    this.draft.set(null);
+    // A save of the deleted appointment has nobody left to report to.
+    this.saving.set(false);
   }
 
   protected close(): void {
