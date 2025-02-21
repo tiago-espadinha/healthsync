@@ -1,7 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
+import type { Appointment } from '../../../src/types';
 import { AccountData } from '../data/account-data';
 import { Clock } from '../data/clock';
+import { occurrences } from '../data/recurrence';
 import { upcoming } from '../home/summary';
+import { AppointmentForm, type Draft } from './appointment-form';
 import { DayPanel } from './day-panel';
 import { MonthGrid } from './month-grid';
 import { bookingsBetween, fullDay, weeksOf } from './month';
@@ -12,7 +25,7 @@ const COMING_UP = 4;
 @Component({
   selector: 'hs-plan',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DayPanel, MonthGrid],
+  imports: [AppointmentForm, DayPanel, MonthGrid],
   template: `
     @if (appointments.error(); as error) {
       <div class="notice" role="alert">
@@ -27,7 +40,32 @@ const COMING_UP = 4;
     <hs-month-grid [(selected)]="selected" [today]="clock.today()" [bookings]="bookings()" />
 
     <div class="side">
-      <hs-day-panel [day]="selected()" [appointments]="onDay()" [empty]="empty() ?? 'Nothing booked. A free day.'" />
+      <hs-day-panel
+        [day]="selected()"
+        [appointments]="onDay()"
+        [empty]="empty() ?? 'Nothing booked. A free day.'"
+        [status]="status()"
+        [canSave]="appointments.canSave"
+        [locked]="saving()"
+        (book)="book()"
+        (edit)="startEdit($event)"
+      />
+
+      @if (draft(); as open) {
+        <section class="block block-yellow" aria-labelledby="booking">
+          <h2 id="booking" tabindex="-1">{{ open.appointment ? 'Edit appointment' : 'Book an appointment' }}</h2>
+          @for (current of [open]; track current) {
+            <hs-appointment-form
+              [draft]="current"
+              [session]="session"
+              [(saving)]="saving"
+              (saved)="afterSave($event)"
+              (closed)="close()"
+            />
+          }
+          <p class="saving" role="status">{{ saving() ? 'Saving…' : '' }}</p>
+        </section>
+      }
 
       <section class="block block-subtle" aria-labelledby="coming-up">
         <h2 id="coming-up" class="block-label">Coming up</h2>
@@ -80,6 +118,12 @@ const COMING_UP = 4;
     }
     .block-subtle {
       gap: 10px;
+    }
+    .saving {
+      font-weight: 600;
+    }
+    .saving:empty {
+      margin-top: -16px;
     }
     .rows > li {
       flex-wrap: nowrap;
@@ -148,6 +192,46 @@ export class Plan {
     return `${fullDay(this.selected())}. ${booked}`;
   });
 
+  /** The booking or edit in the form, if it is open. */
+  protected readonly draft = signal<Draft | null>(null);
+  protected readonly saving = signal(false);
+  /** What was just done. Gone once another day is selected. */
+  protected readonly status = linkedSignal({ source: this.selected, computation: () => '' });
+  private readonly form = viewChild(AppointmentForm);
+  private readonly injector = inject(Injector);
+
+  protected book(): void {
+    const day = this.selected();
+    const draft = this.draft();
+    if (draft && !draft.appointment) this.form()?.moveTo(day);
+    else this.draft.set({ day });
+    this.status.set('');
+    this.focus('booking');
+  }
+
+  protected startEdit(appointment: Appointment): void {
+    this.draft.set({ day: this.selected(), appointment });
+    this.status.set('');
+    this.focus('booking');
+  }
+
+  protected afterSave(date: string): void {
+    const id = this.draft()?.appointment?.id;
+    const day = this.selected();
+    const saved = this.appointments.items().find((appointment) => appointment.id === id);
+    // An edited series may still have a date on the selected day.
+    if (!saved || occurrences(saved, day, day).length === 0) this.selected.set(date);
+    this.draft.set(null);
+    this.status.set(id === undefined ? 'Appointment booked.' : 'Changes saved.');
+    this.focus(id === undefined ? 'day' : `edit-${id}`);
+  }
+
+  protected close(): void {
+    const id = this.draft()?.appointment?.id;
+    this.draft.set(null);
+    this.focus(id === undefined ? 'book' : `edit-${id}`);
+  }
+
   protected daysText(days: number): string {
     if (days === 0) return 'Today';
     return days === 1 ? '1 day' : `${days} days`;
@@ -156,7 +240,14 @@ export class Plan {
   protected async retry(): Promise<void> {
     if (this.appointments.loading()) return;
     await this.appointments.load();
-    // The button is gone, which would send keyboard users back to the top.
-    if (!this.appointments.error()) document.getElementById('day')?.focus();
+    if (!this.appointments.error()) this.focus('day');
+  }
+
+  /** The pressed button may be gone, which would send keyboard users back to the top. */
+  private focus(id: string): void {
+    afterNextRender(
+      { write: () => (document.getElementById(id) ?? document.getElementById('day'))?.focus() },
+      { injector: this.injector },
+    );
   }
 }

@@ -25,6 +25,11 @@ function fakeApi() {
     fetchHealthRecords: vi.fn(async () => []),
     fetchAppointments: vi.fn(async (): Promise<unknown[]> => []),
     fetchMedications: vi.fn(async () => []),
+    createAppointment: vi.fn(
+      async (_user: string, doctorName: string, type: string, date: string, time: string, recurrence: string): Promise<unknown> =>
+        visit('created', { doctorName, type, date, time: `${time}:00`, recurrence }),
+    ),
+    updateAppointment: vi.fn(async (id: string, change: object): Promise<unknown> => visit(id, change)),
   };
 }
 
@@ -82,6 +87,37 @@ const selected = () => page.querySelector('.day[aria-pressed="true"]')!;
 const nameOf = (day: Element) => day.querySelector('.visually-hidden')!.textContent;
 const booked = () => [...page.querySelectorAll('.day:has(.chip)')].map((day) => day.id.slice(4));
 const store = (...rows: object[]) => localStorage.setItem(KEY, JSON.stringify(rows));
+
+type Control = HTMLInputElement | HTMLSelectElement;
+const form = () => page.querySelector('form')!;
+const input = (name: string) => form().querySelector<Control>(`[name="${name}"]`)!;
+const label = (name: string) => form().querySelector(`label[for="${input(name).id}"]`)!.textContent;
+const message = (name: string) => {
+  const ids = input(name).getAttribute('aria-describedby')?.split(' ') ?? [];
+  return ids.map((id) => document.getElementById(id)).find((item) => item?.classList.contains('field-error'))?.textContent;
+};
+const status = () => text('hs-day-panel [role="status"]');
+const stored = () => JSON.parse(localStorage.getItem(KEY) ?? '[]') as Record<string, unknown>[];
+
+async function fill(values: Record<string, string>) {
+  for (const [name, value] of Object.entries(values)) {
+    input(name).value = value;
+    input(name).dispatchEvent(new Event(input(name).matches('select') ? 'change' : 'input', { bubbles: true }));
+  }
+  await settle();
+}
+
+const dispatchSubmit = () => form().dispatchEvent(new Event('submit', { cancelable: true }));
+
+async function submit() {
+  dispatchSubmit();
+  await settle();
+}
+
+const failWrites = () =>
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('quota');
+  });
 
 async function press(name: string) {
   button(name).click();
@@ -223,7 +259,205 @@ describe('loading', () => {
     await openAsGuest();
     expect(alert()).toContain('could not be read');
     expect(button('Retry')).toBeUndefined();
+    expect(button('Book on this day')).toBeUndefined();
     expect(panel()).not.toContain('Nothing booked');
     expect(localStorage.getItem(KEY)).toBe('{broken');
+  });
+});
+
+describe('booking', () => {
+  it('saves a series once and shows it on every date, also after a reload', async () => {
+    await openAsGuest();
+    expect(form()).toBeNull();
+    await press('Book on this day');
+    expect(document.activeElement?.id).toBe('booking');
+    expect([input('date').value, label('date')]).toEqual(['2026-01-31', 'Date']);
+    await fill({ type: 'dental', doctor: '  Dr. Example ', time: '09:30', recurrence: 'monthly' });
+    expect(label('date')).toBe('First date');
+    await submit();
+
+    expect(form()).toBeNull();
+    expect(status()).toBe('Appointment booked.');
+    expect(document.activeElement?.id).toBe('day');
+    expect(stored()).toHaveLength(1);
+    expect(stored()[0]).toMatchObject({
+      doctorName: 'Dr. Example', type: 'dental', date: '2026-01-31', time: '09:30', recurrence: 'monthly', status: 'scheduled',
+    });
+
+    await openAsGuest();
+    expect(booked()).toEqual(['2026-01-31']);
+    expect(comingUp().match(/Dental/g)).toHaveLength(1);
+    await press('Next month');
+    expect(booked()).toEqual(['2026-01-31', '2026-02-28']);
+  });
+
+  it('goes to the booked day, which may be in the past', async () => {
+    await openAsGuest();
+    await press('Book on this day');
+    await fill({ doctor: 'Dr. Example', date: '2025-12-02', time: '10:00' });
+    await submit();
+    expect(selected().id).toBe('day-2025-12-02');
+    expect([panel(), status()]).toEqual([expect.stringContaining('10:00 General'), 'Appointment booked.']);
+    await press('Wednesday 3 December');
+    expect(status()).toBe('');
+  });
+
+  it('moves an open booking to another day and keeps the rest', async () => {
+    await openAsGuest();
+    await press('Book on this day');
+    await fill({ doctor: 'Dr. Example', date: '' });
+    await submit();
+    expect(message('date')).toBe('Enter a full date.');
+    await press('Friday 30 January');
+    expect(input('date').value).toBe('');
+    await press('Book on this day');
+    expect([input('date').value, input('doctor').value, message('date')]).toEqual(['2026-01-30', 'Dr. Example', undefined]);
+    // The same day again, after typing another one.
+    await fill({ date: '2026-03-01', time: '08:00' });
+    await press('Book on this day');
+    await submit();
+    expect(stored()).toMatchObject([{ date: '2026-01-30', time: '08:00' }]);
+  });
+
+  it('says what is missing, focuses the first and saves nothing', async () => {
+    await openSignedIn();
+    await press('Book on this day');
+    await fill({ doctor: '   ', date: '0026-01-31' });
+    await submit();
+    expect(message('doctor')).toBe('Enter the name of the doctor.');
+    expect(message('date')).toBe('Enter all four digits of the year.');
+    expect(message('time')).toBe('Enter a full time.');
+    expect(document.activeElement).toBe(input('doctor'));
+    expect(api.createAppointment).not.toHaveBeenCalled();
+  });
+
+  it('keeps the values after a failure and saves once on the retry', async () => {
+    api.createAppointment.mockRejectedValueOnce(new Error('offline'));
+    await openSignedIn();
+    await press('Book on this day');
+    await fill({ doctor: 'Dr. Example', time: '09:30' });
+    await submit();
+    expect(alert()).toContain('Could not save.');
+    expect([input('doctor').value, input('time').value]).toEqual(['Dr. Example', '09:30']);
+    dispatchSubmit();
+    await submit();
+    expect(alert()).toBeUndefined();
+    expect(api.createAppointment).toHaveBeenCalledTimes(2);
+    expect(api.createAppointment).toHaveBeenLastCalledWith('a', 'Dr. Example', 'general', '2026-01-31', '09:30', 'none');
+    expect(panel()).toContain('09:30 General');
+  });
+
+  it('keeps the values when this device cannot store them', async () => {
+    await openAsGuest();
+    await press('Book on this day');
+    await fill({ doctor: 'Dr. Example', time: '09:30' });
+    failWrites();
+    await submit();
+    expect(alert()).toContain('Could not save.');
+    expect(input('doctor').value).toBe('Dr. Example');
+    expect(panel()).toContain('Nothing booked');
+  });
+
+  it('closes without saving and returns to the button', async () => {
+    await openAsGuest();
+    await press('Book on this day');
+    await fill({ doctor: 'Dr. Example' });
+    await press('Close');
+    expect(form()).toBeNull();
+    expect(document.activeElement).toBe(button('Book on this day'));
+    await press('Book on this day');
+    expect(input('doctor').value).toBe('');
+  });
+});
+
+describe('editing', () => {
+  it('changes the whole series and says so', async () => {
+    api.fetchAppointments.mockResolvedValue([visit('a', { recurrence: 'monthly', status: 'confirmed' })]);
+    await openSignedIn();
+    await press('Next month');
+    await press('Edit Dental at 09:30');
+    expect(form().textContent).toContain('Changes apply to every date');
+    expect([input('date').value, input('time').value, label('date')]).toEqual(['2026-01-31', '09:30', 'First date']);
+    await fill({ time: '10:15' });
+    await submit();
+    expect(api.updateAppointment).toHaveBeenCalledExactlyOnceWith('a', {
+      doctorName: 'Dr. Example', type: 'dental', date: '2026-01-31', time: '10:15', recurrence: 'monthly',
+    });
+    expect(selected().id).toBe('day-2026-02-28');
+    expect([panel(), status()]).toEqual([expect.stringContaining('10:15 Dental'), 'Changes saved.']);
+    expect(document.activeElement).toBe(button('Edit Dental at 10:15'));
+  });
+
+  it('follows an appointment to its new day', async () => {
+    store(visit('a'));
+    await openAsGuest();
+    await press('Edit Dental');
+    expect(form().textContent).not.toContain('Changes apply');
+    await fill({ date: '2026-02-10' });
+    await submit();
+    expect(selected().id).toBe('day-2026-02-10');
+    expect(document.activeElement).toBe(button('Edit Dental'));
+    expect(stored()).toMatchObject([{ id: 'a', date: '2026-02-10', status: 'scheduled' }]);
+  });
+
+  it('keeps the values and the appointment after a failure', async () => {
+    api.fetchAppointments.mockResolvedValue([visit('a')]);
+    api.updateAppointment.mockRejectedValueOnce(new Error('offline'));
+    await openSignedIn();
+    await press('Edit Dental');
+    await fill({ time: '10:15' });
+    await submit();
+    expect(alert()).toContain('Could not save.');
+    expect(input('time').value).toBe('10:15');
+    expect(panel()).toContain('09:30 Dental');
+  });
+
+  it('locks the day panel while saving', async () => {
+    const pending = deferred<unknown>();
+    api.fetchAppointments.mockResolvedValue([visit('a')]);
+    api.updateAppointment.mockReturnValue(pending.promise);
+    await openSignedIn();
+    await press('Edit Dental');
+    await submit();
+    const locked = () => [...page.querySelectorAll<HTMLButtonElement>('hs-day-panel button')].map((item) => item.disabled);
+    expect(locked()).not.toContain(false);
+    pending.resolve(visit('a'));
+    await settle();
+    expect(locked()).not.toContain(true);
+  });
+});
+
+describe('a save that is still running', () => {
+  for (const outcome of ['resolves', 'rejects'] as const) {
+    it(`has no effect on another account when it ${outcome}`, async () => {
+      const pending = deferred<unknown>();
+      api.createAppointment.mockReturnValue(pending.promise);
+      await openSignedIn();
+      await press('Book on this day');
+      await fill({ doctor: 'Dr. Example', time: '09:30' });
+      await submit();
+      await signIn('b');
+      if (outcome === 'resolves') pending.resolve(visit('created'));
+      else pending.reject(new Error('offline'));
+      await settle();
+      expect(form()).toBeNull();
+      expect(alert()).toBeUndefined();
+      expect([panel(), status()]).toEqual([expect.stringContaining('Nothing booked'), '']);
+    });
+  }
+
+  it('finishes after leaving Plan', async () => {
+    const pending = deferred<unknown>();
+    api.createAppointment.mockReturnValue(pending.promise);
+    await openSignedIn();
+    await press('Book on this day');
+    await fill({ doctor: 'Dr. Example', time: '09:30' });
+    await submit();
+    await TestBed.inject(Router).navigateByUrl('/');
+    pending.resolve(visit('created'));
+    await settle();
+    await TestBed.inject(Router).navigateByUrl('/plan');
+    await settle();
+    expect(panel()).toContain('09:30 Dental');
   });
 });
