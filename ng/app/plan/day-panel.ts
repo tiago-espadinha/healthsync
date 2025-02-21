@@ -91,7 +91,7 @@ type Visit = ReturnType<typeof visitOf>;
                     type="button"
                     [disabled]="locked() || busy().has(visit.id)"
                     [attr.aria-label]="'Yes, ' + visit.asks + ' ' + visit.name"
-                    (click)="change(visit, visit.asks)"
+                    (click)="confirm(visit, $event)"
                   >
                     Yes, {{ visit.asks }}
                   </button>
@@ -265,6 +265,11 @@ export class DayPanel {
   protected keep({ id }: Visit): void {
     this.confirming.set(null);
     this.focus(`ask-${id}`);
+  }
+
+  protected confirm(visit: Visit, { detail: clicks }: MouseEvent): void {
+    // "Yes" can appear under the button that asks, where a double click would answer the question.
+    if (clicks < 2) void this.change(visit, visit.asks);
   }
 
   protected restore(visit: Visit, { detail: clicks }: MouseEvent): void {

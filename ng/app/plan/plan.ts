@@ -175,8 +175,10 @@ export class Plan {
   protected readonly clock = inject(Clock);
 
   protected readonly selected = signal(this.clock.today());
+  /** Only a new month gives new bookings to work out. */
+  private readonly month = computed(() => this.selected().slice(0, 7));
   protected readonly bookings = computed(() => {
-    const days = weeksOf(this.selected()).flat();
+    const days = weeksOf(`${this.month()}-01`).flat();
     return bookingsBetween(this.appointments.items(), days[0], days[days.length - 1]);
   });
   protected readonly onDay = computed(() => this.bookings().get(this.selected()) ?? []);
@@ -251,10 +253,18 @@ export class Plan {
     if (!this.appointments.error()) this.focus('day');
   }
 
-  /** The pressed button may be gone, which would send keyboard users back to the top. */
+  /**
+   * The pressed button may be gone, which would send keyboard users back to the top. Does
+   * nothing when the visitor has gone on to type somewhere.
+   */
   private focus(id: string): void {
     afterNextRender(
-      { write: () => (document.getElementById(id) ?? document.getElementById('day'))?.focus() },
+      {
+        write: () => {
+          if (document.activeElement?.matches('input, select, textarea')) return;
+          (document.getElementById(id) ?? document.getElementById('day'))?.focus();
+        },
+      },
       { injector: this.injector },
     );
   }

@@ -256,6 +256,19 @@ describe('loading', () => {
     expect(document.activeElement?.id).toBe('day');
   });
 
+  it('leaves the focus with someone who is typing when a retry finishes', async () => {
+    const pending = deferred<unknown[]>();
+    api.fetchAppointments.mockRejectedValueOnce(new Error('offline')).mockReturnValue(pending.promise);
+    await openSignedIn();
+    await press('Retry');
+    await press('Book on this day');
+    input('doctor').focus();
+    pending.resolve([]);
+    await settle();
+    expect(alert()).toBeUndefined();
+    expect(document.activeElement).toBe(input('doctor'));
+  });
+
   it('reports unreadable appointments and leaves them alone', async () => {
     localStorage.setItem(KEY, '{broken');
     await openAsGuest();
@@ -330,6 +343,9 @@ describe('booking', () => {
     expect(message('date')).toBe('Enter all four digits of the year.');
     expect(message('time')).toBe('Enter a full time.');
     expect(document.activeElement).toBe(input('doctor'));
+    await fill({ date: '2101-01-01' });
+    await submit();
+    expect(message('date')).toBe('Choose a day before 2101.');
     expect(api.createAppointment).not.toHaveBeenCalled();
   });
 
@@ -466,6 +482,10 @@ describe('cancelling, restoring and deleting', () => {
       await press(`Delete ${name}`);
       expect(document.activeElement).toBe(button(`Keep ${name}`));
       expect(panel()).toContain('Delete this appointment? This cannot be undone.');
+      // The second half of a double click on "Delete".
+      button(`Yes, delete ${name}`).dispatchEvent(new MouseEvent('click', { detail: 2, bubbles: true }));
+      await settle();
+      expect(panel()).toContain(name);
       await press(`Yes, delete ${name}`);
       expect(panel()).not.toContain(name);
       expect([document.activeElement?.id, status()]).toEqual(['day', 'Appointment deleted.']);

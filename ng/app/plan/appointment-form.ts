@@ -26,6 +26,9 @@ export interface Draft {
   readonly appointment?: Appointment;
 }
 
+/** Keeps the calendar, which can go on from here, within years of four digits. */
+const LAST_DAY = '2100-12-31';
+
 type Errors = Partial<Record<'doctorName' | 'date' | 'time', string>>;
 
 function typedValues({ day, appointment }: Draft) {
@@ -74,7 +77,7 @@ function typedValues({ day, appointment }: Draft) {
               type="date"
               name="date"
               required
-              max="9999-12-31"
+              [max]="lastDay"
               [value]="first().date"
               (input)="change({ date: date.value })"
             />
@@ -164,6 +167,7 @@ export class AppointmentForm {
   readonly saved = output<string>();
   readonly closed = output();
 
+  protected readonly lastDay = LAST_DAY;
   protected readonly types = APPOINTMENT_TYPES;
   protected readonly repeats = REPEATS;
   protected readonly patterns = Object.keys(REPEATS) as RecurrencePattern[];
@@ -241,6 +245,7 @@ export class AppointmentForm {
     if (date === '') errors.date = 'Enter a full date.';
     // Two digits typed as the year arrive as the year 26.
     else if (date.length !== 10 || date < '1900') errors.date = 'Enter all four digits of the year.';
+    else if (date > LAST_DAY) errors.date = 'Choose a day before 2101.';
     if (time === '') errors.time = 'Enter a full time.';
     this.errors.set(errors);
     return Object.keys(errors).length === 0;
