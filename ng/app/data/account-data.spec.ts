@@ -478,4 +478,18 @@ describe('appointment edits', () => {
     await appointments.update('edited', moved);
     expect(dates()).toEqual([['other', '2026-01-01'], ['edited', '2026-02-02']]);
   });
+
+  it('keeps an appointment cancelled when an earlier edit is answered last', async () => {
+    api.fetchAppointments.mockResolvedValue([{ ...item('edited'), status: 'scheduled' }]);
+    const pending = deferred<unknown>();
+    api.updateAppointment.mockReturnValue(pending.promise);
+    const data = setUp();
+    await signIn('A');
+    const { appointments } = data.session();
+    const edit = appointments.update('edited', moved);
+    await appointments.setStatus('edited', 'cancelled');
+    pending.resolve({ ...item('edited'), status: 'scheduled', date: '2026-02-02' });
+    await edit;
+    expect(appointments.items()).toMatchObject([{ status: 'cancelled', date: '2026-02-02' }]);
+  });
 });

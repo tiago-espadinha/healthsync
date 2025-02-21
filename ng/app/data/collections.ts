@@ -92,7 +92,8 @@ export class Appointments extends Collection<Appointment> {
     return this.write<Partial<Appointment>>(
       () => this.api.updateAppointment(id, change),
       () => change,
-      (rows, saved) => changed<Appointment>(id, saved)(rows),
+      // An edit leaves the status alone, and its answer may be older than a change made meanwhile.
+      (rows, saved) => changed<Appointment>(id, { ...saved, status: rows.find((row) => row.id === id)?.status })(rows),
     );
   }
 
