@@ -71,6 +71,45 @@ for (const { width, theme } of RUNS) {
   });
 }
 
+for (const theme of ['light', 'dark'] as const) {
+  test(`axe reports no violations while booking and cancelling in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await seedGuestData(page);
+    await page.goto(`${ANGULAR_URL}/plan`);
+    await page.getByRole('button', { name: 'Continue without account' }).click();
+    const found: string[] = [];
+    const check = async (state: string) => {
+      for (const width of [320, 375, 768, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect.soft(overflow, `sideways overflow with ${state} at ${width}px`).toBeLessThanOrEqual(0);
+        await page.screenshot({ path: `screenshots/angular-plan-${state}-${theme}-${width}.png`, fullPage: true });
+        if (width === 375 || width === 1280) found.push(...(await scan(page, testInfo, `Plan ${state} at ${width}px`)));
+      }
+    };
+
+    await page.getByRole('button', { name: 'Book on this day' }).click();
+    await page.getByRole('button', { name: 'Book appointment' }).click();
+    await expect(page.getByText('Enter a full time.')).toBeVisible();
+    await page.getByRole('button', { name: /^Cancel General/ }).click();
+    await check('errors');
+    await page.getByRole('button', { name: /^Yes, cancel/ }).click();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByText('Appointment cancelled.')).toBeVisible();
+    await check('cancelled');
+    await page.getByRole('button', { name: 'Thursday 16 January 2025' }).click();
+    await check('empty');
+    await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('full'); }; });
+    await page.getByRole('button', { name: 'Book on this day' }).click();
+    await page.getByLabel('Doctor').fill('Dr. Example');
+    await page.getByLabel('Time').fill('09:30');
+    await page.getByRole('button', { name: 'Book appointment' }).click();
+    await expect(page.getByRole('alert')).toContainText('Could not save.');
+    await check('failed');
+    expect(found).toEqual([]);
+  });
+}
+
 /** No screen uses every shared style yet, so this fills an empty one with a sample of each. */
 const SAMPLE = ['', 'block-subtle', 'block-blue', 'block-yellow', 'block-inverse'].map((variant) => `
   <section class="block ${variant}">
