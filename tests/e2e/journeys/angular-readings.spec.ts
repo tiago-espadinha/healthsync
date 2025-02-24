@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { ANGULAR_URL, watchOutsideRequests } from '../app.ts';
 
 test('a guest logs, corrects and deletes entries, and finds them after a reload', async ({ page }) => {
@@ -57,4 +57,44 @@ test('a guest logs, corrects and deletes entries, and finds them after a reload'
   }
 
   expect(outside).toEqual([]);
+});
+
+test('two open tabs keep and show each other\'s entries', async ({ context }) => {
+  const open = async () => {
+    const page = await context.newPage();
+    await page.goto(`${ANGULAR_URL}/track`);
+    await page.getByRole('button', { name: 'Continue without account' }).click();
+    return page;
+  };
+  const log = async (page: Page, value: string) => {
+    await page.getByLabel('Value in kg').fill(value);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Reading saved.')).toBeVisible();
+  };
+  const first = await open();
+  const second = await open();
+  const entries = (page: Page) => page.getByRole('main').getByRole('listitem');
+
+  await log(second, '71');
+  await expect(entries(first)).toContainText(['71 kg']);
+  await log(first, '72');
+  await expect(entries(second)).toContainText(['72 kg', '71 kg']);
+
+  await entries(first).nth(1).getByRole('button', { name: /^Edit/ }).click();
+  await entries(second).nth(1).getByRole('button', { name: /^Delete/ }).click();
+  await entries(second).nth(1).getByRole('button', { name: /^Yes, delete/ }).click();
+  await expect(entries(first)).toHaveCount(1);
+  await first.getByLabel('Value in kg').fill('70');
+  await first.getByRole('button', { name: 'Save changes' }).click();
+  await expect(first.getByText('this entry was deleted in another tab')).toBeVisible();
+  await expect(first.getByLabel('Value in kg')).toHaveValue('70');
+  for (const width of [375, 768, 1280]) {
+    await first.setViewportSize({ width, height: 800 });
+    await first.screenshot({ path: `screenshots/angular-deleted-elsewhere-${width}.png`, fullPage: true });
+  }
+
+  await first.reload();
+  await first.getByRole('button', { name: 'Continue without account' }).click();
+  await expect(entries(first)).toContainText(['72 kg']);
+  await expect(entries(first)).toHaveCount(1);
 });

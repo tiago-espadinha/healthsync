@@ -1,3 +1,4 @@
+import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { STORAGE_KEYS } from '../../../src/services/storage';
@@ -330,6 +331,151 @@ describe('device storage', () => {
 
     expect(healthRecords.items().map((r) => r.type)).toEqual(['steps', 'weight']);
     expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.healthRecords)!)).toEqual(healthRecords.items());
+  });
+});
+
+describe('two tabs', () => {
+  let close: () => void;
+
+  /** Two instances over one storage, both used by the same person. */
+  function openTwo(options?: { guestOnly: boolean }) {
+    const first = setUp(options);
+    const tab = createEnvironmentInjector([AccountData], TestBed.inject(EnvironmentInjector));
+    close = () => tab.destroy();
+    return [first, tab.get(AccountData)] as const;
+  }
+
+  /** What a browser sends to the other tabs. jsdom sends nothing, so without this a tab has not heard yet. */
+  const announce = (key: string | null, storageArea = localStorage) =>
+    window.dispatchEvent(new StorageEvent('storage', { key, storageArea }));
+
+  const storedIds = (key: string) => ids(JSON.parse(localStorage.getItem(key)!));
+
+  afterEach(() => close());
+
+  it.each([
+    ['an addition', (s: Session) => s.medications.add('Later', '09:00'), 3],
+    ['an edit', (s: Session) => s.medications.setTaken('shared', false), 2],
+    ['a removal', (s: Session) => s.medications.remove('shared'), 1],
+    ['a daily reset', (s: Session) => s.medications.resetDaily(), 2],
+  ] as const)('keeps a row added in one through %s in the other', async (_, change, count) => {
+    seed(STORAGE_KEYS.medications, 'shared');
+    const [first, second] = openTwo({ guestOnly: true });
+    first.session();
+    await second.session().medications.add('Added elsewhere', '08:00');
+
+    await change(first.session());
+
+    const { medications } = first.session();
+    expect(medications.items().map((row) => row.name)).toContain('Added elsewhere');
+    expect(medications.items()).toHaveLength(count);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.medications)!)).toEqual(medications.items());
+  });
+
+  it('shows a row the other added, without a reload', async () => {
+    const [first, second] = openTwo({ guestOnly: true });
+    expect(first.session().symptoms.items()).toEqual([]);
+    await second.session().symptoms.add('Headache', 'mild');
+
+    announce(STORAGE_KEYS.symptoms);
+
+    expect(first.session().symptoms.items()).toEqual(second.session().symptoms.items());
+    expect(first.session().symptoms.items()).toHaveLength(1);
+  });
+
+  it.each([
+    ['healthRecords', (s: Session) => s.healthRecords.update('gone', { value: 1 })],
+    ['appointments', (s: Session) => s.appointments.setStatus('gone', 'completed')],
+    ['medications', (s: Session) => s.medications.setTaken('gone', true)],
+    ['symptoms', (s: Session) => s.symptoms.update('gone', { name: 'Fever', severity: 'mild', notes: undefined })],
+    ['doctorContacts', (s: Session) => s.contacts.update('gone', { phone: '1' })],
+  ] as const)('rejects an edit in %s of a row the other deleted, and does not bring it back', async (key, edit) => {
+    seed(STORAGE_KEYS[key], 'gone', 'kept');
+    const [first] = openTwo({ guestOnly: true });
+    const session = first.session();
+    seed(STORAGE_KEYS[key], 'kept');
+
+    await expect(edit(session)).rejects.toThrow('deleted in another tab');
+
+    expect(storedIds(STORAGE_KEYS[key])).toEqual(['kept']);
+    expect(ids(session[key === 'doctorContacts' ? 'contacts' : key].items())).toEqual(['kept']);
+  });
+
+  it('accepts deleting a row the other already deleted', async () => {
+    seed(STORAGE_KEYS.medications, 'gone', 'kept');
+    const [first, second] = openTwo({ guestOnly: true });
+    const { medications } = first.session();
+    await second.session().medications.remove('gone');
+
+    await medications.remove('gone');
+
+    expect(ids(medications.items())).toEqual(['kept']);
+  });
+
+  it('leaves data that became unreadable alone, and recovers with it', async () => {
+    seed(STORAGE_KEYS.medications, 'kept');
+    const [first] = openTwo({ guestOnly: true });
+    const { medications } = first.session();
+    localStorage.setItem(STORAGE_KEYS.medications, '{broken');
+
+    await expect(medications.add('Synthetic', '12:00')).rejects.toThrow();
+    expect(localStorage.getItem(STORAGE_KEYS.medications)).toBe('{broken');
+    expect(medications.error()).toContain('could not be read');
+    expect(medications.canSave).toBe(false);
+
+    seed(STORAGE_KEYS.medications, 'repaired');
+    announce(STORAGE_KEYS.medications);
+    expect(medications.error()).toBeNull();
+    expect(medications.canSave).toBe(true);
+    expect(ids(medications.items())).toEqual(['repaired']);
+  });
+
+  it('follows only the rows of the current account that are kept on the device', async () => {
+    const own = `${STORAGE_KEYS.symptoms}:account:A`;
+    api.fetchMedications.mockResolvedValue([item('server')]);
+    const [first] = openTwo();
+    seed(STORAGE_KEYS.symptoms, 'guest');
+    announce(STORAGE_KEYS.symptoms);
+    expect(first.session().symptoms.items()).toEqual([]);
+
+    await signIn('A');
+    const { medications, symptoms } = first.session();
+    seed(own, 'own');
+    seed(STORAGE_KEYS.medications, 'guest');
+    announce(STORAGE_KEYS.symptoms);
+    announce(`${STORAGE_KEYS.symptoms}:account:B`);
+    announce(own, sessionStorage);
+    expect(symptoms.items()).toEqual([]);
+
+    announce(own);
+    announce(STORAGE_KEYS.medications);
+    expect(ids(symptoms.items())).toEqual(['own']);
+    expect(ids(medications.items())).toEqual(['server']);
+  });
+
+  it('empties every list when storage is cleared', () => {
+    for (const key of Object.values(STORAGE_KEYS)) seed(key, 'row');
+    const [first] = openTwo({ guestOnly: true });
+    const s = first.session();
+    const lists = [s.healthRecords, s.appointments, s.medications, s.symptoms, s.contacts];
+    expect(lists.flatMap((list) => ids(list.items()))).toHaveLength(5);
+
+    localStorage.clear();
+    announce(null);
+
+    expect(lists.flatMap((list) => ids(list.items()))).toEqual([]);
+  });
+
+  it('stops following once destroyed', () => {
+    const [, second] = openTwo({ guestOnly: true });
+    const { symptoms } = second.session();
+    close();
+    close = () => undefined;
+    seed(STORAGE_KEYS.symptoms, 'late');
+
+    announce(STORAGE_KEYS.symptoms);
+
+    expect(symptoms.items()).toEqual([]);
   });
 });
 
