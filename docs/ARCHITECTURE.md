@@ -54,8 +54,15 @@ previous rows before rendering. Responses that arrive for an earlier session are
   left in place, and that collection reports an error and refuses changes.
 - `Reminders` follows the current session. Guest reminders start once guest mode is chosen.
 
-The storage keys are the ones the React app uses. Two open tabs still overwrite each
-other's local changes.
+The storage keys are the ones the React app uses. Several Angular tabs can be open at once:
+
+- A local change is applied to what is stored at that moment, not to what the tab last showed,
+  and the other tabs follow through the browser's `storage` event.
+- When two tabs edit the same row, the last save wins for the fields it sets. Editing a row
+  that another tab deleted fails, and the reading form keeps the typed values.
+- Reading and saving are not locked, so two saves at the same instant can still collide. An
+  open React tab still overwrites local changes. The theme and the reminder setting do not
+  follow other tabs.
 
 ## Angular routes
 
