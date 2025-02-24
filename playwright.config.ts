@@ -1,10 +1,19 @@
 import { defineConfig, devices } from '@playwright/test';
-import { ANGULAR_URL } from './tests/e2e/app.ts';
+import { ACCOUNTS_URL, ANGULAR_URL, SUPABASE_URL } from './tests/e2e/app.ts';
 
 const PORT = 4173;
 
 // Browser tests never talk to a real Supabase project, even with a local .env.
 const guestOnly = { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' };
+const fakeAccounts = { VITE_SUPABASE_URL: SUPABASE_URL, VITE_SUPABASE_ANON_KEY: 'not-a-real-key' };
+
+/** Vite refuses a second preview of one project; these share no folder or port. */
+const angular = (folder: string, url: string, env: Record<string, string>) => ({
+  command: `node scripts/ng.mjs build --output-path ${folder} && npx vite preview --outDir ${folder}/browser --port ${new URL(url).port} --strictPort --bypass-lock`,
+  url,
+  env,
+  reuseExistingServer: false,
+});
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -20,7 +29,7 @@ export default defineConfig({
     { name: 'e2e', testMatch: 'layout.spec.ts' },
     { name: 'journeys', testDir: 'tests/e2e/journeys' },
   ],
-  // Separate output folders keep these guest-only builds out of dist/ and dist-ng/.
+  // Separate output folders keep these builds out of dist/ and dist-ng/.
   webServer: [
     {
       command: `npx vite build --outDir dist-e2e && npx vite preview --outDir dist-e2e --port ${PORT} --strictPort`,
@@ -28,12 +37,7 @@ export default defineConfig({
       env: guestOnly,
       reuseExistingServer: false,
     },
-    {
-      // Vite refuses a second preview of one project; these two share no folder or port.
-      command: `node scripts/ng.mjs build --output-path dist-e2e-ng && npx vite preview --outDir dist-e2e-ng/browser --port ${new URL(ANGULAR_URL).port} --strictPort --bypass-lock`,
-      url: ANGULAR_URL,
-      env: guestOnly,
-      reuseExistingServer: false,
-    },
+    angular('dist-e2e-ng', ANGULAR_URL, guestOnly),
+    angular('dist-e2e-ng-accounts', ACCOUNTS_URL, fakeAccounts),
   ],
 });

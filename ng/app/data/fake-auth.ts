@@ -12,7 +12,14 @@ export function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-const sessionFor = (id: string | null) => (id ? ({ user: { id } as User } as Session) : null);
+const sessionFor = (id: string | null) =>
+  id ? ({ user: { id, email: `${id}@example.test` } as User } as Session) : null;
+
+/** What auth-js resolves with, for a failure too. */
+export function authResult(id: string | null, error: { message: string; name?: string } | null = null) {
+  const session = sessionFor(id);
+  return { data: { user: session?.user ?? null, session }, error: error && { name: 'AuthApiError', ...error } };
+}
 
 /** A Supabase auth client whose session lookup and events the test drives. */
 export function fakeAuth() {
@@ -25,8 +32,8 @@ export function fakeAuth() {
       listener = callback;
       return { data: { subscription: { unsubscribe } } };
     }),
-    signUp: vi.fn(async () => ({ error: null as { message: string } | null })),
-    signInWithPassword: vi.fn(async () => ({ error: null as { message: string } | null })),
+    signUp: vi.fn(async () => authResult(null)),
+    signInWithPassword: vi.fn(async () => authResult(null)),
     signOut: vi.fn(async () => ({ error: null as { message: string } | null })),
   };
   return {

@@ -28,6 +28,6 @@ export function saveToStorage<T>(key: keyof typeof STORAGE_KEYS, data: T[], acco
   localStorage.setItem(storageKey(key, accountId), JSON.stringify(data));
 }
 
-function storageKey(key: keyof typeof STORAGE_KEYS, accountId?: string): string {
+export function storageKey(key: keyof typeof STORAGE_KEYS, accountId?: string): string {
   return accountId === undefined ? STORAGE_KEYS[key] : `${STORAGE_KEYS[key]}:account:${encodeURIComponent(accountId)}`;
 }

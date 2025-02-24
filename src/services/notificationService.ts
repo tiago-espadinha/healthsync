@@ -20,8 +20,8 @@ export function sendNotification(title: string, options?: NotificationOptions): 
   if (!('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
   new Notification(title, {
-    icon: '/vite.svg',
-    badge: '/vite.svg',
+    icon: '/favicon.svg',
+    badge: '/favicon.svg',
     ...options,
   });
 }

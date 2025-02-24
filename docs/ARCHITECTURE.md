@@ -16,13 +16,14 @@ pages and components
 
 - React and TypeScript, built with Vite. Charts use Recharts; the PDF report uses jsPDF.
 - The app is moving to Angular. `ng/` holds a zoneless app, built with the Angular
-  CLI: the data services in `ng/app/data/`, a URL for every screen and three finished
-  screens: Home in `ng/app/home/`, Track in `ng/app/readings/` and Plan in `ng/app/plan/`. It shares
+  CLI: the data services in `ng/app/data/`, a URL for every screen and four finished
+  screens: Home in `ng/app/home/`, Track in `ng/app/readings/`, Plan in `ng/app/plan/` and
+  sign-in in `ng/app/sign-in/`. It shares
   `src/lib/`, `src/services/`, `src/utils/` and `src/types.ts`. Apart from
   [Angular data services](#angular-data-services), [Angular routes](#angular-routes),
   [Angular look and themes](#angular-look-and-themes),
-  [Angular home](#angular-home), [Angular readings](#angular-readings) and
-  [Angular plan](#angular-plan),
+  [Angular home](#angular-home), [Angular readings](#angular-readings),
+  [Angular plan](#angular-plan) and [Angular sign-in](#angular-sign-in),
   this document describes the React app.
 - npm with a committed lockfile.
 - Entry point: `src/main.tsx` mounts the theme and auth providers around `src/App.tsx`.
@@ -55,13 +56,20 @@ previous rows before rendering. Responses that arrive for an earlier session are
   left in place, and that collection reports an error and refuses changes.
 - `Reminders` follows the current session. Guest reminders start once guest mode is chosen.
 
-The storage keys are the ones the React app uses. Two open tabs still overwrite each
-other's local changes.
+The storage keys are the ones the React app uses. Several Angular tabs can be open at once:
+
+- A local change is applied to what is stored at that moment, not to what the tab last showed,
+  and the other tabs follow through the browser's `storage` event.
+- When two tabs edit the same row, the last save wins for the fields it sets. Editing a row
+  that another tab deleted fails, and the open form keeps the typed values.
+- Reading and saving are not locked, so two saves at the same instant can still collide. An
+  open React tab still overwrites local changes. The theme and the reminder setting do not
+  follow other tabs.
 
 ## Angular routes
 
 `ng/app/app.routes.ts` lists every address, and each screen's code loads on demand. Only
-Home, `/track` and `/plan` have content; the others are placeholders, including `/sign-in`.
+Home, `/track`, `/plan` and `/sign-in` have content; the others are placeholders.
 
 - `App` shows the heading of the current route. Without an account it asks for guest mode
   at the requested address, then opens that screen. The choice is not stored, so a reload
@@ -122,6 +130,22 @@ Home, `/track` and `/plan` have content; the others are placeholders, including 
   coming-up list but stays in the day panel, where it can be restored or deleted.
 - Appointments can be booked on past days. A failed save keeps the values in the form.
 - The calendar is one tab stop. Arrow keys move by day and week, Page Up and Page Down by month.
+
+## Angular sign-in
+
+- `/sign-in` signs in, creates an account and signs out. It opens Home afterwards, unless
+  the visitor has gone to another screen meanwhile.
+- The account changes before the request itself ends, and `App` then creates the screen
+  again. Code that runs after the request must not rely on the form still being there.
+- A new account needs its email confirmed only when Supabase answers without a session. The
+  message is then the same for an address that already has an account. With confirmation
+  turned off in Supabase, a known address is refused openly.
+- `Auth` turns outages and unexpected failures into plain messages. Other messages, such as
+  a wrong password, come from Supabase unchanged.
+- Without Supabase settings the page explains that and offers guest entry. Guest entries
+  are not moved to an account.
+- Browser tests use a separate build with an invented Supabase address and answer its
+  requests themselves. Nothing here has run against a real project yet.
 
 ## Database
 

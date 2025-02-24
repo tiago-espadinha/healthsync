@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Two open tabs of the Angular app no longer overwrite each other's entries on the device,
+  and each shows what the other saved.
+- Added sign-in, sign-up and sign-out to the Angular app, with a check-your-email step and
+  an explanation when the app is built without accounts.
+- Medication reminders now show the app icon; they pointed at a missing file.
 - Gave the Angular app its new look: bold colour blocks, pill navigation with a bottom bar
   on phones, a "New entry" link, and light and dark themes that follow the device or a
   choice remembered in the browser.
