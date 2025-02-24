@@ -423,6 +423,24 @@ describe('editing', () => {
     expect(button('Edit').disabled).toBe(false);
   });
 
+  it('keeps the typed values and says so when another tab deleted the edited entry', async () => {
+    store([reading('r1')]);
+    await openAsGuest();
+    await press('Edit');
+    await fill('80');
+    store([]);
+
+    await submit();
+
+    expect(alert()?.textContent).toContain('deleted in another tab');
+    expect(input().value).toBe('80');
+    expect(status()).toBe('');
+    expect(rows()).toEqual([]);
+    expect(stored()).toEqual([]);
+    await press('Cancel');
+    expect(title()).toBe('Log a reading');
+  });
+
   it('starts a new entry when a search hides the edited one before it is deleted', async () => {
     api.fetchHealthRecords.mockResolvedValue([reading('r1'), reading('r2', { value: 80 })]);
     const deletion = deferred<void>();

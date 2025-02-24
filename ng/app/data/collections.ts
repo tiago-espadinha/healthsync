@@ -61,6 +61,7 @@ export class HealthRecords extends Collection<HealthRecord> {
       () => this.api.updateHealthRecord(id, change),
       () => change,
       (rows, saved) => newestFirst(changed<HealthRecord>(id, saved)(rows)),
+      id,
     );
   }
 
@@ -93,7 +94,7 @@ export class Appointments extends Collection<Appointment> {
   }
 
   setStatus(id: string, status: Appointment['status']): Promise<void> {
-    return this.write(() => this.api.updateAppointmentStatus(id, status), nothing, changed<Appointment>(id, { status }));
+    return this.write(() => this.api.updateAppointmentStatus(id, status), nothing, changed<Appointment>(id, { status }), id);
   }
 }
 
@@ -116,7 +117,7 @@ export class Medications extends Collection<Medication> {
 
   /** Counts for the day it is set; see `takenSince`. */
   setTaken(id: string, takenToday: boolean): Promise<void> {
-    return this.write(() => this.api.updateMedicationTaken(id, takenToday), nothing, changed<Medication>(id, { takenToday }));
+    return this.write(() => this.api.updateMedicationTaken(id, takenToday), nothing, changed<Medication>(id, { takenToday }), id);
   }
 
   resetDaily(): Promise<void> {
@@ -145,7 +146,7 @@ export class Symptoms extends Collection<SymptomEntry> {
 
   /** Leave `recordedAt` out when the time was not changed. */
   update(id: string, change: SymptomChange): Promise<void> {
-    return this.writeLocal(nothing, (rows) => newestFirst(changed<SymptomEntry>(id, change)(rows)));
+    return this.writeLocal(nothing, (rows) => newestFirst(changed<SymptomEntry>(id, change)(rows)), id);
   }
 
   remove(id: string): Promise<void> {
@@ -168,7 +169,7 @@ export class Contacts extends Collection<DoctorContact> {
   }
 
   update(id: string, details: Partial<ContactDetails>): Promise<void> {
-    return this.writeLocal(nothing, changed<DoctorContact>(id, details));
+    return this.writeLocal(nothing, changed<DoctorContact>(id, details), id);
   }
 
   remove(id: string): Promise<void> {

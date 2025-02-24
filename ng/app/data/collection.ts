@@ -1,11 +1,18 @@
 import { signal } from '@angular/core';
-import { STORAGE_KEYS, readFromStorage, saveToStorage } from '../../../src/services/storage';
+import { STORAGE_KEYS, readFromStorage, saveToStorage, storageKey } from '../../../src/services/storage';
 
 /** The account session a collection belongs to. */
 export interface Scope {
   readonly accountId?: string;
   readonly ready: boolean;
   isCurrent(): boolean;
+}
+
+/** The row to change is no longer stored, because another tab deleted it. */
+export class DeletedElsewhereError extends Error {
+  constructor() {
+    super('The entry was deleted in another tab.');
+  }
 }
 
 /**
@@ -23,7 +30,7 @@ export class Collection<T extends { id: string }> {
   readonly items = this.rows.asReadonly();
   readonly error = this.failure.asReadonly();
   readonly loading = this.pending.asReadonly();
-  /** Whether a failed load can be tried again; rows on this device are read only once. */
+  /** Whether a failed load can be tried again; rows on this device are read again on every change. */
   readonly onServer: boolean;
 
   /** False when rows on this device are unreadable, because a save would overwrite them. */
@@ -37,13 +44,13 @@ export class Collection<T extends { id: string }> {
     private readonly fetch?: () => Promise<T[]>,
   ) {
     this.onServer = fetch !== undefined;
-    if (!scope.ready || fetch) return;
-    try {
-      this.rows.set(readFromStorage<T>(key, scope.accountId));
-    } catch {
-      this.unreadable = true;
-      this.failure.set('Saved data on this device could not be read. It has been left unchanged.');
-    }
+    if (scope.ready && !fetch) this.showStored();
+  }
+
+  /** Follows a change another tab made to `changedKey`; `null` means all storage was cleared. */
+  refresh(changedKey: string | null): void {
+    if (!this.scope.ready || this.onServer) return;
+    if (changedKey === null || changedKey === storageKey(this.key, this.scope.accountId)) this.showStored();
   }
 
   /** Loads server rows; also the retry after a failure. */
@@ -71,33 +78,60 @@ export class Collection<T extends { id: string }> {
   }
 
   /** For collections that have no server side. */
-  protected writeLocal<R>(device: () => R, apply: (rows: T[], value: R) => T[]): Promise<void> {
-    return this.write(() => Promise.reject(new Error('This data is kept on this device.')), device, apply);
+  protected writeLocal<R>(device: () => R, apply: (rows: T[], value: R) => T[], changedId?: string): Promise<void> {
+    return this.write(() => Promise.reject(new Error('This data is kept on this device.')), device, apply, changedId);
   }
 
   /**
    * `server` runs for a server collection, `device` for a local one. A failure, or a
-   * session that is not current, rejects and leaves the rows as they were.
+   * session that is not current, rejects and changes nothing. Pass `changedId` when editing
+   * a row, so that a local edit rejects if another tab deleted it.
    */
   protected async write<R>(
     server: () => Promise<R>,
     device: () => R,
     apply: (rows: T[], value: R) => T[],
+    changedId?: string,
   ): Promise<void> {
     this.assertCurrent();
-    if (this.unreadable) throw new Error('Saved data on this device could not be read.');
 
     if (this.fetch) {
       const value = await server();
       this.assertCurrent();
       this.rows.update((rows) => apply(rows, value));
     } else {
-      // No await here, so back-to-back changes each build on the one before.
-      const next = apply(this.rows(), device());
+      // Another tab may have saved since. No await here, so nothing in this tab comes in between.
+      const stored = this.readStored();
+      if (changedId !== undefined && !stored.some((row) => row.id === changedId)) {
+        this.rows.set(stored);
+        throw new DeletedElsewhereError();
+      }
+      const next = apply(stored, device());
       saveToStorage(this.key, next, this.scope.accountId);
       this.rows.set(next);
     }
     this.revision++;
+  }
+
+  private showStored(): void {
+    try {
+      this.rows.set(this.readStored());
+    } catch {
+      // Reported by `error`.
+    }
+  }
+
+  private readStored(): T[] {
+    try {
+      const stored = readFromStorage<T>(this.key, this.scope.accountId);
+      this.unreadable = false;
+      this.failure.set(null);
+      return stored;
+    } catch (error) {
+      this.unreadable = true;
+      this.failure.set('Saved data on this device could not be read. It has been left unchanged.');
+      throw error;
+    }
   }
 
   private assertCurrent(): void {

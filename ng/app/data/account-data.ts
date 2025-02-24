@@ -1,4 +1,4 @@
-import { Injectable, InjectionToken, computed, effect, inject, untracked } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, untracked } from '@angular/core';
 import * as supabaseService from '../../../src/services/supabaseService';
 import { Auth, type Identity } from './auth';
 import type { Scope } from './collection';
@@ -43,6 +43,13 @@ export class AccountSession implements Scope {
     void this.appointments.load();
     void this.medications.load();
   }
+
+  /** Follows a change another tab made to local storage. */
+  refresh(changedKey: string | null): void {
+    for (const collection of [this.healthRecords, this.appointments, this.medications, this.symptoms, this.contacts]) {
+      collection.refresh(changedKey);
+    }
+  }
 }
 
 @Injectable({ providedIn: 'root' })
@@ -61,5 +68,12 @@ export class AccountData {
       const session = this.session();
       untracked(() => session.load());
     });
+
+    // Browsers send this event only to the other tabs.
+    const follow = (event: StorageEvent) => {
+      if (event.storageArea === localStorage) this.session().refresh(event.key);
+    };
+    window.addEventListener('storage', follow);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('storage', follow));
   }
 }

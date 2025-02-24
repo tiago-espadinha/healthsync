@@ -16,6 +16,7 @@ import {
 import { SYMPTOM_CATEGORIES, type MetricType, type SymptomSeverity } from '../../../src/types';
 import type { AccountSession } from '../data/account-data';
 import { Clock } from '../data/clock';
+import { DeletedElsewhereError } from '../data/collection';
 import { dayOf } from '../data/days';
 import { Control, Field } from '../shell/field';
 import type { Entry, EntryType } from './entries';
@@ -170,8 +171,8 @@ function typedSymptom(entry?: Entry) {
           </hs-field>
         </div>
 
-        @if (failed()) {
-          <p class="notice" role="alert">Could not save. Your values are kept. Try again.</p>
+        @if (failed(); as message) {
+          <p class="notice" role="alert">{{ message }}</p>
         }
         <div class="actions">
           <button class="pill-strong" type="submit">{{ submitLabel() }}</button>
@@ -261,7 +262,7 @@ export class EntryForm {
   protected readonly values = linkedSignal(() => typedValues(this.draft().entry ?? {}));
   protected readonly symptom = linkedSignal(() => typedSymptom(this.draft().entry));
   protected readonly errors = signal<Errors>({});
-  protected readonly failed = signal(false);
+  protected readonly failed = signal<string | null>(null);
 
   private readonly clock = inject(Clock);
   protected readonly today = this.clock.today;
@@ -321,7 +322,7 @@ export class EntryForm {
     this.type.set(type as EntryType);
     this.values.set({ first: '', second: '' });
     this.errors.set({});
-    this.failed.set(false);
+    this.failed.set(null);
   }
 
   protected changeValue(change: { first?: string; second?: string }): void {
@@ -351,7 +352,7 @@ export class EntryForm {
     event.preventDefault();
     // The disabled button does not stop a second submit event before the next render.
     if (this.saving()) return;
-    this.failed.set(false);
+    this.failed.set(null);
     const type = this.type();
     const save = type === 'symptom' ? this.checkedSymptom() : this.checkedReading(type);
     if (!save) {
@@ -360,12 +361,15 @@ export class EntryForm {
     }
 
     this.saving.set(true);
-    let failed = false;
+    let failed: string | null = null;
     try {
       await save();
     } catch (error) {
       console.error(error);
-      failed = true;
+      failed =
+        error instanceof DeletedElsewhereError
+          ? 'Not saved: this entry was deleted in another tab. Your values are kept until you cancel.'
+          : 'Could not save. Your values are kept. Try again.';
     }
     // Another account's screen has taken over; outputs can no longer be used.
     if (this.destroyRef.destroyed) return;
