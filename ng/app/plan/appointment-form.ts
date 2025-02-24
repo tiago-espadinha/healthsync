@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import { APPOINTMENT_TYPES, type Appointment, type RecurrencePattern } from '../../../src/types';
 import type { AccountSession } from '../data/account-data';
+import { DeletedElsewhereError } from '../data/collection';
 import { capitalized } from '../readings/format';
 import { Control, Field } from '../shell/field';
 import { REPEATS } from './repeats';
@@ -94,8 +95,8 @@ function typedValues({ day, appointment }: Draft) {
           </select>
         </hs-field>
 
-        @if (failed()) {
-          <p class="notice" role="alert">Could not save. Your values are kept. Try again.</p>
+        @if (failed(); as message) {
+          <p class="notice" role="alert">{{ message }}</p>
         }
         <div class="actions">
           <button class="pill-strong" type="submit">{{ draft().appointment ? 'Save changes' : 'Book appointment' }}</button>
@@ -176,7 +177,7 @@ export class AppointmentForm {
   protected readonly first = computed(() => typedValues(this.draft()));
   protected readonly values = linkedSignal(() => this.first());
   protected readonly errors = signal<Errors>({});
-  protected readonly failed = signal(false);
+  protected readonly failed = signal<string | null>(null);
 
   private readonly dateInput = viewChild.required<ElementRef<HTMLInputElement>>('date');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -206,7 +207,7 @@ export class AppointmentForm {
     event.preventDefault();
     // The disabled button does not stop a second submit event before the next render.
     if (this.saving()) return;
-    this.failed.set(false);
+    this.failed.set(null);
     if (!this.check()) {
       afterNextRender({ write: () => this.host.querySelector<HTMLElement>('[aria-invalid]')?.focus() }, { injector: this.injector });
       return;
@@ -214,12 +215,15 @@ export class AppointmentForm {
 
     this.saving.set(true);
     const { date } = this.values();
-    let failed = false;
+    let failed: string | null = null;
     try {
       await this.save();
     } catch (error) {
       console.error(error);
-      failed = true;
+      failed =
+        error instanceof DeletedElsewhereError
+          ? 'Not saved: this appointment was deleted in another tab. Your values are kept until you close the form.'
+          : 'Could not save. Your values are kept. Try again.';
     }
     // Another screen or account has taken over; outputs can no longer be used.
     if (this.destroyRef.destroyed) return;

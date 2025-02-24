@@ -586,6 +586,34 @@ describe('cancelling, restoring and deleting', () => {
   }
 });
 
+describe('an appointment deleted in another tab', () => {
+  it('keeps the typed values and says why they were not saved', async () => {
+    store(visit('a'));
+    await openAsGuest();
+    await press('Edit Dental');
+    await fill({ time: '10:15' });
+    store();
+    await submit();
+    expect(alert()).toContain('deleted in another tab');
+    expect(input('time').value).toBe('10:15');
+    expect([stored(), booked()]).toEqual([[], []]);
+    await press('Close');
+    expect(document.activeElement?.id).toBe('day');
+  });
+
+  it('is not cancelled, and leaves the day panel', async () => {
+    store(visit('a'));
+    await openAsGuest();
+    await press('Cancel Dental');
+    store();
+    await press('Yes, cancel Dental');
+    expect(alert()).toBe('Dental at 09:30, Dr. Example was deleted in another tab.');
+    expect(panel()).toContain('Nothing booked');
+    expect(document.activeElement?.id).toBe('day');
+    expect(stored()).toEqual([]);
+  });
+});
+
 describe('a save that is still running', () => {
   for (const outcome of ['resolves', 'rejects'] as const) {
     it(`has no effect on another account when it ${outcome}`, async () => {

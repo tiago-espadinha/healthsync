@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import type { Appointment } from '../../../src/types';
 import type { AccountSession } from '../data/account-data';
+import { DeletedElsewhereError } from '../data/collection';
 import { capitalized } from '../readings/format';
 import { monthName, weekdayName } from './month';
 import { REPEATS } from './repeats';
@@ -284,20 +285,23 @@ export class DayPanel {
     this.busy.update((ids) => new Set(ids).add(id));
     const day = this.day();
     const { appointments } = this.session();
-    let failed = false;
+    let failed = '';
     try {
       if (change === 'delete') await appointments.remove(id);
       else await appointments.setStatus(id, change === 'cancel' ? 'cancelled' : 'scheduled');
     } catch (error) {
       console.error(error);
-      failed = true;
+      failed =
+        error instanceof DeletedElsewhereError
+          ? `${name} was deleted in another tab.`
+          : `Could not ${change} ${name}. Try again.`;
     }
     this.busy.update((ids) => new Set([...ids].filter((other) => other !== id)));
     // Another screen or account has taken over; outputs can no longer be used.
     if (this.destroyRef.destroyed || !this.session().isCurrent()) return;
     // The question may have moved to another appointment meanwhile.
     if (this.confirming() === id) this.confirming.set(null);
-    if (failed) this.failed.set(`Could not ${change} ${name}. Try again.`);
+    if (failed) this.failed.set(failed);
     else this.status.set(CHANGES[change].done);
     if (!failed && change === 'delete') this.deleted.emit(id);
     if (this.day() !== day || this.confirming()) return;
