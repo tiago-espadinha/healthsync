@@ -4,7 +4,7 @@ import type { Medication } from '../../../src/types';
 import { AccountData, type AccountSession } from './account-data';
 import { Auth } from './auth';
 import { dayOf } from './days';
-import { takenSince } from './doses';
+import { isTaken } from './doses';
 
 const STORAGE_KEY = 'healthsync_reminders_enabled';
 const CHECK_EVERY_MS = 30_000;
@@ -56,7 +56,7 @@ export class Reminders {
     const now = new Date();
     for (const medication of medications) {
       const day = dueDay(medication.time, now);
-      if (day === null || takenSince(medication, day)) continue;
+      if (day === null || isTaken(medication, day)) continue;
       const tag = `${medication.id}_${day}`;
       if (this.sent.has(tag)) continue;
       try {

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import type { AccountSession } from '../data/account-data';
 import { Clock } from '../data/clock';
-import { takenSince } from '../data/doses';
+import { doseDay, isTaken } from '../data/doses';
 import { Topic } from './topic';
 
 /** Today's medication as a checklist. */
@@ -107,14 +107,14 @@ export class Doses {
   private readonly clock = inject(Clock);
 
   protected readonly doses = computed(() => {
-    const today = this.clock.today();
+    const now = this.clock.now();
     return this.medications()
       .items()
       .map((medication) => ({
         id: medication.id,
         name: [medication.name, medication.dosage].filter(Boolean).join(', '),
         time: medication.time.slice(0, 5),
-        taken: takenSince(medication, today),
+        taken: isTaken(medication, doseDay(medication.time, now)),
       }))
       .sort((a, b) => a.time.localeCompare(b.time));
   });

@@ -125,7 +125,7 @@ export class Medications extends Collection<Medication> {
     return this.write(() => this.api.deleteMedication(id), nothing, without(id));
   }
 
-  /** Counts for the day it is set; see `takenSince`. */
+  /** Counts for the day it is set; see `doseDay`. */
   setTaken(id: string, takenToday: boolean): Promise<void> {
     return this.write(() => this.api.updateMedicationTaken(id, takenToday), nothing, changed<Medication>(id, { takenToday }), id);
   }

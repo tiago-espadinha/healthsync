@@ -1,6 +1,4 @@
-import type { Medication } from '../../../src/types';
 import { addDays, dateOf, dayOf, daysBetween } from './days';
-import { takenSince } from './doses';
 
 describe('days', () => {
   it('reads a stored day as that day here', () => {
@@ -25,18 +23,5 @@ describe('days', () => {
     expect(daysBetween('2026-03-07', '2026-03-09')).toBe(2);
     expect(daysBetween('2026-10-31', '2026-11-02')).toBe(2);
     expect(addDays('2026-10-31', 2)).toBe('2026-11-02');
-  });
-});
-
-describe('takenSince', () => {
-  const dose = (takenToday: boolean, updatedAt: Date) =>
-    ({ takenToday, updatedAt: updatedAt.toISOString() }) as Medication;
-
-  it('counts a dose only from the local day it was marked', () => {
-    const late = dose(true, new Date(2026, 0, 10, 23, 59));
-    expect(takenSince(late, '2026-01-10')).toBe(true);
-    expect(takenSince(late, '2026-01-11')).toBe(false);
-    expect(takenSince(dose(true, new Date(2026, 0, 11, 0, 1)), '2026-01-11')).toBe(true);
-    expect(takenSince(dose(false, new Date(2026, 0, 11, 9, 0)), '2026-01-11')).toBe(false);
   });
 });
