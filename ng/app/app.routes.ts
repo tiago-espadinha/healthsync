@@ -19,7 +19,7 @@ const placeholder = () => import('./screens/placeholder').then((m) => m.Placehol
 export const routes: Routes = [
   screen('', { heading: 'Home' }, () => import('./home/home').then((m) => m.Home)),
   screen('track', { heading: 'Track', titled: true }, () => import('./readings/readings').then((m) => m.Readings)),
-  screen('plan', { heading: 'Plan', titled: true }, placeholder),
+  screen('plan', { heading: 'Plan' }, () => import('./plan/plan').then((m) => m.Plan)),
   screen('meds', { heading: 'Meds' }, placeholder),
   screen('visits', { heading: 'Visits' }, placeholder),
   screen('routines', { heading: 'Routines' }, placeholder),

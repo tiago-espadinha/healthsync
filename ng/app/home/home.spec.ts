@@ -136,6 +136,14 @@ describe('the blocks', () => {
     expect(block('Blood pressure').querySelector('.meter')).toBeNull();
   });
 
+  it('count down to the next date of a series that began in the past', async () => {
+    await openAsGuest({ appointments: [{ ...visit('a', '2026-01-07'), recurrence: 'weekly' }] });
+    expect(text('Next appointment')).toMatch(/1 day to go.*Wed 11 Mar, 09:30/);
+    expect(block('Coming up').querySelectorAll('li')).toHaveLength(1);
+    await setTime(new Date(2026, 2, 11, 9, 31));
+    expect(text('Next appointment')).toMatch(/7 days to go.*Wed 18 Mar, 09:30/);
+  });
+
   it('follow the day while the app stays open', async () => {
     await openAsGuest({
       health_records: [reading('sleep', 8, new Date(2026, 2, 4, 8))],

@@ -1,0 +1,64 @@
+import type { RecurrencePattern } from '../../../src/types';
+import { nextOccurrence, occurrences } from './recurrence';
+
+const series = (date: string, recurrence?: RecurrencePattern, time = '09:00') => ({ date, time, recurrence: recurrence! });
+
+describe('occurrences', () => {
+  it('gives a single appointment its own day, with or without a stored pattern', () => {
+    for (const recurrence of ['none', undefined] as const) {
+      const single = series('2026-03-10', recurrence);
+      expect(occurrences(single, '2026-03-10', '2026-03-10')).toEqual(['2026-03-10']);
+      expect(occurrences(single, '2026-03-11', '2027-03-31')).toEqual([]);
+      expect(occurrences(single, '2026-02-01', '2026-03-09')).toEqual([]);
+    }
+  });
+
+  it.each([
+    ['weekly', ['2026-03-04', '2026-03-11', '2026-03-18', '2026-03-25']],
+    ['biweekly', ['2026-03-04', '2026-03-18']],
+    ['monthly', ['2026-03-04']],
+    ['yearly', ['2026-03-04']],
+  ] as const)('repeats %s from the first day on, and not before it', (recurrence, march) => {
+    expect(occurrences(series('2026-03-04', recurrence), '2026-02-23', '2026-03-31')).toEqual(march);
+    expect(occurrences(series('2026-03-04', recurrence), '2026-02-01', '2026-03-03')).toEqual([]);
+  });
+
+  it('includes both ends of the range, years after the start', () => {
+    expect(occurrences(series('2020-01-01', 'weekly'), '2026-03-04', '2026-03-11')).toEqual(['2026-03-04', '2026-03-11']);
+    expect(occurrences(series('2020-01-01', 'biweekly'), '2026-03-01', '2026-03-31')).toEqual(['2026-03-04', '2026-03-18']);
+  });
+
+  it('keeps the weekday across both clock changes', () => {
+    expect(occurrences(series('2026-03-01', 'weekly'), '2026-03-02', '2026-03-15')).toEqual(['2026-03-08', '2026-03-15']);
+    expect(occurrences(series('2026-10-25', 'weekly'), '2026-10-26', '2026-11-08')).toEqual(['2026-11-01', '2026-11-08']);
+  });
+
+  it('moves the 31st to the last day of shorter months, and back', () => {
+    expect(occurrences(series('2025-12-31', 'monthly'), '2026-01-01', '2026-05-31')).toEqual([
+      '2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30', '2026-05-31',
+    ]);
+    expect(occurrences(series('2027-12-30', 'monthly'), '2028-02-01', '2028-02-29')).toEqual(['2028-02-29']);
+  });
+
+  it('moves 29 February to the 28th, except in leap years', () => {
+    expect(occurrences(series('2024-02-29', 'yearly'), '2024-03-01', '2028-12-31')).toEqual([
+      '2025-02-28', '2026-02-28', '2027-02-28', '2028-02-29',
+    ]);
+  });
+});
+
+describe('nextOccurrence', () => {
+  const now = new Date(2026, 2, 10, 9, 30);
+
+  it('takes today until the minute it starts has passed', () => {
+    expect(nextOccurrence(series('2026-03-03', 'weekly', '09:30:00'), now)).toBe('2026-03-10');
+    expect(nextOccurrence(series('2026-03-03', 'weekly', '09:29'), now)).toBe('2026-03-17');
+    expect(nextOccurrence(series('2026-03-10', 'none', '09:29'), now)).toBeUndefined();
+  });
+
+  it('finds the next month or year of a series from the past, and the start of a later one', () => {
+    expect(nextOccurrence(series('2024-03-10', 'monthly', '08:00'), now)).toBe('2026-04-10');
+    expect(nextOccurrence(series('2020-03-09', 'yearly'), now)).toBe('2027-03-09');
+    expect(nextOccurrence(series('2026-05-01', 'weekly'), now)).toBe('2026-05-01');
+  });
+});

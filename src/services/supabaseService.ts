@@ -110,6 +110,27 @@ export async function createAppointment(
   return mapAppointment(data);
 }
 
+export type AppointmentChange = Pick<Appointment, 'doctorName' | 'type' | 'date' | 'time' | 'recurrence'>;
+
+export async function updateAppointment(id: string, change: AppointmentChange): Promise<Appointment> {
+  if (!supabase) throw new Error('Supabase not configured');
+  const { data, error } = await supabase
+    .from('appointments')
+    .update({
+      doctor_name: change.doctorName,
+      type: change.type,
+      date: change.date,
+      time: change.time,
+      recurrence: change.recurrence,
+    })
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return mapAppointment(data);
+}
+
 export async function updateAppointmentStatus(
   id: string,
   status: Appointment['status']
@@ -118,7 +139,10 @@ export async function updateAppointmentStatus(
   const { error } = await supabase
     .from('appointments')
     .update({ status })
-    .eq('id', id);
+    .eq('id', id)
+    // Without a row to return, an update of nothing would count as saved.
+    .select('id')
+    .single();
 
   if (error) throw error;
 }

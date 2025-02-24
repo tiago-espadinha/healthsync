@@ -88,6 +88,27 @@ describe('upcoming', () => {
     expect(visits[1]).toMatchObject({ title: 'Dental', when: 'Mon 2 Mar, 08:00', dayNumber: '02', rest: 'Mon, Mar, 08:00' });
   });
 
+  it('lists a series once, at its next date', () => {
+    const series = (id: string, date: string, recurrence: string, change = {}) =>
+      ({ ...visit(id, date, '09:00'), recurrence, ...change }) as Appointment;
+    const visits = upcoming(
+      [
+        series('monthly', '2025-01-31', 'monthly'),
+        // Today's began at 09:00, so the next one counts.
+        series('weekly', '2026-02-20', 'weekly'),
+        series('cancelled', '2026-02-20', 'weekly', { status: 'cancelled' }),
+        series('later', '2027-01-04', 'yearly'),
+      ],
+      now,
+    );
+    expect(visits.map(({ id, date }) => [id, date])).toEqual([
+      ['monthly', '2026-02-28'],
+      ['weekly', '2026-03-06'],
+      ['later', '2027-01-04'],
+    ]);
+    expect(visits[0]).toMatchObject({ daysLeft: 1, when: 'Sat 28 Feb, 09:00', dayNumber: '28' });
+  });
+
   it('counts calendar days, late in the evening and across a clock change', () => {
     const [soon, far] = upcoming([visit('a', '2026-03-08', '00:30'), visit('b', '2027-01-04', '10:00')], new Date(2026, 2, 7, 23, 59));
     expect(soon.daysLeft).toBe(1);

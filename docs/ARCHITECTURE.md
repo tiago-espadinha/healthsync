@@ -16,12 +16,14 @@ pages and components
 
 - React and TypeScript, built with Vite. Charts use Recharts; the PDF report uses jsPDF.
 - The app is moving to Angular. `ng/` holds a zoneless app, built with the Angular
-  CLI: the data services in `ng/app/data/`, a URL for every screen and two finished
-  screens, Home in `ng/app/home/` and Track in `ng/app/readings/`. It shares
+  CLI: the data services in `ng/app/data/`, a URL for every screen and four finished
+  screens: Home in `ng/app/home/`, Track in `ng/app/readings/`, Plan in `ng/app/plan/` and
+  sign-in in `ng/app/sign-in/`. It shares
   `src/lib/`, `src/services/`, `src/utils/` and `src/types.ts`. Apart from
   [Angular data services](#angular-data-services), [Angular routes](#angular-routes),
   [Angular look and themes](#angular-look-and-themes),
-  [Angular home](#angular-home) and [Angular readings](#angular-readings),
+  [Angular home](#angular-home), [Angular readings](#angular-readings),
+  [Angular plan](#angular-plan) and [Angular sign-in](#angular-sign-in),
   this document describes the React app.
 - npm with a committed lockfile.
 - Entry point: `src/main.tsx` mounts the theme and auth providers around `src/App.tsx`.
@@ -59,7 +61,7 @@ The storage keys are the ones the React app uses. Several Angular tabs can be op
 - A local change is applied to what is stored at that moment, not to what the tab last showed,
   and the other tabs follow through the browser's `storage` event.
 - When two tabs edit the same row, the last save wins for the fields it sets. Editing a row
-  that another tab deleted fails, and the reading form keeps the typed values.
+  that another tab deleted fails, and the open form keeps the typed values.
 - Reading and saving are not locked, so two saves at the same instant can still collide. An
   open React tab still overwrites local changes. The theme and the reminder setting do not
   follow other tabs.
@@ -67,7 +69,7 @@ The storage keys are the ones the React app uses. Several Angular tabs can be op
 ## Angular routes
 
 `ng/app/app.routes.ts` lists every address, and each screen's code loads on demand. Only
-Home, `/track` and `/sign-in` have content; the others are placeholders.
+Home, `/track`, `/plan` and `/sign-in` have content; the others are placeholders.
 
 - `App` shows the heading of the current route. Without an account it asks for guest mode
   at the requested address, then opens that screen. The choice is not stored, so a reload
@@ -103,7 +105,7 @@ Home, `/track` and `/sign-in` have content; the others are placeholders.
 - Blood pressure bands follow ACC/AHA: normal below 120 and 80, elevated at 120 to 129 with
   below 80, high above that. The app gives no advice.
 - A dose counts as taken only on the day it was ticked. A failed save resets the box.
-- Appointments use their stored date; repeats are not worked out yet.
+- A repeating appointment is shown once, at its next date.
 
 ## Angular readings
 
@@ -117,6 +119,17 @@ Home, `/track` and `/sign-in` have content; the others are placeholders.
   successful one is announced and moves focus to the list.
 - Symptoms stay on the device, also for an account. Readings and symptoms fail apart: the
   form offers only the types that can be saved, and is hidden when there are none.
+
+## Angular plan
+
+- A repeating appointment is one row. `ng/app/data/recurrence.ts` works out its dates within
+  a range, because a series has no end. Each date is counted from the first one: the 31st
+  falls on the last day of a shorter month, and 29 February on the 28th in other years.
+- Editing, cancelling and deleting apply to the whole series, past dates included.
+- Cancelling keeps the row with the status `cancelled`. It leaves the calendar and the
+  coming-up list but stays in the day panel, where it can be restored or deleted.
+- Appointments can be booked on past days. A failed save keeps the values in the form.
+- The calendar is one tab stop. Arrow keys move by day and week, Page Up and Page Down by month.
 
 ## Angular sign-in
 
@@ -167,7 +180,7 @@ The Angular build gets them from `scripts/ng.mjs`, which reads them the way Vite
 
 ## Testing
 
-`npm test` covers the Angular routes, Home, readings and data services, mapping, record submission, account isolation and the lint toolchain.
+`npm test` covers the Angular routes, Home, readings, Plan and data services, mapping, record submission, account isolation and the lint toolchain.
 Playwright covers guest journeys and axe scans in guest-only builds of both apps, navigation and themes in the Angular app, and the layout of both apps. The
 [README](../README.md#checks) lists the commands and their limits. Live authentication,
 row level security and deployment are not tested.

@@ -1,0 +1,257 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { APPOINTMENT_TYPES, type Appointment, type RecurrencePattern } from '../../../src/types';
+import type { AccountSession } from '../data/account-data';
+import { DeletedElsewhereError } from '../data/collection';
+import { capitalized } from '../readings/format';
+import { Control, Field } from '../shell/field';
+import { REPEATS } from './repeats';
+
+/** What the form is for: a new appointment on `day`, or a change to `appointment`. */
+export interface Draft {
+  readonly day: string;
+  readonly appointment?: Appointment;
+}
+
+/** Keeps the calendar, which can go on from here, within years of four digits. */
+const LAST_DAY = '2100-12-31';
+
+type Errors = Partial<Record<'doctorName' | 'date' | 'time', string>>;
+
+function typedValues({ day, appointment }: Draft) {
+  if (!appointment) return { type: APPOINTMENT_TYPES[0], doctorName: '', date: day, time: '', recurrence: 'none' as RecurrencePattern };
+  const { type, doctorName, date, time, recurrence } = appointment;
+  // Appointments saved before repeats existed have no `recurrence`.
+  return { type, doctorName, date, time: time.slice(0, 5), recurrence: recurrence ?? 'none' };
+}
+
+/** One draft, start to finish. Its owner makes a new form for the next one, so nothing is reset here. */
+@Component({
+  selector: 'hs-appointment-form',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Control, Field],
+  template: `
+    <!-- Inputs are given the first values only. A half-typed date reads as empty, and writing that back would wipe it. -->
+    <form novalidate aria-labelledby="booking" [attr.aria-busy]="saving()" (submit)="submit($event)">
+      <fieldset [disabled]="saving()">
+        @if (first().recurrence !== 'none') {
+          <p class="series">Changes apply to every date of this appointment, past ones included.</p>
+        }
+        <hs-field label="Type">
+          <select hsControl #type name="type" (change)="changeType(type.value)">
+            @for (option of types; track option) {
+              <option [value]="option" [selected]="option === first().type">{{ capitalized(option) }}</option>
+            }
+          </select>
+        </hs-field>
+        <hs-field label="Doctor" [error]="errors().doctorName ?? ''">
+          <input
+            hsControl
+            #doctor
+            name="doctor"
+            autocomplete="off"
+            required
+            maxlength="80"
+            [value]="first().doctorName"
+            (input)="change({ doctorName: doctor.value })"
+          />
+        </hs-field>
+        <div class="pair">
+          <hs-field class="date" [label]="values().recurrence === 'none' ? 'Date' : 'First date'" [error]="errors().date ?? ''">
+            <input
+              hsControl
+              #date
+              type="date"
+              name="date"
+              required
+              [max]="lastDay"
+              [value]="first().date"
+              (input)="change({ date: date.value })"
+            />
+          </hs-field>
+          <hs-field class="time" label="Time" [error]="errors().time ?? ''">
+            <input hsControl #time type="time" name="time" required [value]="first().time" (input)="change({ time: time.value })" />
+          </hs-field>
+        </div>
+        <hs-field label="Repeats">
+          <select hsControl #recurrence name="recurrence" (change)="changeRecurrence(recurrence.value)">
+            @for (option of patterns; track option) {
+              <option [value]="option" [selected]="option === first().recurrence">{{ repeats[option] }}</option>
+            }
+          </select>
+        </hs-field>
+
+        @if (failed(); as message) {
+          <p class="notice" role="alert">{{ message }}</p>
+        }
+        <div class="actions">
+          <button class="pill-strong" type="submit">{{ draft().appointment ? 'Save changes' : 'Book appointment' }}</button>
+          <!-- Not "Cancel", which is what happens to appointments here. -->
+          <button type="button" (click)="closed.emit()">Close</button>
+        </div>
+      </fieldset>
+    </form>
+  `,
+  styles: `
+    :host {
+      width: 100%;
+    }
+    fieldset {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    .series {
+      font-weight: 600;
+    }
+    .pair {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .pair .field {
+      flex: 1 1 110px;
+      width: auto;
+      min-width: 0;
+    }
+    .pair .date {
+      flex-basis: 140px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .actions button {
+      min-height: 52px;
+      font-size: 16px;
+    }
+    .actions .pill-strong {
+      flex: 1 1 140px;
+    }
+    /* Leaves room for a 12-hour time beside the date. */
+    @media (max-width: 767.98px) {
+      .pair .time {
+        flex-basis: 135px;
+      }
+      .date input,
+      .time input {
+        padding: 0 8px;
+      }
+    }
+  `,
+})
+export class AppointmentForm {
+  readonly draft = input.required<Draft>();
+  readonly session = input.required<AccountSession>();
+  readonly saving = model(false);
+  /** The day the appointment is now on, or first on. */
+  readonly saved = output<string>();
+  readonly closed = output();
+
+  protected readonly lastDay = LAST_DAY;
+  protected readonly types = APPOINTMENT_TYPES;
+  protected readonly repeats = REPEATS;
+  protected readonly patterns = Object.keys(REPEATS) as RecurrencePattern[];
+  protected readonly capitalized = capitalized;
+
+  protected readonly first = computed(() => typedValues(this.draft()));
+  protected readonly values = linkedSignal(() => this.first());
+  protected readonly errors = signal<Errors>({});
+  protected readonly failed = signal<string | null>(null);
+
+  private readonly dateInput = viewChild.required<ElementRef<HTMLInputElement>>('date');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Moves a booking that is being typed to another day and keeps the rest. */
+  moveTo(day: string): void {
+    this.dateInput().nativeElement.value = day;
+    this.change({ date: day });
+    this.errors.update((errors) => ({ ...errors, date: undefined }));
+  }
+
+  protected change(change: Partial<ReturnType<typeof typedValues>>): void {
+    this.values.update((values) => ({ ...values, ...change }));
+  }
+
+  protected changeType(type: string): void {
+    this.change({ type: type as Appointment['type'] });
+  }
+
+  protected changeRecurrence(recurrence: string): void {
+    this.change({ recurrence: recurrence as RecurrencePattern });
+  }
+
+  protected async submit(event: Event): Promise<void> {
+    event.preventDefault();
+    // The disabled button does not stop a second submit event before the next render.
+    if (this.saving()) return;
+    this.failed.set(null);
+    if (!this.check()) {
+      afterNextRender({ write: () => this.host.querySelector<HTMLElement>('[aria-invalid]')?.focus() }, { injector: this.injector });
+      return;
+    }
+
+    this.saving.set(true);
+    const { date } = this.values();
+    let failed: string | null = null;
+    try {
+      await this.save();
+    } catch (error) {
+      console.error(error);
+      failed =
+        error instanceof DeletedElsewhereError
+          ? 'Not saved: this appointment was deleted in another tab. Your values are kept until you close the form.'
+          : 'Could not save. Your values are kept. Try again.';
+    }
+    // Another screen or account has taken over; outputs can no longer be used.
+    if (this.destroyRef.destroyed) return;
+    this.saving.set(false);
+    this.failed.set(failed);
+    if (!failed) this.saved.emit(date);
+  }
+
+  private save(): Promise<void> {
+    const { appointments } = this.session();
+    const { type, date, time, recurrence } = this.values();
+    const doctorName = this.values().doctorName.trim();
+    const { appointment } = this.draft();
+    if (!appointment) return appointments.add(doctorName, type, date, time, recurrence);
+    return appointments.update(appointment.id, { doctorName, type, date, time, recurrence });
+  }
+
+  /** Shows what is wrong. Past days are fine, to keep a record of earlier visits. */
+  private check(): boolean {
+    const { doctorName, date, time } = this.values();
+    const errors: Errors = {};
+    if (doctorName.trim() === '') errors.doctorName = 'Enter the name of the doctor.';
+    if (date === '') errors.date = 'Enter a full date.';
+    // Two digits typed as the year arrive as the year 26.
+    else if (date.length !== 10 || date < '1900') errors.date = 'Enter all four digits of the year.';
+    else if (date > LAST_DAY) errors.date = 'Choose a day before 2101.';
+    if (time === '') errors.time = 'Enter a full time.';
+    this.errors.set(errors);
+    return Object.keys(errors).length === 0;
+  }
+}

@@ -156,14 +156,14 @@ describe('App', () => {
     expect(created).toHaveBeenCalledTimes(2);
   });
 
-  it('shows a large title on Track and Plan only', async () => {
+  it('shows a large title on Track only', async () => {
     const { go, heading } = await open('/');
     const large = [];
     for (const path of routes.map((route) => `/${route.path === '**' ? 'nope' : route.path}`)) {
       await go(path);
       if (!heading()!.classList.contains('visually-hidden')) large.push(path);
     }
-    expect(large).toEqual(['/track', '/plan']);
+    expect(large).toEqual(['/track']);
   });
 
   it('keeps the address while a session is restored, and after it ends', async () => {

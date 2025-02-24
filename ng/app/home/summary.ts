@@ -1,6 +1,7 @@
 import type { Appointment, HealthRecord, MetricType } from '../../../src/types';
 import { addDays, dateOf, dayOf, daysBetween } from '../data/days';
-import { capitalized, clockTime, dayText, numberText, sleepText } from '../readings/format';
+import { nextOccurrence } from '../data/recurrence';
+import { capitalized, dayText, numberText, sleepText } from '../readings/format';
 
 const TREND_DAYS = 12 * 7;
 const WEEK = 7;
@@ -93,6 +94,7 @@ export function pressureBand(systolic: number, diastolic: number): (typeof BANDS
 
 export interface Visit {
   readonly id: string;
+  readonly date: string;
   readonly title: string;
   readonly doctor: string;
   readonly daysLeft: number;
@@ -102,27 +104,30 @@ export interface Visit {
   readonly rest: string;
 }
 
-/** Appointments that have not started, soonest first. Stored dates only: repeats are not worked out. */
+/** Appointments that have not started, soonest first. A series is listed once, at its next date. */
 export function upcoming(appointments: readonly Appointment[], now: Date): Visit[] {
   const today = dayOf(now);
   const thisYear = now.getFullYear();
-  const start = ({ date, time }: Appointment) => `${date} ${time.slice(0, 5)}`;
-  return appointments
-    .filter((item) => item.status !== 'completed' && item.status !== 'cancelled' && start(item) >= `${today} ${clockTime(now)}`)
-    .sort((a, b) => start(a).localeCompare(start(b)))
-    .map((item) => {
-      const date = dateOf(item.date);
-      const time = item.time.slice(0, 5);
-      const name = (part: Intl.DateTimeFormatOptions) => date.toLocaleDateString('en-US', part);
-      const year = date.getFullYear() === thisYear ? '' : ` ${date.getFullYear()}`;
-      return {
-        id: item.id,
-        title: capitalized(item.type),
-        doctor: item.doctorName,
-        daysLeft: daysBetween(today, item.date),
-        when: `${dayText(date, thisYear)}, ${time}`,
-        dayNumber: item.date.slice(8),
-        rest: `${name({ weekday: 'short' })}, ${name({ month: 'short' })}${year}, ${time}`,
-      };
+  const visits: Visit[] = [];
+  for (const item of appointments) {
+    if (item.status === 'completed' || item.status === 'cancelled') continue;
+    const day = nextOccurrence(item, now);
+    if (day === undefined) continue;
+    const date = dateOf(day);
+    const time = item.time.slice(0, 5);
+    const name = (part: Intl.DateTimeFormatOptions) => date.toLocaleDateString('en-US', part);
+    const year = date.getFullYear() === thisYear ? '' : ` ${date.getFullYear()}`;
+    visits.push({
+      id: item.id,
+      date: day,
+      title: capitalized(item.type),
+      doctor: item.doctorName,
+      daysLeft: daysBetween(today, day),
+      when: `${dayText(date, thisYear)}, ${time}`,
+      dayNumber: day.slice(8),
+      rest: `${name({ weekday: 'short' })}, ${name({ month: 'short' })}${year}, ${time}`,
     });
+  }
+  const start = ({ date, when }: Visit) => `${date} ${when.slice(-5)}`;
+  return visits.sort((a, b) => start(a).localeCompare(start(b)));
 }
