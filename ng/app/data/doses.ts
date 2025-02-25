@@ -10,7 +10,8 @@ const EARLY_MS = EARLY_MINUTES * 60 * 1000;
 export const REFILL_AT = 10;
 const WEEK_DAYS = 7;
 
-function dueAt(day: string, time: string): number {
+/** When the dose of `day` is due, as a timestamp. `NaN` for an unreadable time. */
+export function dueAt(day: string, time: string): number {
   const [hours, minutes] = time.split(':').map(Number);
   return dateOf(day).setHours(hours, minutes);
 }
