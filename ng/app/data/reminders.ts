@@ -1,8 +1,14 @@
 import { Injectable, computed, effect, inject, signal, untracked, type Signal, type WritableSignal } from '@angular/core';
-import { getNotificationPermission, sendNotification } from '../../../src/services/notificationService';
+import {
+  getNotificationPermission,
+  isNotificationSupported,
+  requestNotificationPermission,
+  sendNotification,
+} from '../../../src/services/notificationService';
 import type { Medication } from '../../../src/types';
 import { AccountData, type AccountSession } from './account-data';
 import { Auth } from './auth';
+import { Clock } from './clock';
 import { EARLY_MINUTES, doseDay, dueAt, isTaken } from './doses';
 
 const CHECK_EVERY_MS = 30_000;
@@ -45,6 +51,7 @@ class DeviceSwitch {
 export class Reminders {
   private readonly auth = inject(Auth);
   private readonly data = inject(AccountData);
+  private readonly clock = inject(Clock);
   /** Outlives the session, so signing in again does not repeat a reminder. */
   private readonly sent = new Set<string>();
 
@@ -59,6 +66,15 @@ export class Reminders {
   private readonly refusal = signal(false);
   /** The browser refused the last reminder, although it allows notifications. */
   readonly refused = this.refusal.asReadonly();
+  private readonly answers = signal(0);
+  /** Read again with the clock, as not every browser announces a change in its settings. */
+  readonly permission = computed(() => {
+    this.clock.now();
+    this.answers();
+    return isNotificationSupported() ? getNotificationPermission() : 'unsupported';
+  });
+  /** Switched on, and allowed by the browser. */
+  readonly active = computed(() => this.notifications.on() && this.permission() === 'granted');
   private readonly allowed = computed(() => this.notifications.on() && this.auth.entered());
 
   constructor() {
@@ -70,6 +86,17 @@ export class Reminders {
       const timer = setInterval(() => this.check(session, medications), CHECK_EVERY_MS);
       onCleanup(() => clearInterval(timer));
     });
+  }
+
+  /** Has to follow a click, or the browser does not ask. */
+  async askPermission(): Promise<void> {
+    try {
+      await requestNotificationPermission();
+    } catch (error) {
+      // `permission` tells what holds now.
+      console.error(error);
+    }
+    this.answers.update((count) => count + 1);
   }
 
   private check(session: AccountSession, medications: Medication[]): void {

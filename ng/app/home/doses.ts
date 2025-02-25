@@ -1,17 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input, signal } from '@angular/core';
 import type { AccountSession } from '../data/account-data';
 import { Clock } from '../data/clock';
-import { doseDay, isTaken } from '../data/doses';
+import { currentDose } from '../data/doses';
 import { Topic } from './topic';
 
-/** Today's medication as a checklist. */
+/** Today's medication as a checklist. `large` is its look on Meds, where another block has the count. */
 @Component({
   selector: 'hs-doses',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Topic],
+  host: { '[class.large]': 'large()' },
   template: `
-    <hs-topic class="block" label="Today's meds" [source]="medications()">
-      @if (doses().length > 0) {
+    <hs-topic class="block" [label]="label()" [source]="medications()">
+      @if (doses().length > 0 && !large()) {
         <p aside class="count" role="status">
           <span aria-hidden="true">{{ taken() }} / {{ doses().length }}</span>
           <span class="visually-hidden">{{ taken() }} of {{ doses().length }} taken</span>
@@ -26,11 +27,16 @@ import { Topic } from './topic';
             #box
             type="checkbox"
             [checked]="dose.taken"
-            [attr.aria-disabled]="saving().has(dose.id) || null"
+            [attr.aria-disabled]="held() || saving().has(dose.id) || null"
             (click)="holdWhileSaving(dose.id, $event)"
             (change)="mark(dose.id, dose.name, box)"
           />
-          <span class="what">{{ dose.name }}</span>&ngsp;
+          <span class="what">
+            <span class="name">{{ dose.name }}</span>
+            @if (large()) {
+              &ngsp;<span class="meta">{{ dose.taken ? 'Taken' : (dose.late ? 'Was due ' : 'Due ') + dose.word }}</span>
+            }
+          </span>&ngsp;
           <span class="time">{{ dose.time }}</span>
         </label>
       } @empty {
@@ -83,7 +89,48 @@ import { Topic } from './topic';
       color: var(--text-muted);
       font-size: var(--text-meta);
     }
+    :host(.large) {
+      --topic-label: var(--text-label);
+    }
+    :host(.large) label {
+      gap: 16px;
+      min-height: 76px;
+      padding: 6px 20px;
+    }
+    :host(.large) input {
+      width: 26px;
+      height: 26px;
+    }
+    :host(.large) .what > * {
+      display: block;
+    }
+    :host(.large) .name,
+    :host(.large) .time {
+      color: inherit;
+      font-weight: 800;
+      font-size: 20px;
+      letter-spacing: -0.01em;
+    }
+    :host(.large) label:not(.taken) {
+      border-color: var(--yellow);
+      background: var(--yellow);
+      color: var(--on-yellow);
+      color-scheme: light;
+      --focus: var(--on-yellow);
+    }
+    :host(.large) label:not(.taken) .meta {
+      color: inherit;
+    }
     @media (max-width: 767.98px) {
+      :host(.large) label {
+        gap: 14px;
+        min-height: 68px;
+        padding: 6px 16px;
+      }
+      :host(.large) .name,
+      :host(.large) .time {
+        font-size: 17px;
+      }
       hs-topic {
         gap: 10px;
       }
@@ -94,15 +141,25 @@ import { Topic } from './topic';
         color-scheme: light;
         --focus: var(--on-yellow);
       }
-      label:not(.taken) .time {
+      :host(:not(.large)) label:not(.taken) .time {
         color: inherit;
         font-weight: 600;
+      }
+    }
+    @media (max-width: 359.98px) {
+      :host(.large) label {
+        gap: 10px;
+        padding: 6px 12px;
       }
     }
   `,
 })
 export class Doses {
   readonly session = input.required<AccountSession>();
+  readonly large = input(false, { transform: booleanAttribute });
+  /** No ticks for now, because something else is changing the medications. */
+  readonly held = input(false);
+  protected readonly label = computed(() => (this.large() ? "Today's checklist" : "Today's meds"));
   protected readonly medications = computed(() => this.session().medications);
   private readonly clock = inject(Clock);
 
@@ -110,21 +167,16 @@ export class Doses {
     const now = this.clock.now();
     return this.medications()
       .items()
-      .map((medication) => ({
-        id: medication.id,
-        name: [medication.name, medication.dosage].filter(Boolean).join(', '),
-        time: medication.time.slice(0, 5),
-        taken: isTaken(medication, doseDay(medication.time, now)),
-      }))
+      .map((medication) => currentDose(medication, now))
       .sort((a, b) => a.time.localeCompare(b.time));
   });
   protected readonly taken = computed(() => this.doses().filter((dose) => dose.taken).length);
 
-  protected readonly saving = signal<ReadonlySet<string>>(new Set());
+  readonly saving = signal<ReadonlySet<string>>(new Set());
   protected readonly failed = signal<string | null>(null);
 
   protected holdWhileSaving(id: string, click: Event): void {
-    if (this.saving().has(id)) click.preventDefault();
+    if (this.held() || this.saving().has(id)) click.preventDefault();
   }
 
   protected async mark(id: string, name: string, box: HTMLInputElement): Promise<void> {

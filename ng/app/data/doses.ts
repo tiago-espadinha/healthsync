@@ -37,6 +37,26 @@ export function takenDays({ time, takenToday, takenDays: days = [], updatedAt }:
 
 export const isTaken = (medication: Medication, day: string) => takenDays(medication).some((taken) => taken.day === day);
 
+const EVENING = 18;
+
+/** The dose that a tick at `now` is for, as the checklists show it. */
+export function currentDose(medication: Medication, now: Date) {
+  const day = doseDay(medication.time, now);
+  const due = dueAt(day, medication.time);
+  const today = dayOf(now);
+  const evening = new Date(due).getHours() >= EVENING ? 'tonight' : 'today';
+  return {
+    id: medication.id,
+    name: [medication.name, medication.dosage].filter(Boolean).join(', '),
+    time: medication.time.slice(0, 5),
+    due,
+    late: due <= now.getTime(),
+    /** Not always today, see `doseDay`. */
+    word: day === today ? evening : day < today ? 'yesterday' : 'tomorrow',
+    taken: isTaken(medication, day),
+  };
+}
+
 /** Ticks or unticks the current dose, with the pill it takes or gives back. */
 export function withTaken(medication: Medication, taken: boolean, now: Date): Medication {
   const day = doseDay(medication.time, now);
