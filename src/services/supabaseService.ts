@@ -191,12 +191,36 @@ export async function createMedication(
   return mapMedication(data);
 }
 
+export type MedicationChange = Pick<Medication, 'name' | 'time' | 'dosage' | 'takenToday'>;
+
+/** Always sends `takenToday`: saving moves `updatedAt`, so an old tick left as it is would look current. */
+export async function updateMedication(id: string, change: MedicationChange): Promise<Medication> {
+  if (!supabase) throw new Error('Supabase not configured');
+  const { data, error } = await supabase
+    .from('medications')
+    .update({
+      name: change.name,
+      time: change.time,
+      dosage: change.dosage ?? null,
+      taken_today: change.takenToday,
+    })
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return mapMedication(data);
+}
+
 export async function updateMedicationTaken(id: string, takenToday: boolean): Promise<void> {
   if (!supabase) throw new Error('Supabase not configured');
   const { error } = await supabase
     .from('medications')
     .update({ taken_today: takenToday })
-    .eq('id', id);
+    .eq('id', id)
+    // Without a row to return, an update of nothing would count as saved.
+    .select('id')
+    .single();
 
   if (error) throw error;
 }
