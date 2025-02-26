@@ -1,8 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { SIGN_IN_STEPS, stubAccount } from './account.ts';
-import { ANGULAR_OPEN, ANGULAR_SCREENS, ANGULAR_URL, continueAsGuest, openScreen, SCREENS } from './app.ts';
-import { seedGuestData } from './sample-data.ts';
+import { SIGN_IN_STEPS, signIn, stubAccount } from './account.ts';
+import { ACCOUNTS_URL, ANGULAR_OPEN, ANGULAR_SCREENS, ANGULAR_URL, continueAsGuest, openScreen, SCREENS } from './app.ts';
+import { seedGuestData, seedMeds } from './sample-data.ts';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -17,6 +17,19 @@ async function scan(page: Page, testInfo: TestInfo, name: string) {
   const unchecked = incomplete.find((result) => result.id === 'color-contrast')?.nodes.length ?? 0;
   testInfo.annotations.push({ type: 'contrast not checked', description: `${name}: ${unchecked}` });
   return violations.map((v) => `${name}: ${v.impact} ${v.id} (${v.nodes.length}) ${v.nodes[0].target.join(' ')}`);
+}
+
+/** Screenshots at every width with a check for sideways scrolling, and axe on the narrowest and widest layout. */
+async function checkWidths(page: Page, testInfo: TestInfo, screen: string, state: string, theme: string) {
+  const found: string[] = [];
+  for (const width of [320, 375, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect.soft(overflow, `sideways overflow with ${state} at ${width}px`).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `screenshots/angular-${screen.toLowerCase()}-${state}-${theme}-${width}.png`, fullPage: true });
+    if (width === 375 || width === 1280) found.push(...(await scan(page, testInfo, `${screen} ${state} at ${width}px`)));
+  }
+  return found;
 }
 
 const RUNS = [375, 1280].flatMap((width) => (['light', 'dark'] as const).map((theme) => ({ width, theme })));
@@ -79,15 +92,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto(`${ANGULAR_URL}/plan`);
     await page.getByRole('button', { name: 'Continue without account' }).click();
     const found: string[] = [];
-    const check = async (state: string) => {
-      for (const width of [320, 375, 768, 1280]) {
-        await page.setViewportSize({ width, height: 800 });
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-        expect.soft(overflow, `sideways overflow with ${state} at ${width}px`).toBeLessThanOrEqual(0);
-        await page.screenshot({ path: `screenshots/angular-plan-${state}-${theme}-${width}.png`, fullPage: true });
-        if (width === 375 || width === 1280) found.push(...(await scan(page, testInfo, `Plan ${state} at ${width}px`)));
-      }
-    };
+    const check = async (state: string) => found.push(...(await checkWidths(page, testInfo, 'Plan', state, theme)));
 
     await page.getByRole('button', { name: 'Book on this day' }).click();
     await page.getByRole('button', { name: 'Book appointment' }).click();
@@ -107,6 +112,107 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Book appointment' }).click();
     await expect(page.getByRole('alert')).toContainText('Could not save.');
     await check('failed');
+    expect(found).toEqual([]);
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`axe reports no violations in the states of Meds for a guest in ${theme} mode`, async ({ page }, testInfo) => {
+    // Headless Chromium blocks notifications even when a test grants them.
+    await page.addInitScript(() => { window.Notification = class { static permission = 'granted'; } as unknown as typeof Notification; });
+    await page.emulateMedia({ colorScheme: theme });
+    await seedMeds(page);
+    const found: string[] = [];
+    const check = async (state: string) => found.push(...(await checkWidths(page, testInfo, 'Meds', state, theme)));
+    const button = (name: string | RegExp) => page.getByRole('button', { name });
+
+    await page.goto(`${ANGULAR_URL}/meds`);
+    await button('Continue without account').click();
+    await page.getByRole('checkbox', { name: /notifications/i }).check();
+    await expect(page.getByText('Tonight at 21:00, reminder at 21:00')).toBeVisible();
+    await expect(page.getByText('10 left, refill soon')).toBeVisible();
+    await check('reminders');
+
+    await button(/^Edit Magnesium/).click();
+    await page.getByLabel('Name', { exact: true }).fill('');
+    await page.getByLabel('Pills left, optional').fill('some');
+    await button('Save changes').click();
+    await expect(page.getByText('Enter the name of the medication.')).toBeVisible();
+    await button('Delete medication').click();
+    await check('errors');
+
+    await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('full'); }; });
+    await page.getByLabel('Name', { exact: true }).fill('Magnesium');
+    await page.getByLabel('Pills left, optional').fill('30');
+    await button('Save changes').click();
+    await expect(page.getByRole('alert')).toContainText('Could not save.');
+    await page.getByRole('checkbox', { name: /Magnesium/ }).click();
+    await expect(page.getByRole('alert')).toHaveCount(2);
+    await expect(page.getByRole('checkbox', { name: /Magnesium/ })).not.toBeChecked();
+    await check('failed');
+    expect(found).toEqual([]);
+  });
+
+  test(`axe reports no violations in Meds without medications in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    const found: string[] = [];
+    const check = async (state: string) => found.push(...(await checkWidths(page, testInfo, 'Meds', state, theme)));
+    const enter = page.getByRole('button', { name: 'Continue without account' });
+
+    await page.goto(`${ANGULAR_URL}/meds`);
+    await enter.click();
+    await expect(page.getByText('No medication added yet.')).toHaveCount(4);
+    await check('empty');
+
+    await page.evaluate(() => localStorage.setItem('healthsync_medications', '{broken'));
+    await page.reload();
+    await enter.click();
+    await expect(page.getByRole('alert')).toContainText('could not be read');
+    await expect(page.getByRole('button', { name: 'New medication' })).toHaveCount(0);
+    await check('unreadable');
+    expect(found).toEqual([]);
+  });
+
+  test(`axe reports no violations in the states of Meds for an account in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.clock.setFixedTime(new Date('2025-01-15T10:00:00'));
+    await stubAccount(page);
+    const found: string[] = [];
+    const check = async (state: string) => found.push(...(await checkWidths(page, testInfo, 'Meds', state, theme)));
+
+    let answer = () => {};
+    const waiting = new Promise<void>((done) => { answer = done; });
+    let failing = true;
+    const stamp = { created_at: '2025-01-10T08:00:00Z', updated_at: '2025-01-15T08:05:00Z' };
+    const rows = [
+      { id: 'm1', name: 'Vitamin D', dosage: '1000 IU', time: '08:00:00', taken_today: true, ...stamp },
+      { id: 'm2', name: 'Magnesium', dosage: null, time: '21:00:00', taken_today: false, ...stamp },
+    ];
+    await page.route('**/rest/v1/medications*', async (route) => {
+      await waiting;
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+      // A status that the client does not try again by itself.
+      if (failing) await route.fulfill({ status: 400, headers, json: { message: 'refused' } });
+      else await route.fulfill({ status: 200, headers, json: rows });
+    });
+
+    await signIn(page);
+    await page.goto(`${ACCOUNTS_URL}/meds`);
+    await expect(page.getByText('Loading your medications…')).toHaveCount(2);
+    await check('loading');
+
+    answer();
+    await expect(page.getByRole('button', { name: /^Retry/ })).toBeVisible();
+    await check('not-loaded');
+
+    failing = false;
+    await page.getByRole('button', { name: /^Retry/ }).click();
+    await expect(page.getByText('The week is not available with an account yet.')).toBeVisible();
+    await expect(page.getByText('Pill counts are not available with an account yet.')).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: /Refill warning/ })).toBeDisabled();
+    await page.getByRole('button', { name: /^Edit Vitamin D/ }).click();
+    await expect(page.getByLabel('Pills left, optional')).toHaveCount(0);
+    await check('account');
     expect(found).toEqual([]);
   });
 }
