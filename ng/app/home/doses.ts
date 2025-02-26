@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { AccountSession } from '../data/account-data';
 import { Clock } from '../data/clock';
 import { currentDose } from '../data/doses';
@@ -8,7 +9,7 @@ import { Topic } from './topic';
 @Component({
   selector: 'hs-doses',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Topic],
+  imports: [RouterLink, Topic],
   host: { '[class.large]': 'large()' },
   template: `
     <hs-topic class="block" [label]="label()" [source]="medications()">
@@ -41,6 +42,9 @@ import { Topic } from './topic';
         </label>
       } @empty {
         <p>No medication added yet.</p>
+        @if (!large()) {
+          <a class="pill" routerLink="/meds">Add medication</a>
+        }
       }
     </hs-topic>
   `,
