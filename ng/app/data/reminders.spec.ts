@@ -230,7 +230,20 @@ it('sends the early reminder instead of the one on time, and nudges once', async
 
   expect(bodies()).toEqual(['Take A pill at 12:00', 'Not ticked yet: A pill, due at 12:00']);
   const tags = notify.mock.calls.map(([, options]) => (options as NotificationOptions).tag);
-  expect(tags).toEqual(['A pill_2026-01-10_early', 'A pill_2026-01-10_nudge']);
+  expect(tags).toEqual(['A pill_2026-01-10_12:00_early', 'A pill_2026-01-10_12:00_nudge']);
+});
+
+it('reminds again when a dose is moved to later the same day', async () => {
+  const { auth, data } = setUp();
+  auth.enterGuestMode();
+  fake.emit(null);
+  await settle();
+  expect(bodies()).toEqual(['Time to take Guest pill']);
+
+  await data.session().medications.update('Guest pill', { name: 'Guest pill', time: '14:00', dosage: undefined });
+  await pass(new Date(2026, 0, 10, 13, 55), new Date(2026, 0, 10, 14, 10));
+
+  expect(bodies()).toEqual(['Time to take Guest pill', 'Time to take Guest pill']);
 });
 
 it('reminds on time when the app was not open for the early reminder', async () => {

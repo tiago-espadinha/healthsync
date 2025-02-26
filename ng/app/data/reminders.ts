@@ -108,12 +108,13 @@ export class Reminders {
       const day = doseDay(medication.time, now);
       const kind = reminderKind(day, medication.time, now);
       if (kind === null || !this.wants(kind) || isTaken(medication, day)) continue;
-      const tagOf = (kind: ReminderKind) => `${medication.id}_${day}_${kind}`;
+      const time = medication.time.slice(0, 5);
+      // With the time, so that a dose moved to later today is reminded of again.
+      const tagOf = (kind: ReminderKind) => `${medication.id}_${day}_${time}_${kind}`;
       const tag = tagOf(kind);
       // The early reminder replaces the one on time, unless the app was not open for it.
       if (this.sent.has(tag) || (kind === 'due' && this.sent.has(tagOf('early')))) continue;
       const name = `${medication.name}${medication.dosage ? ` (${medication.dosage})` : ''}`;
-      const time = medication.time.slice(0, 5);
       const body = {
         early: `Take ${name} at ${time}`,
         due: `Time to take ${name}`,
