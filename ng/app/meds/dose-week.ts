@@ -10,8 +10,9 @@ function summaryOf(days: Day[]): string {
   const taken = days.filter(({ state }) => state === 'taken').length;
   const missed = days.filter(({ state }) => state === 'missed').map(({ day }) => weekdayName(day));
   const total = taken + missed.length;
+  const all = total === 1 ? 'taken on 1 day' : `taken on all ${total} days`;
   const parts = [
-    total > 0 && (missed.length === 0 ? `taken on all ${total} days` : `taken ${taken} of ${total} days`),
+    total > 0 && (missed.length === 0 ? all : `taken ${taken} of ${total} ${total === 1 ? 'day' : 'days'}`),
     missed.length > 0 && `missed ${missed.join(', ')}`,
     days.some(({ state }) => state === 'due') && 'still due today',
   ].filter(Boolean);
@@ -76,7 +77,7 @@ function summaryOf(days: Day[]): string {
       letter-spacing: -0.02em;
     }
     .name {
-      flex: 1 1 90px;
+      flex: 1 1 84px;
       min-width: 0;
       font-weight: 600;
       overflow-wrap: anywhere;
@@ -120,19 +121,22 @@ function summaryOf(days: Day[]): string {
     .letters span:last-child {
       color: var(--text);
     }
-    @media (max-width: 767.98px) {
-      :host {
-        gap: 12px;
-      }
-      .total {
-        font-size: 22px;
-      }
+    /* Keeps the names beside the squares when two blocks share a tablet row. */
+    @media (max-width: 1023.98px) {
       .days {
         gap: 5px;
       }
       .days span {
         width: 22px;
         height: 22px;
+      }
+    }
+    @media (max-width: 767.98px) {
+      :host {
+        gap: 12px;
+      }
+      .total {
+        font-size: 22px;
       }
     }
   `,
