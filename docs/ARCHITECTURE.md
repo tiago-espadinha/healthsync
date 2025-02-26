@@ -16,14 +16,15 @@ pages and components
 
 - React and TypeScript, built with Vite. Charts use Recharts; the PDF report uses jsPDF.
 - The app is moving to Angular. `ng/` holds a zoneless app, built with the Angular
-  CLI: the data services in `ng/app/data/`, a URL for every screen and four finished
-  screens: Home in `ng/app/home/`, Track in `ng/app/readings/`, Plan in `ng/app/plan/` and
-  sign-in in `ng/app/sign-in/`. It shares
+  CLI: the data services in `ng/app/data/`, a URL for every screen and five finished
+  screens: Home in `ng/app/home/`, Track in `ng/app/readings/`, Plan in `ng/app/plan/`,
+  Meds in `ng/app/meds/` and sign-in in `ng/app/sign-in/`. It shares
   `src/lib/`, `src/services/`, `src/utils/` and `src/types.ts`. Apart from
   [Angular data services](#angular-data-services), [Angular routes](#angular-routes),
   [Angular look and themes](#angular-look-and-themes),
   [Angular home](#angular-home), [Angular readings](#angular-readings),
-  [Angular plan](#angular-plan) and [Angular sign-in](#angular-sign-in),
+  [Angular plan](#angular-plan), [Angular meds](#angular-meds) and
+  [Angular sign-in](#angular-sign-in),
   this document describes the React app.
 - npm with a committed lockfile.
 - Entry point: `src/main.tsx` mounts the theme and auth providers around `src/App.tsx`.
@@ -69,7 +70,7 @@ The storage keys are the ones the React app uses. Several Angular tabs can be op
 ## Angular routes
 
 `ng/app/app.routes.ts` lists every address, and each screen's code loads on demand. Only
-Home, `/track`, `/plan` and `/sign-in` have content; the others are placeholders.
+Home, `/track`, `/plan`, `/meds` and `/sign-in` have content; the others are placeholders.
 
 - `App` shows the heading of the current route. Without an account it asks for guest mode
   at the requested address, then opens that screen. The choice is not stored, so a reload
@@ -104,7 +105,8 @@ Home, `/track`, `/plan` and `/sign-in` have content; the others are placeholders
   local day it was logged, and the average counts only nights with an entry.
 - Blood pressure bands follow ACC/AHA: normal below 120 and 80, elevated at 120 to 129 with
   below 80, high above that. The app gives no advice.
-- A dose counts as taken only on the day it was ticked. A failed save resets the box.
+- Ticks follow the dose day described under [Angular meds](#angular-meds). A failed save
+  resets the box.
 - A repeating appointment is shown once, at its next date.
 
 ## Angular readings
@@ -130,6 +132,23 @@ Home, `/track`, `/plan` and `/sign-in` have content; the others are placeholders
   coming-up list but stays in the day panel, where it can be restored or deleted.
 - Appointments can be booked on past days. A failed save keeps the values in the form.
 - The calendar is one tab stop. Arrow keys move by day and week, Page Up and Page Down by month.
+
+## Angular meds
+
+- `ng/app/data/doses.ts` decides which day a tick is for. For 4 hours after its time, a dose
+  that crossed midnight belongs to the day before. A dose due within 10 minutes after
+  midnight can be ticked for the next day. Home and the reminders use the same rule.
+- Guest medications also hold the days taken and an optional pill count. A tick and its pill
+  are one save, and unticking gives a pill back only if that tick took one. A new count
+  settles earlier ticks.
+- `takenToday` is kept in step for the React app. An edit never makes an old tick look current.
+- The server has no columns for days taken or pill counts, so neither is sent there. With an
+  account the week, the pill count and the refill warning say they are not available yet.
+- The week is the last 7 days. Doses due before a medication was added are not counted, and
+  today's open doses are due, not missed.
+- Reminders arrive only while the app is open: on time or 10 minutes early, and once more
+  after 30 minutes if the dose is not ticked. "Refill soon", at 10 pills or fewer, is shown
+  on the screen only. All four switches belong to the browser, not the account.
 
 ## Angular sign-in
 
@@ -180,7 +199,7 @@ The Angular build gets them from `scripts/ng.mjs`, which reads them the way Vite
 
 ## Testing
 
-`npm test` covers the Angular routes, Home, readings, Plan and data services, mapping, record submission, account isolation and the lint toolchain.
+`npm test` covers the Angular routes, Home, readings, Plan, Meds and data services, mapping, record submission, account isolation and the lint toolchain.
 Playwright covers guest journeys and axe scans in guest-only builds of both apps, navigation and themes in the Angular app, and the layout of both apps. The
 [README](../README.md#checks) lists the commands and their limits. Live authentication,
 row level security and deployment are not tested.
