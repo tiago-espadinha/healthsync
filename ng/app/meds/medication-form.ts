@@ -136,6 +136,7 @@ const typedValues = ({ medication }: Draft): Values => ({
     .actions button {
       min-height: 52px;
       font-size: 16px;
+      white-space: nowrap;
     }
     .actions .pill-strong {
       flex: 1 1 140px;
@@ -228,7 +229,11 @@ export class MedicationForm {
       failed = error;
     }
     // Unless another screen or account has taken over, when outputs can no longer be used.
-    if (!this.destroyRef.destroyed) this.saving.set(false);
+    if (!this.destroyRef.destroyed) {
+      this.saving.set(false);
+      // The disabled fieldset may have dropped the focus, which would send keyboard users back to the top.
+      if (failed && document.activeElement === document.body) this.focus('[type="submit"]');
+    }
     return failed;
   }
 

@@ -268,9 +268,11 @@ export class Meds {
     if (this.medications.loading()) return 'Loading your medications…';
     return this.medications.items().length === 0 ? 'No medication added yet.' : undefined;
   });
-  protected readonly weekEmpty = computed(() =>
-    this.medications.onServer ? 'The week is not available with an account yet.' : this.empty(),
-  );
+  protected readonly weekEmpty = computed(() => {
+    if (this.medications.onServer) return 'The week is not available with an account yet.';
+    const nothingYet = this.medications.canSave && this.medications.items().length === 0;
+    return nothingYet ? 'Your week shows here once you add a medication.' : this.empty();
+  });
 
   /** The medication in the form, if it is open. */
   protected readonly draft = signal<Draft | null>(null);

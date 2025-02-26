@@ -203,6 +203,13 @@ describe('this week', () => {
     expect(text('hs-dose-week .letters')?.replace(/\s/g, '')).toBe('SMTWTFS');
   });
 
+  it("names the day of last night's dose while it can still be ticked", async () => {
+    vi.setSystemTime(new Date(2026, 0, 31, 0, 30));
+    const createdAt = new Date(2026, 0, 30, 7).toISOString();
+    await openAsGuest(pill('Iron', '23:58', { createdAt }));
+    expect(page.querySelector('hs-dose-week [role="img"]')!.getAttribute('aria-label')).toBe('Iron: still due Friday and today');
+  });
+
   it('tells rows of the same medication apart by their time', async () => {
     await openAsGuest(pill('a', '08:00', { name: 'Iron' }), pill('b', '20:00', { name: 'Iron' }));
     expect([...page.querySelectorAll('hs-dose-week .name')].map((name) => name.textContent)).toEqual(['Iron 08:00', 'Iron 20:00']);
@@ -212,7 +219,8 @@ describe('this week', () => {
 describe('the form', () => {
   it('adds a medication from the empty screen', async () => {
     await openAsGuest();
-    for (const block of [today, checklist, week, schedule]) expect(block()).toContain('No medication added yet.');
+    for (const block of [today, checklist, schedule]) expect(block()).toContain('No medication added yet.');
+    expect(week()).toContain('Your week shows here once you add a medication.');
 
     await press('New medication');
     expect(document.activeElement?.id).toBe('medication');

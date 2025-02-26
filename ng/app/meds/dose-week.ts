@@ -10,11 +10,12 @@ function summaryOf(days: Day[]): string {
   const taken = days.filter(({ state }) => state === 'taken').length;
   const missed = days.filter(({ state }) => state === 'missed').map(({ day }) => weekdayName(day));
   const total = taken + missed.length;
+  const due = days.filter(({ state }) => state === 'due').map(({ day }) => (day === days.at(-1)!.day ? 'today' : weekdayName(day)));
   const all = total === 1 ? 'taken on 1 day' : `taken on all ${total} days`;
   const parts = [
     total > 0 && (missed.length === 0 ? all : `taken ${taken} of ${total} ${total === 1 ? 'day' : 'days'}`),
     missed.length > 0 && `missed ${missed.join(', ')}`,
-    days.some(({ state }) => state === 'due') && 'still due today',
+    due.length > 0 && `still due ${due.join(' and ')}`,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(', ') : 'no doses yet';
 }
@@ -50,7 +51,7 @@ function summaryOf(days: Day[]): string {
         }
       </div>
       <p class="meta">
-        Filled is taken, hollow is missed, dashed is still due today.
+        Filled is taken, hollow is missed, dashed is still due.
         @if (hasNone()) {
           A dot is before you added it.
         }

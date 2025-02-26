@@ -161,7 +161,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     await page.goto(`${ANGULAR_URL}/meds`);
     await enter.click();
-    await expect(page.getByText('No medication added yet.')).toHaveCount(4);
+    await expect(page.getByText('No medication added yet.')).toHaveCount(3);
     await check('empty');
 
     await page.evaluate(() => localStorage.setItem('healthsync_medications', '{broken'));
@@ -190,6 +190,8 @@ for (const theme of ['light', 'dark'] as const) {
     ];
     await page.route('**/rest/v1/medications*', async (route) => {
       await waiting;
+      // Long enough for the browser to render the disabled form.
+      await new Promise((done) => setTimeout(done, 200));
       const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
       // A status that the client does not try again by itself.
       if (failing) await route.fulfill({ status: 400, headers, json: { message: 'refused' } });
@@ -213,6 +215,11 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: /^Edit Vitamin D/ }).click();
     await expect(page.getByLabel('Pills left, optional')).toHaveCount(0);
     await check('account');
+
+    failing = true;
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('alert')).toContainText('Could not save.');
+    await expect(page.getByRole('button', { name: 'Save changes' })).toBeFocused();
     expect(found).toEqual([]);
   });
 }

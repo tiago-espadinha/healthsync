@@ -20,7 +20,7 @@ import { Topic } from './topic';
         </p>
       }
       @if (failed(); as name) {
-        <p role="alert">Could not save {{ name }}. Try again.</p>
+        <p class="notice" role="alert">Could not save {{ name }}. Try again.</p>
       }
       @for (dose of doses(); track dose.id) {
         <label [class.taken]="dose.taken">
@@ -121,6 +121,9 @@ import { Topic } from './topic';
       color: var(--on-yellow);
       color-scheme: light;
       --focus: var(--on-yellow);
+    }
+    :host(.large) .meta {
+      font-weight: 400;
     }
     :host(.large) label:not(.taken) .meta {
       color: inherit;
