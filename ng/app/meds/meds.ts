@@ -138,6 +138,10 @@ import { ReminderSettings } from './reminder-settings';
     .count > :not(.visually-hidden) {
       display: block;
     }
+    .stat {
+      font-size: 150px;
+      line-height: 0.85;
+    }
     .stat.long {
       font-size: var(--text-display-s);
     }
