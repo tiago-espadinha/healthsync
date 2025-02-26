@@ -10,6 +10,7 @@ import type {
   SymptomSeverity,
 } from '../../../src/types';
 import { Collection, type Scope } from './collection';
+import { doseDay, isTaken, withEdit, withTaken, type MedicationEdit } from './doses';
 
 export type DataApi = typeof api;
 
@@ -113,11 +114,27 @@ export class Medications extends Collection<Medication> {
     super(session, 'medications', server ? () => api.fetchMedications() : undefined);
   }
 
-  add(name: string, time: string, dosage?: string): Promise<void> {
+  /** `pillCount` is kept for guests only: the server has no column for it. */
+  add(name: string, time: string, dosage?: string, pillCount?: number): Promise<void> {
     return this.write<Medication>(
       () => this.api.createMedication(this.session.accountId!, name, time, dosage),
-      () => stamped({ name, time, dosage, takenToday: false }),
+      () => stamped({ name, time, dosage, takenToday: false, pillCount }),
       (rows, medication) => [...others(rows, medication), medication],
+    );
+  }
+
+  update(id: string, edit: MedicationEdit): Promise<void> {
+    const now = new Date();
+    return this.write<Medication | undefined>(
+      () => {
+        const { name, time, dosage } = edit;
+        const row = this.items().find((medication) => medication.id === id);
+        const takenToday = row !== undefined && isTaken(row, doseDay(time, now));
+        return this.api.updateMedication(id, { name, time, dosage, takenToday });
+      },
+      nothing,
+      (rows, saved) => rows.map((row) => (row.id === id ? (saved ?? withEdit(row, edit, now)) : row)),
+      id,
     );
   }
 
@@ -125,16 +142,15 @@ export class Medications extends Collection<Medication> {
     return this.write(() => this.api.deleteMedication(id), nothing, without(id));
   }
 
-  /** Counts for the day it is set; see `takenSince`. */
-  setTaken(id: string, takenToday: boolean): Promise<void> {
-    return this.write(() => this.api.updateMedicationTaken(id, takenToday), nothing, changed<Medication>(id, { takenToday }), id);
-  }
-
-  resetDaily(): Promise<void> {
+  /** Counts for the dose that is current when it is set; see `doseDay`. */
+  setTaken(id: string, taken: boolean): Promise<void> {
     return this.write(
-      () => this.api.resetMedicationsDaily(),
+      () => this.api.updateMedicationTaken(id, taken),
       nothing,
-      (rows) => rows.map((row) => ({ ...row, takenToday: false, updatedAt: new Date().toISOString() })),
+      this.onServer
+        ? changed<Medication>(id, { takenToday: taken })
+        : (rows) => rows.map((row) => (row.id === id ? withTaken(row, taken, new Date()) : row)),
+      id,
     );
   }
 }
