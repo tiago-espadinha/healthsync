@@ -39,6 +39,17 @@ export function occurrences(series: Series, from: string, to: string): string[] 
   return days;
 }
 
+/** The last day of an appointment up to `to`, that day included, if there is one. */
+export function lastOccurrence({ date, recurrence }: Series, to: string): string | undefined {
+  if (date > to) return undefined;
+  if (!recurrence || recurrence === 'none') return date;
+  const { add, between, size } = STEPS[recurrence];
+  const index = Math.floor(between(date, to) / size);
+  const day = add(date, index * size);
+  // Months are counted without looking at the date in them, so this can be one too far.
+  return day > to ? add(date, (index - 1) * size) : day;
+}
+
 /** The day of the first one that has not started, if there is one. */
 export function nextOccurrence(series: Series & Pick<Appointment, 'time'>, now: Date): string | undefined {
   const today = dayOf(now);

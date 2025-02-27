@@ -17,6 +17,7 @@ import {
 import { APPOINTMENT_TYPES, type Appointment, type RecurrencePattern } from '../../../src/types';
 import type { AccountSession } from '../data/account-data';
 import { DeletedElsewhereError } from '../data/collection';
+import { LAST_DAY } from '../data/days';
 import { capitalized } from '../readings/format';
 import { Control, Field } from '../shell/field';
 import { REPEATS } from './repeats';
@@ -26,9 +27,6 @@ export interface Draft {
   readonly day: string;
   readonly appointment?: Appointment;
 }
-
-/** Keeps the calendar, which can go on from here, within years of four digits. */
-const LAST_DAY = '2100-12-31';
 
 type Errors = Partial<Record<'doctorName' | 'date' | 'time', string>>;
 

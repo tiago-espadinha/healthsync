@@ -2,6 +2,9 @@
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Keeps what is booked, which can repeat from there, within years of four digits. */
+export const LAST_DAY = '2100-12-31';
+
 /** Two digits, as in dates and times. */
 export const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -14,6 +17,10 @@ export function dateOf(day: string): Date {
   const [year, month, date] = parts(day);
   return new Date(year, month - 1, date);
 }
+
+/** Whether text from outside, such as an address, is a day that can be booked. */
+export const isDay = (text: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(text) && text <= LAST_DAY && dayOf(dateOf(text)) === text;
 
 export function addDays(day: string, count: number): string {
   const [year, month, date] = parts(day);
