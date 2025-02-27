@@ -93,10 +93,21 @@ export class Collection<T extends { id: string }> {
     apply: (rows: T[], value: R) => T[],
     changedId?: string,
   ): Promise<void> {
+    await this.writeValue(server, device, apply, changedId);
+  }
+
+  /** Like `write`, for callers that need what was saved, such as the id of a new row. */
+  protected async writeValue<R>(
+    server: () => Promise<R>,
+    device: () => R,
+    apply: (rows: T[], value: R) => T[],
+    changedId?: string,
+  ): Promise<R> {
     this.assertCurrent();
+    let value: R;
 
     if (this.fetch) {
-      const value = await server();
+      value = await server();
       this.assertCurrent();
       this.rows.update((rows) => apply(rows, value));
     } else {
@@ -106,11 +117,13 @@ export class Collection<T extends { id: string }> {
         this.rows.set(stored);
         throw new DeletedElsewhereError();
       }
-      const next = apply(stored, device());
+      value = device();
+      const next = apply(stored, value);
       saveToStorage(this.key, next, this.scope.accountId);
       this.rows.set(next);
     }
     this.revision++;
+    return value;
   }
 
   private showStored(): void {

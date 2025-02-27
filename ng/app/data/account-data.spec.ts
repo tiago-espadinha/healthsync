@@ -189,6 +189,11 @@ const localResources = [
     add: (data: AccountData) =>
       data.session().contacts.add({ name: 'Synthetic contact', specialty: 'General', phone: '000' }),
   },
+  {
+    name: 'visits',
+    add: (data: AccountData) =>
+      data.session().visits.addQuestion({ appointment: { id: 'x', recurrence: 'none' }, day: '2026-01-01' }, 'Synthetic question'),
+  },
 ] as const;
 
 describe.each(localResources)('$name isolation', ({ name, add }) => {
@@ -462,8 +467,8 @@ describe('two tabs', () => {
     for (const key of Object.values(STORAGE_KEYS)) seed(key, 'row');
     const [first] = openTwo({ guestOnly: true });
     const s = first.session();
-    const lists = [s.healthRecords, s.appointments, s.medications, s.symptoms, s.contacts];
-    expect(lists.flatMap((list) => ids(list.items()))).toHaveLength(5);
+    const lists = [s.healthRecords, s.appointments, s.medications, s.symptoms, s.contacts, s.visits];
+    expect(lists.flatMap((list) => ids(list.items()))).toHaveLength(6);
 
     localStorage.clear();
     announce(null);

@@ -8,6 +8,7 @@ import type {
   RecurrencePattern,
   SymptomEntry,
   SymptomSeverity,
+  VisitNotes,
 } from '../../../src/types';
 import { Collection, type Scope } from './collection';
 import { doseDay, isTaken, withEdit, withTaken, type MedicationEdit } from './doses';
@@ -82,8 +83,8 @@ export class Appointments extends Collection<Appointment> {
     date: string,
     time: string,
     recurrence: RecurrencePattern = 'none',
-  ): Promise<void> {
-    return this.write<Appointment>(
+  ): Promise<Appointment> {
+    return this.writeValue<Appointment>(
       () => this.api.createAppointment(this.session.accountId!, doctorName, type, date, time, recurrence),
       () => stamped({ doctorName, type, date, time, recurrence, status: 'scheduled' as const }),
       (rows, appointment) => [...others(rows, appointment), appointment],
@@ -200,5 +201,61 @@ export class Contacts extends Collection<DoctorContact> {
 
   remove(id: string): Promise<void> {
     return this.writeLocal(nothing, without(id));
+  }
+}
+
+/** One date of an appointment. */
+export interface VisitKey {
+  readonly appointment: Pick<Appointment, 'id' | 'recurrence'>;
+  readonly day: string;
+}
+
+export type VisitChange = Partial<Pick<VisitNotes, 'said' | 'medicationChanges' | 'followUpId'>>;
+
+/** Each date of a repeating appointment has its own notes. Those of a single one follow it to another day. */
+export function notesOf(rows: readonly VisitNotes[], { appointment, day }: VisitKey): VisitNotes | undefined {
+  const own = rows.filter((row) => row.appointmentId === appointment.id);
+  const sameDay = own.find((row) => row.day === day);
+  // Appointments saved before repeats existed have no `recurrence`.
+  if (sameDay || (appointment.recurrence && appointment.recurrence !== 'none')) return sameDay;
+  return own.sort((a, b) => b.day.localeCompare(a.day))[0];
+}
+
+export class Visits extends Collection<VisitNotes> {
+  constructor(session: Scope) {
+    super(session, 'visits');
+  }
+
+  addQuestion(visit: VisitKey, text: string): Promise<void> {
+    const question = { id: crypto.randomUUID(), text };
+    return this.change(visit, ({ questions }) => ({ questions: [...questions, question] }));
+  }
+
+  removeQuestion(visit: VisitKey, id: string): Promise<void> {
+    return this.change(visit, ({ questions }) => ({ questions: questions.filter((question) => question.id !== id) }));
+  }
+
+  /** Leave out what was not changed, so that it does not undo a change from another tab. */
+  update(visit: VisitKey, change: VisitChange): Promise<void> {
+    return this.change(visit, () => change);
+  }
+
+  /** Deletes the notes for every date of an appointment. */
+  async removeAppointment(id: string): Promise<void> {
+    if (!this.items().some((row) => row.appointmentId === id)) return;
+    await this.writeLocal(nothing, (rows) => rows.filter((row) => row.appointmentId !== id));
+  }
+
+  /** The first change to a visit creates its row. */
+  private change(visit: VisitKey, change: (notes: VisitNotes) => Partial<VisitNotes>): Promise<void> {
+    const { appointment, day } = visit;
+    return this.writeLocal(
+      () => stamped({ appointmentId: appointment.id, day, questions: [] }),
+      (rows, added) => {
+        const notes = notesOf(rows, visit) ?? added;
+        const saved = { ...notes, ...change(notes), day, updatedAt: added.updatedAt };
+        return [...others(rows, saved), saved];
+      },
+    );
   }
 }

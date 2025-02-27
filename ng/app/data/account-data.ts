@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, untra
 import * as supabaseService from '../../../src/services/supabaseService';
 import { Auth, type Identity } from './auth';
 import type { Scope } from './collection';
-import { Appointments, Contacts, HealthRecords, Medications, Symptoms, type DataApi } from './collections';
+import { Appointments, Contacts, HealthRecords, Medications, Symptoms, Visits, type DataApi } from './collections';
 
 export const DATA_API = new InjectionToken<DataApi>('DATA_API', {
   providedIn: 'root',
@@ -18,6 +18,7 @@ export class AccountSession implements Scope {
   readonly medications: Medications;
   readonly symptoms: Symptoms;
   readonly contacts: Contacts;
+  readonly visits: Visits;
 
   constructor(
     readonly identity: Identity,
@@ -32,6 +33,7 @@ export class AccountSession implements Scope {
     this.medications = new Medications(this, api, server);
     this.symptoms = new Symptoms(this);
     this.contacts = new Contacts(this);
+    this.visits = new Visits(this);
   }
 
   isCurrent(): boolean {
@@ -44,9 +46,21 @@ export class AccountSession implements Scope {
     void this.medications.load();
   }
 
+  /** Deletes an appointment on every date, with the notes for its visits. */
+  async deleteAppointment(id: string): Promise<void> {
+    await this.appointments.remove(id);
+    try {
+      await this.visits.removeAppointment(id);
+    } catch (error) {
+      // The appointment is gone, and notes without one are never shown.
+      console.error(error);
+    }
+  }
+
   /** Follows a change another tab made to local storage. */
   refresh(changedKey: string | null): void {
-    for (const collection of [this.healthRecords, this.appointments, this.medications, this.symptoms, this.contacts]) {
+    const { healthRecords, appointments, medications, symptoms, contacts, visits } = this;
+    for (const collection of [healthRecords, appointments, medications, symptoms, contacts, visits]) {
       collection.refresh(changedKey);
     }
   }

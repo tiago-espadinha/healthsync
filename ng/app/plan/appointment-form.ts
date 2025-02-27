@@ -232,13 +232,13 @@ export class AppointmentForm {
     if (!failed) this.saved.emit(date);
   }
 
-  private save(): Promise<void> {
+  private async save(): Promise<void> {
     const { appointments } = this.session();
     const { type, date, time, recurrence } = this.values();
     const doctorName = this.values().doctorName.trim();
     const { appointment } = this.draft();
-    if (!appointment) return appointments.add(doctorName, type, date, time, recurrence);
-    return appointments.update(appointment.id, { doctorName, type, date, time, recurrence });
+    if (!appointment) await appointments.add(doctorName, type, date, time, recurrence);
+    else await appointments.update(appointment.id, { doctorName, type, date, time, recurrence });
   }
 
   /** Shows what is wrong. Past days are fine, to keep a record of earlier visits. */

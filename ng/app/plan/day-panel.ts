@@ -48,6 +48,7 @@ function visitOf(appointment: Appointment) {
     question: [
       `${CHANGES[asks].label} this appointment${repeats ? ' on every date, past ones included' : ''}?`,
       asks === 'delete' && 'This cannot be undone.',
+      asks === 'delete' && 'Questions and notes for its visits are deleted too.',
     ]
       .filter(Boolean)
       .join(' '),
@@ -284,11 +285,11 @@ export class DayPanel {
     this.status.set('');
     this.busy.update((ids) => new Set(ids).add(id));
     const day = this.day();
-    const { appointments } = this.session();
+    const session = this.session();
     let failed = '';
     try {
-      if (change === 'delete') await appointments.remove(id);
-      else await appointments.setStatus(id, change === 'cancel' ? 'cancelled' : 'scheduled');
+      if (change === 'delete') await session.deleteAppointment(id);
+      else await session.appointments.setStatus(id, change === 'cancel' ? 'cancelled' : 'scheduled');
     } catch (error) {
       console.error(error);
       failed =
