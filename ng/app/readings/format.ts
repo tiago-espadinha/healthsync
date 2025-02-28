@@ -19,6 +19,8 @@ export const capitalized = (text: string) => text.charAt(0).toUpperCase() + text
 
 export const numberText = (value: number) => value.toLocaleString('en-US');
 
+export const counted = (count: number, one: string) => `${numberText(count)} ${one}${count === 1 ? '' : 's'}`;
+
 export function hoursAndMinutes(hours: number) {
   const total = Math.round(hours * 60);
   return { hours: Math.floor(total / 60), minutes: total % 60 };

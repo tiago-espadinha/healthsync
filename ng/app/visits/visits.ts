@@ -8,6 +8,7 @@ import { Topic } from '../home/topic';
 import { fullDay } from '../plan/month';
 import { capitalized, dateText } from '../readings/format';
 import { AfterVisit } from './after-visit';
+import { DownloadSummary } from './download-summary';
 import { PeriodStats } from './period-stats';
 import { Questions } from './questions';
 import { findVisit, periodOf, symptomCounts, visitToOpen, within, type Visit } from './visit';
@@ -16,7 +17,7 @@ import { findVisit, periodOf, symptomCounts, visitToOpen, within, type Visit } f
 @Component({
   selector: 'hs-visits',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AfterVisit, PeriodStats, Questions, RouterLink, Topic],
+  imports: [AfterVisit, DownloadSummary, PeriodStats, Questions, RouterLink, Topic],
   template: `
     <!-- Tracked, so that nothing typed for one visit is left in the next. -->
     @for (visit of shown(); track visit.appointment.id + visit.day) {
@@ -39,6 +40,7 @@ import { findVisit, periodOf, symptomCounts, visitToOpen, within, type Visit } f
             @if (about().cancelled) {
               <p>This visit was cancelled.</p>
             }
+            <hs-download-summary [visit]="visit" [period]="period()!" [session]="session" />
           </div>
         </section>
 
@@ -155,6 +157,9 @@ import { findVisit, periodOf, symptomCounts, visitToOpen, within, type Visit } f
     .time {
       font-weight: 800;
       font-size: var(--text-label);
+    }
+    hs-download-summary {
+      margin-top: 2px;
     }
     .block-subtle > hs-topic {
       display: flex;

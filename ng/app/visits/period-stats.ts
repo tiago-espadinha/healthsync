@@ -3,7 +3,7 @@ import type { AccountSession } from '../data/account-data';
 import { Clock } from '../data/clock';
 import { dateOf } from '../data/days';
 import { Topic } from '../home/topic';
-import { dateText, hoursAndMinutes, numberText, sleepText } from '../readings/format';
+import { counted, dateText, hoursAndMinutes, numberText, sleepText } from '../readings/format';
 import { doseCount, readingStats, within, type Period, type Visit } from './visit';
 
 interface Tile {
@@ -13,8 +13,6 @@ interface Tile {
   readonly note: string;
   readonly yellow?: boolean;
 }
-
-const counted = (count: number, one: string) => `${numberText(count)} ${one}${count === 1 ? '' : 's'}`;
 
 type Stats = ReturnType<typeof readingStats>;
 

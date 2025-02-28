@@ -141,7 +141,7 @@ describe('which visit', () => {
   it('opens the next visit and counts the days', async () => {
     store('appointments', earlier, next);
     await openAsGuest();
-    expect(summary()).toBe('General, Dr. Example 8 days to go Sunday 8 February 2026, 14:00');
+    expect(summary()).toMatch(/^General, Dr. Example 8 days to go Sunday 8 February 2026, 14:00 The readings/);
   });
 
   it('opens the visit of an address, past ones too', async () => {
@@ -397,6 +397,86 @@ describe('after the visit', () => {
     await openAsGuest('/visits/next/2026-02-08');
     expect(summary()).toContain('This visit was cancelled.');
     expect(control('followUp')).toBeNull();
+  });
+});
+
+describe('summary for the doctor', () => {
+  let saved: Blob[];
+  let names: string[];
+  const about = () => text('#summary-about');
+  const pdfText = async () => new TextDecoder('windows-1252').decode(await saved[0].arrayBuffer());
+  const said = () => text('hs-download-summary [role="status"]');
+  /** The first download also loads the code that makes the PDF. */
+  const download = async () => {
+    await press('Download summary');
+    await vi.waitFor(() => expect(said() ?? '').not.toContain('Making'), 5000);
+    await settle();
+  };
+
+  beforeEach(() => {
+    saved = [];
+    names = [];
+    URL.createObjectURL = vi.fn((blob: Blob) => `blob:${saved.push(blob)}`);
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    store('appointments', earlier, next);
+  });
+
+  it('puts what the page shows into a file named after the visit, once', async () => {
+    store('health_records', reading('w', 'weight', 72.4, '2026-01-20'), reading('old', 'weight', 99, '2025-05-01'));
+    store('symptoms', symptom('h', 'Headache', 'mild', '2026-01-09'));
+    store('medications', { id: 'm', name: 'Magnesium', time: '21:00', takenToday: false, ...STAMP });
+    await openAsGuest();
+    await ask('Still needed?');
+    await type('said', 'Private note');
+    await save();
+    button('Download summary').click();
+    await download();
+    expect(names).toEqual(['visit-summary-2026-02-08.pdf']);
+    const pdf = await pdfText();
+    for (const part of ['72.4 kg', 'Headache', 'Magnesium', '1. Still needed?']) expect(pdf).toContain(part);
+    expect(pdf).not.toContain('99 kg');
+    expect(pdf).not.toContain('Private note');
+    expect(said()).toBe('Summary downloaded.');
+  });
+
+  it('warns about characters that cannot be shown', async () => {
+    await openAsGuest();
+    await ask('日?');
+    await download();
+    expect(said()).toContain('replaced with a question mark');
+  });
+
+  it('can be tried again after a failure', async () => {
+    await openAsGuest();
+    vi.mocked(URL.createObjectURL).mockImplementationOnce(() => { throw new Error('refused'); });
+    await download();
+    expect(alert()).toContain('Could not make the summary.');
+    expect(said()).toBe('');
+    await download();
+    expect(alert()).toBeUndefined();
+    expect(said()).toBe('Summary downloaded.');
+  });
+
+  it('waits for all data of an account, and makes nothing when some is missing', async () => {
+    let answer: (rows: unknown[]) => void = () => undefined;
+    api.fetchAppointments.mockResolvedValue([next]);
+    api.fetchHealthRecords.mockReturnValueOnce(new Promise((done) => { answer = done; }));
+    api.fetchMedications.mockRejectedValueOnce(new Error('offline'));
+    await openSignedIn();
+    expect(about()).toContain('could not be loaded');
+    await press('Retry');
+    expect(about()).toContain('once your data has loaded');
+    expect(button('Download summary').getAttribute('aria-disabled')).toBe('true');
+    await press('Download summary');
+    expect(saved).toEqual([]);
+    answer([]);
+    await settle();
+    expect(about()).toContain('go into a PDF');
+    await download();
+    expect(saved).toHaveLength(1);
   });
 });
 
