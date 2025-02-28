@@ -87,7 +87,7 @@ describe('App', () => {
   it('links to every screen that has an address', async () => {
     const { page } = await open();
     const linked = new Set([...page.querySelectorAll('nav a')].map((link) => link.getAttribute('href')));
-    expect([...linked]).toEqual(routes.filter((route) => route.path !== '**').map((route) => `/${route.path}`));
+    expect([...linked]).toEqual(routes.filter(({ path }) => path !== '**' && !path!.includes(':')).map((route) => `/${route.path}`));
   });
 
   it('marks More and its own row of links on the screens behind it', async () => {
@@ -99,7 +99,11 @@ describe('App', () => {
 
     await go('/care');
     expect(more().getAttribute('aria-current')).toBe('true');
-    expect(row()!.querySelector('[aria-current="page"]')!.textContent).toBe('Care');
+    expect(row()!.querySelector('[aria-current="page"]')!.textContent!.trim()).toBe('Care');
+
+    await go('/visits/a/2026-01-31');
+    expect(more().getAttribute('aria-current')).toBe('true');
+    expect(row()!.querySelector('[aria-current="page"]')!.textContent!.trim()).toBe('Visits');
   });
 
   it('skips to the content without changing the address', async () => {

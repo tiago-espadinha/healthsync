@@ -12,6 +12,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { Appointment } from '../../../src/types';
 import type { AccountSession } from '../data/account-data';
 import { DeletedElsewhereError } from '../data/collection';
@@ -67,6 +68,7 @@ type Visit = ReturnType<typeof visitOf>;
 @Component({
   selector: 'hs-day-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink],
   host: { class: 'block block-blue', role: 'region', 'aria-labelledby': 'day' },
   template: `
     <h2 id="day" tabindex="-1">
@@ -82,11 +84,14 @@ type Visit = ReturnType<typeof visitOf>;
             @if (visit.about) {
               <p class="about">{{ visit.about }}</p>
             }
-            @if (session().appointments.canSave) {
-              @if (confirming() === visit.id) {
-                <p class="about" [id]="'question-' + visit.id">{{ visit.question }}</p>
+            @if (confirming() === visit.id) {
+              <p class="about" [id]="'question-' + visit.id">{{ visit.question }}</p>
+            }
+            <div class="actions">
+              @if (confirming() !== visit.id) {
+                <a class="pill" [routerLink]="['/visits', visit.id, day()]" [attr.aria-label]="'Open visit: ' + visit.name">Open visit</a>
               }
-              <div class="actions">
+              @if (session().appointments.canSave) {
                 @if (confirming() === visit.id) {
                   <button
                     class="filled"
@@ -139,8 +144,8 @@ type Visit = ReturnType<typeof visitOf>;
                     {{ changes[visit.asks].label }}
                   </button>
                 }
-              </div>
-            }
+              }
+            </div>
           </li>
         }
       </ul>

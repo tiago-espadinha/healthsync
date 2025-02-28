@@ -18,7 +18,6 @@ import {
   NavigationStart,
   Router,
   RouterLink,
-  RouterLinkActive,
 } from '@angular/router';
 import { supabaseConfigurationError } from '../../src/lib/supabase';
 import type { ScreenData } from './app.routes';
@@ -31,7 +30,7 @@ import { ThemeChoice } from './shell/theme-choice';
 @Component({
   selector: 'hs-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive, ScreenOutlet, ThemeChoice],
+  imports: [RouterLink, ScreenOutlet, ThemeChoice],
   template: `
     <a class="skip pill" href="#main" (click)="skipToMain($event)">Skip to content</a>
     <header>
@@ -43,9 +42,7 @@ import { ThemeChoice } from './shell/theme-choice';
               <a
                 class="pill"
                 [routerLink]="link.path"
-                routerLinkActive
-                [routerLinkActiveOptions]="exact"
-                ariaCurrentWhenActive="page"
+                [attr.aria-current]="link.path === path() ? 'page' : null"
                 >{{ link.label }}</a
               >
             </li>
@@ -70,9 +67,7 @@ import { ThemeChoice } from './shell/theme-choice';
               <a
                 class="pill"
                 [routerLink]="link.path"
-                routerLinkActive
-                [routerLinkActiveOptions]="exact"
-                ariaCurrentWhenActive="page"
+                [attr.aria-current]="link.path === path() ? 'page' : null"
                 >{{ link.label }}</a
               >
             </li>
@@ -119,9 +114,7 @@ import { ThemeChoice } from './shell/theme-choice';
               <a
                 class="pill"
                 [routerLink]="link.path"
-                routerLinkActive
-                [routerLinkActiveOptions]="exact"
-                ariaCurrentWhenActive="page"
+                [attr.aria-current]="link.path === path() ? 'page' : null"
                 >{{ link.label }}</a
               >
             </li>
@@ -153,9 +146,9 @@ export class App {
     { path: '/account', label: 'Account' },
     { path: '/sign-in', label: 'Sign in' },
   ];
-  protected readonly exact = { exact: true };
 
-  private readonly path = signal('');
+  /** Of the current section: `/visits` for every visit. */
+  protected readonly path = signal('');
   protected readonly inMore = computed(() => this.moreLinks.some((link) => link.path === this.path()));
 
   /** Unknown until the first navigation ends. */
@@ -184,7 +177,7 @@ export class App {
         if (!this.screen()) location.replaceState(event.url);
       } else if (event instanceof NavigationEnd) {
         const route = router.routerState.snapshot.root.firstChild!;
-        this.path.set(`/${route.routeConfig!.path}`);
+        this.path.set(`/${route.routeConfig!.path!.split('/')[0]}`);
         this.screen.set({ ...(route.data as ScreenData) });
         // The browser places focus itself when the page first loads.
         if (event.id !== 1) this.focusHeading();
