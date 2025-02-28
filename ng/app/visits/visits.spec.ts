@@ -366,6 +366,37 @@ describe('after the visit', () => {
     expect(stored('visits')[0].followUpId).toBe(followUps()[0].id);
   });
 
+  it('says that a booking stays in Plan when its date is cleared before it was linked', async () => {
+    await openAsGuest();
+    await type('followUp', '2026-03-10');
+    const failing = failWrites('visits');
+    await save();
+    failing.mockRestore();
+    await type('followUp', '');
+    await save();
+    expect(status()).toContain('stays in Plan');
+    expect(followUps()).toHaveLength(1);
+    await type('followUp', '2026-03-11');
+    await save();
+    expect(followUps()).toHaveLength(2);
+  });
+
+  it('does not call text saved that was typed while saving', async () => {
+    let answer: (row: unknown) => void = () => undefined;
+    api.fetchAppointments.mockResolvedValue([next]);
+    api.createAppointment.mockReturnValue(new Promise((done) => { answer = done; }));
+    await openSignedIn();
+    await type('said', 'Rest');
+    await type('followUp', '2026-03-01');
+    await save();
+    await type('said', 'Rest more');
+    answer(booking('created', '2026-03-01'));
+    await settle();
+    expect(status()).toContain('Follow-up booked for Sun 1 Mar, 14:00. What you changed since is not saved yet.');
+    await save();
+    expect(status()).toBe('Visit notes saved.');
+  });
+
   it('keeps the notes when an account cannot book the follow-up', async () => {
     api.fetchAppointments.mockResolvedValue([next]);
     api.createAppointment.mockRejectedValue(new Error('offline'));

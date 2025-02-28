@@ -151,12 +151,15 @@ export class AfterVisit {
     }
 
     this.saving.set(true);
-    const { followUp } = this.values();
+    const submitted = this.values();
+    const { followUp } = submitted;
     let failed = 'Could not save. Your text is kept until you leave this page. Try again.';
     let done = 'Visit notes saved.';
     try {
       await this.saveText();
-      if (this.canFollowUp() && followUp !== this.saved().followUp) {
+      // Booked by an earlier try that could not note it.
+      const isLoose = this.bookedId() !== undefined && this.saved().followUp === '';
+      if (this.canFollowUp() && (followUp !== this.saved().followUp || isLoose)) {
         failed = 'Your notes are saved, but the follow-up date is not. Try again.';
         done += ` ${await this.saveFollowUp(followUp)}`;
       }
@@ -169,7 +172,8 @@ export class AfterVisit {
     if (this.destroyRef.destroyed) return;
     this.saving.set(false);
     this.failed.set(failed);
-    if (!failed) this.status.set(done);
+    if (failed) return;
+    this.status.set(this.values() === submitted ? done : `${done} What you changed since is not saved yet.`);
   }
 
   /** First, because it stays in this browser and works without a connection. */
