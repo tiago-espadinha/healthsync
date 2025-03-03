@@ -14,6 +14,7 @@ function screen(path: string, data: ScreenData, loadComponent: Route['loadCompon
 }
 
 const placeholder = () => import('./screens/placeholder').then((m) => m.Placeholder);
+const visits = () => import('./visits/visits').then((m) => m.Visits);
 
 /** One level deep: `App` reads the screen from the first child of the root route. */
 export const routes: Routes = [
@@ -21,7 +22,8 @@ export const routes: Routes = [
   screen('track', { heading: 'Track', titled: true }, () => import('./readings/readings').then((m) => m.Readings)),
   screen('plan', { heading: 'Plan' }, () => import('./plan/plan').then((m) => m.Plan)),
   screen('meds', { heading: 'Meds' }, () => import('./meds/meds').then((m) => m.Meds)),
-  screen('visits', { heading: 'Visits' }, placeholder),
+  screen('visits', { heading: 'Visits' }, visits),
+  screen('visits/:id/:day', { heading: 'Visits' }, visits),
   screen('routines', { heading: 'Routines' }, placeholder),
   screen('trends', { heading: 'Trends' }, placeholder),
   screen('care', { heading: 'Care' }, placeholder),

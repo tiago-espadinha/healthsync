@@ -12,6 +12,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { Appointment } from '../../../src/types';
 import type { AccountSession } from '../data/account-data';
 import { DeletedElsewhereError } from '../data/collection';
@@ -48,6 +49,7 @@ function visitOf(appointment: Appointment) {
     question: [
       `${CHANGES[asks].label} this appointment${repeats ? ' on every date, past ones included' : ''}?`,
       asks === 'delete' && 'This cannot be undone.',
+      asks === 'delete' && 'Questions and notes for its visits are deleted too.',
     ]
       .filter(Boolean)
       .join(' '),
@@ -66,6 +68,7 @@ type Visit = ReturnType<typeof visitOf>;
 @Component({
   selector: 'hs-day-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink],
   host: { class: 'block block-blue', role: 'region', 'aria-labelledby': 'day' },
   template: `
     <h2 id="day" tabindex="-1">
@@ -81,11 +84,14 @@ type Visit = ReturnType<typeof visitOf>;
             @if (visit.about) {
               <p class="about">{{ visit.about }}</p>
             }
-            @if (session().appointments.canSave) {
-              @if (confirming() === visit.id) {
-                <p class="about" [id]="'question-' + visit.id">{{ visit.question }}</p>
+            @if (confirming() === visit.id) {
+              <p class="about" [id]="'question-' + visit.id">{{ visit.question }}</p>
+            }
+            <div class="actions">
+              @if (confirming() !== visit.id) {
+                <a class="pill" [routerLink]="['/visits', visit.id, day()]" [attr.aria-label]="'Open visit: ' + visit.name">Open visit</a>
               }
-              <div class="actions">
+              @if (session().appointments.canSave) {
                 @if (confirming() === visit.id) {
                   <button
                     class="filled"
@@ -138,8 +144,8 @@ type Visit = ReturnType<typeof visitOf>;
                     {{ changes[visit.asks].label }}
                   </button>
                 }
-              </div>
-            }
+              }
+            </div>
           </li>
         }
       </ul>
@@ -284,11 +290,11 @@ export class DayPanel {
     this.status.set('');
     this.busy.update((ids) => new Set(ids).add(id));
     const day = this.day();
-    const { appointments } = this.session();
+    const session = this.session();
     let failed = '';
     try {
-      if (change === 'delete') await appointments.remove(id);
-      else await appointments.setStatus(id, change === 'cancel' ? 'cancelled' : 'scheduled');
+      if (change === 'delete') await session.deleteAppointment(id);
+      else await session.appointments.setStatus(id, change === 'cancel' ? 'cancelled' : 'scheduled');
     } catch (error) {
       console.error(error);
       failed =

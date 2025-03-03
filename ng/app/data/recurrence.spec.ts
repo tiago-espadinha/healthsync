@@ -1,5 +1,5 @@
 import type { RecurrencePattern } from '../../../src/types';
-import { nextOccurrence, occurrences } from './recurrence';
+import { lastOccurrence, nextOccurrence, occurrences } from './recurrence';
 
 const series = (date: string, recurrence?: RecurrencePattern, time = '09:00') => ({ date, time, recurrence: recurrence! });
 
@@ -44,6 +44,26 @@ describe('occurrences', () => {
     expect(occurrences(series('2024-02-29', 'yearly'), '2024-03-01', '2028-12-31')).toEqual([
       '2025-02-28', '2026-02-28', '2027-02-28', '2028-02-29',
     ]);
+  });
+});
+
+describe('lastOccurrence', () => {
+  it.each([
+    ['none', '2026-03-04', '2026-03-04', '2026-03-04'],
+    [undefined, '2020-03-04', '2026-03-03', '2020-03-04'],
+    ['weekly', '2026-03-04', '2026-03-17', '2026-03-11'],
+    ['biweekly', '2026-03-04', '2026-03-18', '2026-03-18'],
+    ['monthly', '2026-01-31', '2026-03-30', '2026-02-28'],
+    ['monthly', '2026-01-31', '2026-02-28', '2026-02-28'],
+    ['yearly', '2024-02-29', '2028-02-28', '2027-02-28'],
+  ] as const)('finds the last day of %s from %s up to %s', (recurrence, date, to, last) => {
+    expect(lastOccurrence(series(date, recurrence), to)).toBe(last);
+  });
+
+  it('finds nothing before the first day', () => {
+    for (const recurrence of ['none', 'monthly'] as const) {
+      expect(lastOccurrence(series('2026-03-04', recurrence), '2026-03-03')).toBeUndefined();
+    }
   });
 });
 

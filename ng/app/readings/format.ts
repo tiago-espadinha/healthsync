@@ -19,6 +19,8 @@ export const capitalized = (text: string) => text.charAt(0).toUpperCase() + text
 
 export const numberText = (value: number) => value.toLocaleString('en-US');
 
+export const counted = (count: number, one: string) => `${numberText(count)} ${one}${count === 1 ? '' : 's'}`;
+
 export function hoursAndMinutes(hours: number) {
   const total = Math.round(hours * 60);
   return { hours: Math.floor(total / 60), minutes: total % 60 };
@@ -37,12 +39,15 @@ export function readingText({ type, value, secondaryValue }: Pick<HealthRecord, 
 
 export const clockTime = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 
-/** "Sun 15 Nov", with the year when it is not the one given. */
-export function dayText(date: Date, thisYear: number): string {
-  const name = (part: Intl.DateTimeFormatOptions) => date.toLocaleDateString('en-US', part);
-  const day = `${name({ weekday: 'short' })} ${date.getDate()} ${name({ month: 'short' })}`;
+/** "15 Nov", with the year when it is not the one given. */
+export function dateText(date: Date, thisYear: number): string {
+  const day = `${date.getDate()} ${date.toLocaleDateString('en-US', { month: 'short' })}`;
   return date.getFullYear() === thisYear ? day : `${day} ${date.getFullYear()}`;
 }
+
+/** "Sun 15 Nov", with the year when it is not the one given. */
+export const dayText = (date: Date, thisYear: number) =>
+  `${date.toLocaleDateString('en-US', { weekday: 'short' })} ${dateText(date, thisYear)}`;
 
 export const timeText = (iso: string, thisYear: number) => {
   const date = new Date(iso);

@@ -23,8 +23,8 @@ pages and components
   [Angular data services](#angular-data-services), [Angular routes](#angular-routes),
   [Angular look and themes](#angular-look-and-themes),
   [Angular home](#angular-home), [Angular readings](#angular-readings),
-  [Angular plan](#angular-plan), [Angular meds](#angular-meds) and
-  [Angular sign-in](#angular-sign-in),
+  [Angular plan](#angular-plan), [Angular meds](#angular-meds),
+  [Angular visits](#angular-visits) and [Angular sign-in](#angular-sign-in),
   this document describes the React app.
 - npm with a committed lockfile.
 - Entry point: `src/main.tsx` mounts the theme and auth providers around `src/App.tsx`.
@@ -54,7 +54,7 @@ previous rows before rendering. Responses that arrive for an earlier session are
 ## Angular data services
 
 - `Auth` holds the user and an identity object that is replaced on every account change.
-- `AccountData.session` is derived from that identity and holds the five collections. An
+- `AccountData.session` is derived from that identity and holds the six collections. An
   old session ignores late responses and rejects further changes.
 - A change is saved before it is shown, and a failed save rejects. Unreadable local data is
   left in place, and that collection reports an error and refuses changes.
@@ -73,7 +73,7 @@ The storage keys are the ones the React app uses. Several Angular tabs can be op
 ## Angular routes
 
 `ng/app/app.routes.ts` lists every address, and each screen's code loads on demand. Only
-Home, `/track`, `/plan`, `/meds` and `/sign-in` have content; the others are placeholders.
+Home, `/track`, `/plan`, `/meds`, `/visits` and `/sign-in` have content; the others are placeholders.
 
 - `App` shows the heading of the current route. Without an account it asks for guest mode
   at the requested address, then opens that screen. The choice is not stored, so a reload
@@ -153,6 +153,22 @@ Home, `/track`, `/plan`, `/meds` and `/sign-in` have content; the others are pla
   after 30 minutes if the dose is not ticked. "Refill soon", at 10 pills or fewer, is shown
   on the screen only. All four switches belong to the browser, not the account.
 
+## Angular visits
+
+- `/visits` opens today's visit or else the next one. `/visits/:id/:day` opens one date of an
+  appointment, past dates too, and Plan links to it. `ng/app/visits/visit.ts` decides both.
+- The page looks back to the latest earlier visit to the same doctor name that was not
+  cancelled, or 3 months without one. A past visit looks back from its own start.
+- Questions and notes belong to one date of an appointment. They stay in the browser, also
+  for an account, and are deleted with the appointment.
+- A follow-up date books an appointment in Plan, and changing the date moves it. The notes are
+  saved first, so they survive a failed booking.
+- The PDF holds the readings, symptoms, current medication and questions, but not the notes
+  made after the visit. `summary.ts` works out the text, and `summary-pdf.ts` draws it with
+  jsPDF, which loads on the first download. Nothing is sent anywhere.
+- No PDF is made while data is loading or could not be loaded. Its fonts cover Western
+  European letters; anything else becomes `?`, and the page says so.
+
 ## Angular sign-in
 
 - `/sign-in` signs in, creates an account and signs out. It opens Home afterwards, unless
@@ -202,7 +218,7 @@ The Angular build gets them from `scripts/ng.mjs`, which reads them the way Vite
 
 ## Testing
 
-`npm test` covers the Angular routes, Home, readings, Plan, Meds and data services, mapping, record submission, account isolation and the lint toolchain.
+`npm test` covers the Angular routes, Home, readings, Plan, Meds, Visits and data services, mapping, record submission, account isolation and the lint toolchain.
 Playwright covers guest journeys and axe scans in guest-only builds of both apps, navigation and themes in the Angular app, and the layout of both apps. The
 [README](../README.md#checks) lists the commands and their limits. Live authentication,
 row level security and deployment are not tested.

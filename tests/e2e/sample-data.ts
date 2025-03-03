@@ -42,3 +42,39 @@ export async function seedMeds(page: Page) {
   ];
   await page.addInitScript((rows) => localStorage.setItem('healthsync_medications', rows), JSON.stringify(medications));
 }
+
+/** For Visits: one to prepare for, the one before it, and what happened in between. Kept on a reload. */
+export async function seedVisits(page: Page) {
+  await page.clock.setFixedTime(new Date('2025-01-15T10:00:00'));
+  const at = (month: number, date: number, hour = 9) => new Date(2025, month - 1, date, hour).toISOString();
+  const stamp = { createdAt: at(1, 2), updatedAt: at(1, 2) };
+  const reading = (id: string, type: string, value: number, date: number, secondaryValue?: number) =>
+    ({ id, type, value, secondaryValue, unit: '', recordedAt: at(1, date), ...stamp });
+  const booking = (id: string, date: string, status = 'scheduled') =>
+    ({ id, doctorName: 'Dr. Conceição', type: 'general', date, time: '14:00', status, recurrence: 'none', ...stamp });
+  const data = {
+    healthsync_health_records: [
+      reading('r1', 'weight', 72.4, 14),
+      reading('r2', 'blood_pressure', 132, 13, 84),
+      reading('r3', 'blood_pressure', 118, 12, 76),
+      reading('r4', 'sleep', 7.2, 12),
+      reading('r5', 'weight', 74.2, 6),
+    ],
+    healthsync_appointments: [booking('next', '2025-01-23'), booking('before', '2025-01-03'), booking('off', '2025-01-24', 'cancelled')],
+    healthsync_medications: [
+      {
+        id: 'm1', name: 'Magnesium', dosage: '200 mg', time: '08:00', takenToday: true, ...stamp,
+        takenDays: [10, 11, 13, 14, 15].map((date) => ({ day: `2025-01-${date}`, pill: true })),
+      },
+    ],
+    healthsync_symptoms: [
+      { id: 's2', name: 'Headache', severity: 'mild', recordedAt: at(1, 11), ...stamp },
+      { id: 's1', name: 'Headache', severity: 'moderate', recordedAt: at(1, 8), ...stamp },
+    ],
+  };
+  await page.addInitScript((entries) => {
+    for (const [key, value] of Object.entries(entries)) {
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(value));
+    }
+  }, data);
+}

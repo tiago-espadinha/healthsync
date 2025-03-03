@@ -70,6 +70,27 @@ export interface SymptomEntry {
   updatedAt: string;
 }
 
+/** What belongs to one visit. Kept in this browser only, like symptoms. */
+export interface VisitNotes {
+  id: string;
+  appointmentId: string;
+  /** Tells the dates of a repeating appointment apart, as `YYYY-MM-DD`. */
+  day: string;
+  questions: VisitQuestion[];
+  /** What the doctor said. */
+  said?: string;
+  medicationChanges?: string;
+  /** The id of the appointment booked as the follow-up. */
+  followUpId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VisitQuestion {
+  id: string;
+  text: string;
+}
+
 export type Page = 'dashboard' | 'metrics' | 'appointments' | 'medication' | 'doctors' | 'symptoms' | 'insights';
 
 export const METRIC_CONFIG: Record<MetricType, { label: string; unit: string; icon: string }> = {

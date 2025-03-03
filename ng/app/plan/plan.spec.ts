@@ -481,7 +481,9 @@ describe('cancelling, restoring and deleting', () => {
     for (const name of ['General', 'Dental']) {
       await press(`Delete ${name}`);
       expect(document.activeElement).toBe(button(`Keep ${name}`));
-      expect(panel()).toContain('Delete this appointment? This cannot be undone.');
+      expect(panel()).toContain(
+        'Delete this appointment? This cannot be undone. Questions and notes for its visits are deleted too.',
+      );
       // The second half of a double click on "Delete".
       button(`Yes, delete ${name}`).dispatchEvent(new MouseEvent('click', { detail: 2, bubbles: true }));
       await settle();

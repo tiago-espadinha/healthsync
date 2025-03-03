@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { SIGN_IN_STEPS, signIn, stubAccount } from './account.ts';
 import { ACCOUNTS_URL, ANGULAR_OPEN, ANGULAR_SCREENS, ANGULAR_URL, continueAsGuest, openScreen, SCREENS } from './app.ts';
-import { seedGuestData, seedMeds } from './sample-data.ts';
+import { seedGuestData, seedMeds, seedVisits } from './sample-data.ts';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -220,6 +220,120 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByRole('alert')).toContainText('Could not save.');
     await expect(page.getByRole('button', { name: 'Save changes' })).toBeFocused();
+    expect(found).toEqual([]);
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`axe reports no violations in the states of Visits for a guest in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await seedVisits(page);
+    const found: string[] = [];
+    const check = async (state: string) => found.push(...(await checkWidths(page, testInfo, 'Visits', state, theme)));
+    const button = (name: string) => page.getByRole('button', { name });
+    const open = async (path: string) => {
+      await page.goto(ANGULAR_URL + path);
+      await button('Continue without account').click();
+    };
+
+    await open('/visits');
+    await page.getByLabel('Add a question').fill('日 still fine?');
+    await button('Add').click();
+    await button('Download summary').click();
+    await expect(page.getByText('replaced with a question mark')).toBeVisible();
+    await page.getByLabel('Follow-up date').fill('2025-02-20');
+    await button('Save visit notes').click();
+    await expect(page.getByText('Follow-up booked for')).toBeVisible();
+    await check('prepared');
+
+    await button('Add').click();
+    await page.getByLabel('Follow-up date').fill('2025-01-20');
+    await button('Save visit notes').click();
+    await expect(page.getByText('Choose a day after the visit.')).toBeVisible();
+    await check('errors');
+
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => { throw new Error('full'); };
+      URL.createObjectURL = () => { throw new Error('refused'); };
+    });
+    await page.getByLabel('Add a question').fill('Lost?');
+    await button('Add').click();
+    await page.getByLabel('Follow-up date').fill('2025-02-21');
+    await button('Save visit notes').click();
+    await button('Download summary').click();
+    await expect(page.getByRole('alert')).toHaveCount(3);
+    await check('failed');
+
+    await open('/visits/off/2025-01-24');
+    await expect(page.getByText('This visit was cancelled.')).toBeVisible();
+    await check('cancelled');
+
+    await open('/visits/next/2025-01-22');
+    await expect(page.getByText('There is no visit at this address.')).toBeVisible();
+    await check('not-found');
+
+    await page.evaluate(() => {
+      for (const key of ['health_records', 'medications', 'symptoms', 'visits']) localStorage.setItem(`healthsync_${key}`, '{broken');
+    });
+    await open('/visits');
+    await expect(page.getByText('some of it could not be loaded')).toBeVisible();
+    await check('unreadable');
+    expect(found).toEqual([]);
+  });
+
+  test(`axe reports no violations in Visits without data in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.clock.setFixedTime(new Date('2025-01-15T10:00:00'));
+    const found: string[] = [];
+    const check = async (state: string) => found.push(...(await checkWidths(page, testInfo, 'Visits', state, theme)));
+    const enter = page.getByRole('button', { name: 'Continue without account' });
+
+    await page.goto(`${ANGULAR_URL}/visits`);
+    await enter.click();
+    await expect(page.getByText('No visit coming up.')).toBeVisible();
+    await check('none');
+
+    const stamp = { createdAt: '2025-01-02T09:00:00Z', updatedAt: '2025-01-02T09:00:00Z' };
+    const only = { id: 'only', doctorName: 'Dr. Example', type: 'dental', date: '2025-01-15', time: '14:00', status: 'scheduled', recurrence: 'none', ...stamp };
+    await page.evaluate((row) => localStorage.setItem('healthsync_appointments', row), JSON.stringify([only]));
+    await page.reload();
+    await enter.click();
+    await expect(page.getByText('No earlier visit to Dr. Example was found in Plan.')).toBeVisible();
+    await check('empty');
+    expect(found).toEqual([]);
+  });
+
+  test(`axe reports no violations in the states of Visits for an account in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.clock.setFixedTime(new Date('2025-01-15T10:00:00'));
+    await stubAccount(page);
+    const found: string[] = [];
+    const check = async (state: string) => found.push(...(await checkWidths(page, testInfo, 'Visits', state, theme)));
+    const headers = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': '*',
+      'access-control-expose-headers': 'content-range',
+      'content-range': '*/0',
+    };
+    const stamp = { created_at: '2025-01-02T08:00:00Z', updated_at: '2025-01-02T08:00:00Z' };
+    const row = { id: 'a1', doctor_name: 'Dr. Example', type: 'general', date: '2025-01-23', time: '14:00:00', status: 'scheduled', recurrence: 'none', ...stamp };
+    await page.route('**/rest/v1/appointments*', (route) => route.fulfill({ status: 200, headers, json: [row] }));
+    let failing = true;
+    // A status that the client does not try again by itself.
+    await page.route('**/rest/v1/health_records*', (route) =>
+      failing ? route.fulfill({ status: 400, headers, json: { message: 'refused' } }) : route.fulfill({ status: 200, headers, json: [] }));
+
+    await signIn(page);
+    await page.goto(`${ACCOUNTS_URL}/visits`);
+    await expect(page.getByRole('button', { name: /^Retry/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Download summary' })).toHaveAttribute('aria-disabled', 'true');
+    await check('not-loaded');
+
+    failing = false;
+    await page.getByRole('button', { name: /^Retry/ }).click();
+    await expect(page.getByText('Not available with an account yet.')).toBeVisible();
+    await expect(page.getByText('kept in this browser, not in your account')).toBeVisible();
+    await check('account');
     expect(found).toEqual([]);
   });
 }
