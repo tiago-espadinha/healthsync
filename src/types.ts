@@ -86,6 +86,23 @@ export interface VisitNotes {
   updatedAt: string;
 }
 
+export type RoutineMetric = Exclude<MetricType, 'steps'>;
+
+export type RoutineRepeat = 'daily' | 'weekdays' | 'weekly';
+
+/** A reading to log regularly. Kept in this browser only, like symptoms. */
+export interface Routine {
+  id: string;
+  metric: RoutineMetric;
+  repeat: RoutineRepeat;
+  /** For a weekly routine: 0 is Monday. */
+  weekday?: number;
+  /** Orders the routines of a day; a reading at any time of it counts. */
+  time: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface VisitQuestion {
   id: string;
   text: string;

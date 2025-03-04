@@ -6,6 +6,7 @@ import type {
   Medication,
   MetricType,
   RecurrencePattern,
+  Routine,
   SymptomEntry,
   SymptomSeverity,
   VisitNotes,
@@ -174,6 +175,29 @@ export class Symptoms extends Collection<SymptomEntry> {
   /** Leave `recordedAt` out when the time was not changed. */
   update(id: string, change: SymptomChange): Promise<void> {
     return this.writeLocal(nothing, (rows) => newestFirst(changed<SymptomEntry>(id, change)(rows)), id);
+  }
+
+  remove(id: string): Promise<void> {
+    return this.writeLocal(nothing, without(id));
+  }
+}
+
+export type RoutineDetails = Pick<Routine, 'metric' | 'repeat' | 'weekday' | 'time'>;
+
+export class Routines extends Collection<Routine> {
+  constructor(session: Scope) {
+    super(session, 'routines');
+  }
+
+  add(details: RoutineDetails): Promise<void> {
+    return this.writeLocal(
+      () => stamped(details),
+      (rows, routine) => [...rows, routine],
+    );
+  }
+
+  update(id: string, details: RoutineDetails): Promise<void> {
+    return this.writeLocal(nothing, changed<Routine>(id, details), id);
   }
 
   remove(id: string): Promise<void> {
