@@ -47,7 +47,7 @@ export function visitToOpen(appointments: readonly Appointment[], now: Date): Vi
 }
 
 /** Ignores case, extra spaces and how accents are stored. */
-const plain = (text: string) => text.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+export const plain = (text: string) => text.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 
 /** The latest earlier visit to the same doctor that has started and was not cancelled. */
 export function lastVisit(appointments: readonly Appointment[], visit: Visit, now: Date): Visit | undefined {
