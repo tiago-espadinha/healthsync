@@ -183,6 +183,20 @@ describe('form', () => {
     await submit();
     expect(status()).toBe('');
   });
+
+  it('keeps the days of an old schedule from counting as missed', async () => {
+    await openAsGuest([routine('weight')]);
+    await press('Edit Weight');
+    await choose('time', '09:00');
+    await submit();
+    expect(stored()[0]['scheduledFrom']).toBeUndefined();
+
+    await press('Edit Weight');
+    await choose('repeat', 'weekdays');
+    await submit();
+    expect(stored()[0]['scheduledFrom']).toBe('2026-01-28');
+    expect(squares().slice(0, 3)).toEqual(['off', 'off', 'due']);
+  });
 });
 
 describe('Home', () => {

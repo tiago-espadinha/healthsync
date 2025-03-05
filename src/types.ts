@@ -99,6 +99,8 @@ export interface Routine {
   weekday?: number;
   /** Orders the routines of a day; a reading at any time of it counts. */
   time: string;
+  /** The local day the metric or the days last changed. */
+  scheduledFrom?: string;
   createdAt: string;
   updatedAt: string;
 }

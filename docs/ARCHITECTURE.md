@@ -176,7 +176,8 @@ placeholders.
 - A routine asks for one reading of weight, blood pressure, sleep or heart rate on a local
   day: every day, weekdays or once a week. `ng/app/data/routines.ts` works out what is due.
 - One reading clears one routine of its metric for that day, whatever its time.
-- The week runs from Monday to Sunday. Days before a routine was made are not counted as missed.
+- The week runs from Monday to Sunday. Days before a routine was made, or before its metric
+  or days last changed, are not counted as missed.
 - Home shows the routines still due, and nothing while the readings load or have failed.
 
 ## Angular sign-in

@@ -28,6 +28,8 @@ function stamped<T extends object>(data: T) {
   const now = new Date().toISOString();
   return { ...data, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
 }
+import { dayOf } from './days';
+
 const nothing = () => undefined;
 
 const without = <T extends { id: string }>(id: string) => (rows: T[]) => rows.filter((row) => row.id !== id);
@@ -196,7 +198,16 @@ export class Routines extends Collection<Routine> {
   }
 
   update(id: string, details: RoutineDetails): Promise<void> {
-    return this.writeLocal(nothing, changed<Routine>(id, details), id);
+    return this.writeLocal(
+      nothing,
+      (rows: Routine[]) => {
+        const old = rows.find((row) => row.id === id);
+        const moved =
+          old && (old.metric !== details.metric || old.repeat !== details.repeat || old.weekday !== details.weekday);
+        return changed<Routine>(id, moved ? { ...details, scheduledFrom: dayOf(new Date()) } : details)(rows);
+      },
+      id,
+    );
   }
 
   remove(id: string): Promise<void> {

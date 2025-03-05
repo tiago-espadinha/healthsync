@@ -87,6 +87,12 @@ describe('routineWeek', () => {
     ]);
   });
 
+  it('does not count days before a change of schedule as missed, and keeps the done ones', () => {
+    const changed = routine('a', { createdAt: at(1), scheduledFrom: '2025-03-06' });
+    const week = routineWeek([changed], [reading('monday', at(3))], '2025-03-06');
+    expect(states(week)).toEqual(['done', 'off', 'off', 'due', 'ahead', 'ahead', 'ahead']);
+  });
+
   it('does not count days before the routine was made as missed', () => {
     const made = routine('a', { repeat: 'weekdays', createdAt: at(5, 23) });
     expect(states(routineWeek([made], [], '2025-03-06'))).toEqual(['off', 'off', 'missed', 'due', 'ahead', 'off', 'off']);

@@ -54,7 +54,8 @@ function stateOf(item: DayRoutine | undefined, day: string, today: string): Rout
   if (item.reading) return 'done';
   if (day === today) return 'due';
   if (day > today) return 'ahead';
-  return 'missed';
+  // The schedule of today says nothing about what an earlier one asked for.
+  return day < (item.routine.scheduledFrom ?? '') ? 'off' : 'missed';
 }
 
 export function routineWeek(routines: readonly Routine[], records: readonly HealthRecord[], today: string): RoutineWeek[] {
