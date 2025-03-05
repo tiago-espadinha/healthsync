@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { SIGN_IN_STEPS, signIn, stubAccount } from './account.ts';
 import { ACCOUNTS_URL, ANGULAR_OPEN, ANGULAR_SCREENS, ANGULAR_URL, continueAsGuest, openScreen, SCREENS } from './app.ts';
-import { seedGuestData, seedMeds, seedVisits } from './sample-data.ts';
+import { seedGuestData, seedMeds, seedRoutines, seedVisits } from './sample-data.ts';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -387,5 +387,33 @@ for (const theme of ['light', 'dark'] as const) {
       await link.hover();
       expect(await scan(page, testInfo, 'Hovered link')).toEqual([]);
     }
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`axe reports no violations in the states of Routines in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await seedRoutines(page);
+    const found: string[] = [];
+    const check = async (screen: string, state: string) => found.push(...(await checkWidths(page, testInfo, screen, state, theme)));
+    const enter = page.getByRole('button', { name: 'Continue without account' });
+
+    await page.goto(ANGULAR_URL);
+    await enter.click();
+    await expect(page.getByRole('region', { name: 'Routines due' })).toBeVisible();
+    await check('Home', 'routines-due');
+
+    await page.goto(`${ANGULAR_URL}/routines`);
+    await enter.click();
+    await expect(page.getByText('done so far')).toBeVisible();
+    await check('Routines', 'filled');
+    await page.getByRole('button', { name: /^Edit Sleep/ }).click();
+    await expect(page.getByRole('heading', { name: 'Edit routine' })).toBeFocused();
+    await page.getByLabel('Time', { exact: true }).fill('');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Enter a full time.')).toBeVisible();
+    await page.getByRole('button', { name: /^Delete Weight/ }).click();
+    await check('Routines', 'errors');
+    expect(found).toEqual([]);
   });
 }

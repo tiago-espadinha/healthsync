@@ -28,7 +28,6 @@ function stamped<T extends object>(data: T) {
   const now = new Date().toISOString();
   return { ...data, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
 }
-
 const nothing = () => undefined;
 
 const without = <T extends { id: string }>(id: string) => (rows: T[]) => rows.filter((row) => row.id !== id);

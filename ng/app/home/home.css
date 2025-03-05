@@ -167,8 +167,13 @@ polyline {
   font-size: var(--text-meta);
 }
 
-.coming {
+.coming,
+.routines {
   gap: 12px;
+}
+
+.routines .what {
+  flex: 1 1 120px;
 }
 
 .rows > li {
@@ -178,6 +183,27 @@ polyline {
 
 .rows > li:last-child {
   border-bottom: 0;
+}
+
+/* Yellow asks for action, as on Routines. */
+.routines .rows > li {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 8px 12px 8px 16px;
+  border-bottom: 0;
+  border-radius: var(--radius-row);
+  background: var(--yellow);
+  color: var(--on-yellow);
+  color-scheme: light;
+  --focus: var(--on-yellow);
+}
+
+.routines .rows > li + li {
+  margin-top: 8px;
+}
+
+.routines .meta {
+  color: inherit;
 }
 
 .number {
@@ -208,6 +234,11 @@ polyline {
 @media (max-width: 767.98px) {
   .row > * {
     flex-basis: 100%;
+  }
+
+  /* The same size as the headings of the blocks around it. */
+  .routines h2 {
+    font-size: var(--text-body);
   }
 
   /* Next appointment and sleep share a row, except on the narrowest screens. */

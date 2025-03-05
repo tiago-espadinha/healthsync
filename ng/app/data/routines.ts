@@ -15,6 +15,8 @@ export function isScheduled({ repeat, weekday, createdAt }: Routine, day: string
   return repeat === 'weekdays' ? weekdayOf(day) < 5 : weekdayOf(day) === weekday;
 }
 
+export const byTime = (a: Routine, b: Routine) => a.time.localeCompare(b.time);
+
 export interface DayRoutine {
   readonly routine: Routine;
   /** The reading that cleared it. */
@@ -31,7 +33,7 @@ export function routinesOn(routines: readonly Routine[], records: readonly Healt
     .sort((a, b) => Date.parse(a.recordedAt) - Date.parse(b.recordedAt));
   return routines
     .filter((routine) => isScheduled(routine, day))
-    .sort((a, b) => a.time.localeCompare(b.time))
+    .sort(byTime)
     .map((routine) => {
       const index = readings.findIndex((record) => record.type === routine.metric);
       return { routine, reading: index < 0 ? undefined : readings.splice(index, 1)[0] };
@@ -47,28 +49,25 @@ export interface RoutineWeek {
   readonly days: readonly { readonly day: string; readonly state: RoutineState }[];
 }
 
+function stateOf(item: DayRoutine | undefined, day: string, today: string): RoutineState {
+  if (!item) return 'off';
+  if (item.reading) return 'done';
+  if (day === today) return 'due';
+  if (day > today) return 'ahead';
+  return 'missed';
+}
+
 export function routineWeek(routines: readonly Routine[], records: readonly HealthRecord[], today: string): RoutineWeek[] {
   const start = weekStart(today);
   const week = Array.from({ length: 7 }, (_, index) => {
     const day = addDays(start, index);
     return { day, items: routinesOn(routines, records, day) };
   });
-  return [...routines]
-    .sort((a, b) => a.time.localeCompare(b.time))
-    .map((routine) => ({
-      routine,
-      days: week.map(({ day, items }) => {
-        const item = items.find((other) => other.routine.id === routine.id);
-        const state: RoutineState = !item
-          ? 'off'
-          : item.reading
-            ? 'done'
-            : day < today
-              ? 'missed'
-              : day === today
-                ? 'due'
-                : 'ahead';
-        return { day, state };
-      }),
-    }));
+  return [...routines].sort(byTime).map((routine) => ({
+    routine,
+    days: week.map(({ day, items }) => {
+      const item = items.find((other) => other.routine.id === routine.id);
+      return { day, state: stateOf(item, day, today) };
+    }),
+  }));
 }

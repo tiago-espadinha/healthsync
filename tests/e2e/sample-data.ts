@@ -78,3 +78,25 @@ export async function seedVisits(page: Page) {
     }
   }, data);
 }
+
+/** For Routines and Home: one done and one due today, a missed day and a weekly one. */
+export async function seedRoutines(page: Page) {
+  await page.clock.setFixedTime(new Date('2025-01-15T10:00:00'));
+  const at = (date: number, hour = 9) => new Date(2025, 0, date, hour).toISOString();
+  const stamp = { createdAt: at(1), updatedAt: at(1) };
+  const routine = (id: string, metric: string, time: string, repeat = 'daily', weekday?: number) =>
+    ({ id, metric, time, repeat, weekday, ...stamp });
+  const data = {
+    healthsync_routines: [
+      routine('w', 'weight', '08:00'),
+      routine('b', 'blood_pressure', '20:00'),
+      routine('s', 'sleep', '07:30', 'weekly', 4),
+    ],
+    // Newest first, as the app stores them.
+    healthsync_health_records: [15, 13].map((date) =>
+      ({ id: `r${date}`, type: 'weight', value: 72.4, unit: 'kg', recordedAt: at(date), ...stamp })),
+  };
+  await page.addInitScript((entries) => {
+    for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, JSON.stringify(value));
+  }, data);
+}
