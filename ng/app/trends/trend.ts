@@ -119,7 +119,9 @@ export const averageText = (metric: RoutineMetric, { value, second }: Average) =
   readingText({ type: metric, value, secondaryValue: second });
 
 function direction(now: Average, before: Average): 'up' | 'down' | 'same' {
-  const change = now.value - before.value || (now.second ?? 0) - (before.second ?? 0);
+  // A missing diastolic value is not a fall to nothing.
+  const second = now.second !== undefined && before.second !== undefined ? now.second - before.second : 0;
+  const change = now.value - before.value || second;
   if (change === 0) return 'same';
   return change > 0 ? 'up' : 'down';
 }
@@ -248,9 +250,9 @@ export function linesUp(
   const length = span === 1 ? 'day' : `${span} days`;
   const since = days.filter((day) => day >= change && day <= today).length;
   const text = `${name} logged ${times(since)} in the ${length} since the medication change on ${dateText(dateOf(change), dateOf(today).getFullYear())}.`;
-  // Without anything logged earlier, an empty stretch before says nothing.
-  if (![...symptoms, ...records].some((entry) => dayOfEntry(entry) < change)) return text;
   const from = addDays(change, -span);
+  // Unless the entries go back over the whole stretch before, it cannot be said to be empty.
+  if (![...symptoms, ...records].some((entry) => dayOfEntry(entry) <= from)) return text;
   const before = days.filter((day) => day >= from && day < change).length;
   return `${text} ${capitalized(times(before))} in the ${length} before.`;
 }

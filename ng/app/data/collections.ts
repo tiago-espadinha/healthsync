@@ -228,7 +228,8 @@ export class Targets extends Collection<Target> {
   set(metric: RoutineMetric, values: TargetValues): Promise<void> {
     return this.writeLocal(
       () => ({ ...stamped(values), id: metric }),
-      (rows, target) => [...others(rows, target), target],
+      // A change keeps the day the target was first set.
+      (rows, target) => [...others(rows, target), { ...target, createdAt: rows.find((row) => row.id === metric)?.createdAt ?? target.createdAt }],
     );
   }
 

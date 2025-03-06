@@ -136,6 +136,13 @@ describe('this week in plain words', () => {
   });
 });
 
+describe('a missing diastolic value', () => {
+  it('is not reported as a change', () => {
+    const records = [reading(27, 120, 'blood_pressure'), reading(20, 120, 'blood_pressure', 80)];
+    expect(pressureWeek(records, undefined, TODAY)?.change).toBe('Same as last week');
+  });
+});
+
 describe('what lines up', () => {
   it('takes the symptom logged most, however it was spelled', () => {
     const top = topSymptom([symptom(20), symptom(22, ' headache '), symptom(23, 'Nausea')], TODAY)!;
@@ -153,6 +160,10 @@ describe('what lines up', () => {
     expect(linesUp(symptoms, [reading(1, 70)], '2026-01-19', TODAY)).toBe(
       'Headache logged 3 times in the 10 days since the medication change on 19 Jan. Not once in the 10 days before.',
     );
+  });
+
+  it('does not call a stretch empty when the entries start inside it', () => {
+    expect(linesUp([symptom(20), symptom(24), symptom(26)], [reading(18, 70)], '2026-01-19', TODAY)).not.toContain('before');
   });
 
   it('says nothing about before when nothing was logged then', () => {
