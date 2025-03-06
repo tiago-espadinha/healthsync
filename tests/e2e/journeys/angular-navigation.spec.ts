@@ -12,6 +12,7 @@ const CONTENT: Record<string, string> = {
   '/meds': 'Schedule and stock',
   '/visits': 'No visit coming up. Book an appointment in Plan to prepare for it here.',
   '/routines': 'Nothing yet. Add a reading you want to log regularly.',
+  '/trends': 'No blood pressure logged in the last 7 days.',
   '/sign-in': 'Sign-in is not available',
   '/nope': 'There is no page at this address.',
 };

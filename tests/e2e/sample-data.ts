@@ -100,3 +100,43 @@ export async function seedRoutines(page: Page) {
     for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, JSON.stringify(value));
   }, data);
 }
+
+/** For Trends: a month of readings, a repeated symptom, a medication change, targets and a visit to take them to. */
+export async function seedTrends(page: Page) {
+  await page.clock.setFixedTime(new Date('2025-01-15T10:00:00'));
+  const at = (month: number, date: number) => new Date(2025, month, date, 9).toISOString();
+  const stamp = { createdAt: at(0, 1), updatedAt: at(0, 1) };
+  // Every other day, newest first as the app stores them, falling after the change on 3 January.
+  const readings = Array.from({ length: 15 }, (_, index) => 15 - index * 2).flatMap((date, index) => {
+    const reading = (type: string, value: number, secondaryValue?: number) =>
+      ({ id: `${type}${index}`, type, value, secondaryValue, unit: '', recordedAt: at(0, date), ...stamp });
+    const before = date < 3 ? 12 : index;
+    return [
+      reading('blood_pressure', 118 + before, 76 + Math.round(before / 2)),
+      reading('weight', 72 + (index % 3) * 0.4),
+      reading('sleep', 6.75 + (index % 2)),
+      reading('heart_rate', 62 + (index % 4)),
+    ];
+  });
+  const data = {
+    healthsync_health_records: readings,
+    healthsync_symptoms: [13, 9, 5].map((date) =>
+      ({ id: `s${date}`, name: 'Headache', severity: 'mild', recordedAt: at(0, date), ...stamp })),
+    healthsync_appointments: [
+      { id: 'next', doctorName: 'Dr. Example', type: 'general', date: '2025-01-23', time: '14:00', status: 'scheduled', recurrence: 'none', ...stamp },
+    ],
+    healthsync_visits: [
+      { id: 'v', appointmentId: 'before', day: '2025-01-03', questions: [], medicationChanges: 'Dose raised to 10 mg', ...stamp },
+    ],
+    healthsync_targets: [
+      { id: 'blood_pressure', max: 130, secondaryMax: 80, ...stamp },
+      { id: 'weight', min: 70, max: 73, ...stamp },
+      { id: 'sleep', min: 7.5, ...stamp },
+    ],
+  };
+  await page.addInitScript((entries) => {
+    for (const [key, value] of Object.entries(entries)) {
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(value));
+    }
+  }, data);
+}

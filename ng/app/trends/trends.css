@@ -1,0 +1,97 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-block);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-block);
+}
+
+.row > * {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.row > .chart {
+  flex: 2 1 420px;
+  gap: 14px;
+  --topic-label: var(--text-label);
+}
+
+.week:has(.figure) {
+  justify-content: space-between;
+  min-height: 380px;
+}
+
+.figure > span {
+  display: block;
+}
+
+.stat {
+  font-size: 150px;
+  line-height: 0.85;
+}
+
+.over {
+  margin-top: 4px;
+  font-weight: 800;
+  font-size: 28px;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.against {
+  width: 100%;
+  padding-top: 16px;
+  border-top: var(--border) solid var(--text);
+}
+
+.title {
+  font-weight: 800;
+  font-size: var(--text-label);
+}
+
+.toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.words {
+  gap: 6px;
+}
+
+.words .rows > li {
+  padding: 10px 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.words .rows > li:last-child {
+  border-bottom: 0;
+}
+
+.targets {
+  gap: 6px;
+}
+
+@media (max-width: 767.98px) {
+  .row > * {
+    flex-basis: 100%;
+  }
+
+  .row > .chart {
+    flex-basis: 100%;
+  }
+
+  .week:has(.figure) {
+    min-height: 0;
+  }
+
+  .stat {
+    font-size: 120px;
+  }
+}

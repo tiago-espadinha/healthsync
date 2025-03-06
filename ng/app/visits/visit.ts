@@ -37,13 +37,18 @@ export function visitToOpen(appointments: readonly Appointment[], now: Date): Vi
     .sort(byStart);
   if (visits.length > 0) return visits.find((visit) => startOf(visit) > now.getTime()) ?? visits.at(-1);
 
-  return kept
-    .filter(({ status }) => status !== 'completed')
+  return nextVisit(appointments, now);
+}
+
+/** The next one still to start: not one that is over, cancelled or completed. */
+export function nextVisit(appointments: readonly Appointment[], now: Date): Visit | undefined {
+  return appointments
+    .filter(({ status }) => status !== 'cancelled' && status !== 'completed')
     .flatMap((appointment) => {
       const day = nextOccurrence(appointment, now);
       return day === undefined ? [] : { appointment, day };
     })
-    .sort(byStart)[0];
+    .sort((a, b) => startOf(a) - startOf(b))[0];
 }
 
 /** Ignores case, extra spaces and how accents are stored. */
