@@ -452,3 +452,18 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await checkWidths(page, testInfo, 'Trends', 'unused', theme)).toEqual([]);
   });
 }
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`axe reports no violations in Trends with unreadable entries in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await seedTrends(page);
+    // Readings stay readable, so that the blocks show what else is missing.
+    await page.addInitScript(() => {
+      for (const key of ['healthsync_symptoms', 'healthsync_targets']) localStorage.setItem(key, '{');
+    });
+    await page.goto(`${ANGULAR_URL}/trends`);
+    await page.getByRole('button', { name: 'Continue without account' }).click();
+    await expect(page.getByText('Your target could not be read')).toBeVisible();
+    expect(await checkWidths(page, testInfo, 'Trends', 'unreadable', theme)).toEqual([]);
+  });
+}
