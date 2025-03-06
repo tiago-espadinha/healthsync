@@ -1,0 +1,57 @@
+<div class="row">
+  <hs-topic class="block block-blue week" label="Blood pressure this week" [source]="records">
+    @if (pressure().week; as week) {
+      <p class="figure">
+        <span class="stat stat-l">{{ week.systolic }}</span>&ngsp;
+        <span class="over">{{ week.over }}</span>
+      </p>
+      <div class="against">
+        <p class="title">{{ week.change }}</p>
+        <p>{{ pressure().target }}</p>
+      </div>
+    } @else {
+      <p>No blood pressure logged in the last 7 days.</p>
+      <a class="pill" routerLink="/track" fragment="log" [state]="{ metric: 'blood_pressure' }">Log blood pressure</a>
+    }
+  </hs-topic>
+
+  <hs-topic class="block chart" [label]="shown().title + ', last 30 days'" [source]="records">
+    <div aside class="toggle" role="group" aria-label="Metric">
+      @for (option of metrics; track option.id) {
+        <button type="button" [attr.aria-pressed]="option.id === metric()" (click)="metric.set(option.id)">{{ option.label }}</button>
+      }
+    </div>
+    @if (chart(); as chart) {
+      <hs-trend-chart [chart]="chart" />
+    } @else {
+      <p>No {{ shown().none }} logged in the last 30 days.</p>
+      <a class="pill" routerLink="/track" fragment="log" [state]="{ metric: metric() }">Log {{ shown().none }}</a>
+    }
+    @if (missing(); as missing) {
+      <p class="notice" role="alert">Your {{ missing }} could not be shown on the chart.</p>
+    }
+  </hs-topic>
+</div>
+
+<div class="row">
+  <hs-topic class="block block-yellow" label="What lines up" [source]="records">
+    <hs-lines-up [session]="session" [finding]="finding()" [unknown]="findingUnknown()" [now]="clock.now()" />
+  </hs-topic>
+
+  <hs-topic class="block block-inverse words" label="This week in plain words" [source]="records">
+    @if (words().length > 0) {
+      <ul class="rows">
+        @for (sentence of words(); track sentence) {
+          <li>{{ sentence }}</li>
+        }
+      </ul>
+    } @else {
+      <p>Nothing logged in the last 7 days.</p>
+      <a class="pill" routerLink="/track" fragment="log">Log a reading</a>
+    }
+  </hs-topic>
+
+  <hs-topic class="block block-subtle targets" label="Your targets" [source]="records">
+    <hs-targets [targets]="session.targets" [records]="records.items()" [today]="clock.today()" [onServer]="records.onServer" />
+  </hs-topic>
+</div>

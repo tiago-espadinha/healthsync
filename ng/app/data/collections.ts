@@ -7,6 +7,8 @@ import type {
   MetricType,
   RecurrencePattern,
   Routine,
+  RoutineMetric,
+  Target,
   SymptomEntry,
   SymptomSeverity,
   VisitNotes,
@@ -212,6 +214,27 @@ export class Routines extends Collection<Routine> {
 
   remove(id: string): Promise<void> {
     return this.writeLocal(nothing, without(id));
+  }
+}
+
+export type TargetValues = Pick<Target, 'min' | 'max' | 'secondaryMax'>;
+
+export class Targets extends Collection<Target> {
+  constructor(session: Scope) {
+    super(session, 'targets');
+  }
+
+  /** Adds the target of a metric, or replaces it. */
+  set(metric: RoutineMetric, values: TargetValues): Promise<void> {
+    return this.writeLocal(
+      () => ({ ...stamped(values), id: metric }),
+      // A change keeps the day the target was first set.
+      (rows, target) => [...others(rows, target), { ...target, createdAt: rows.find((row) => row.id === metric)?.createdAt ?? target.createdAt }],
+    );
+  }
+
+  remove(metric: RoutineMetric): Promise<void> {
+    return this.writeLocal(nothing, without(metric));
   }
 }
 

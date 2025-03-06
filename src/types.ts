@@ -105,6 +105,19 @@ export interface Routine {
   updatedAt: string;
 }
 
+/** What the person aims for, one per metric. Kept in this browser only, like symptoms. */
+export interface Target {
+  id: RoutineMetric;
+  /** Lowest value inside the target: weight, heart rate and hours of sleep. */
+  min?: number;
+  /** Highest value inside the target for weight and heart rate; blood pressure stays below it. */
+  max?: number;
+  /** The diastolic value blood pressure stays below. */
+  secondaryMax?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface VisitQuestion {
   id: string;
   text: string;

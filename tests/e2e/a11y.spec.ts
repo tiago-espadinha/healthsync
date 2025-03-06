@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { SIGN_IN_STEPS, signIn, stubAccount } from './account.ts';
 import { ACCOUNTS_URL, ANGULAR_OPEN, ANGULAR_SCREENS, ANGULAR_URL, continueAsGuest, openScreen, SCREENS } from './app.ts';
-import { seedGuestData, seedMeds, seedRoutines, seedVisits } from './sample-data.ts';
+import { seedGuestData, seedMeds, seedRoutines, seedTrends, seedVisits } from './sample-data.ts';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -426,5 +426,55 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: /^Delete Weight/ }).click();
     await check('Routines', 'errors');
     expect(found).toEqual([]);
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`axe reports no violations in the states of Trends in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await seedTrends(page);
+    const found: string[] = [];
+    const check = async (state: string) => found.push(...(await checkWidths(page, testInfo, 'Trends', state, theme)));
+    const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+
+    await page.goto(`${ANGULAR_URL}/trends`);
+    await button('Continue without account').click();
+    await expect(page.getByRole('img', { name: /^Systolic/ })).toBeVisible();
+    await check('pressure');
+    for (const metric of ['Weight', 'Sleep', 'Heart rate']) {
+      await button(metric).click();
+      await expect(button(metric)).toHaveAttribute('aria-pressed', 'true');
+      await check(metric.toLowerCase().replace(' ', '-'));
+    }
+    await button(/^Add to questions/).click();
+    await button('Edit sleep target').click();
+    await page.getByLabel('Minutes').fill('99');
+    await button('Save').click();
+    await expect(page.getByText('Enter whole minutes from 0 to 59.')).toBeVisible();
+    await check('errors');
+    expect(found).toEqual([]);
+  });
+
+  test(`axe reports no violations in Trends without entries in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto(`${ANGULAR_URL}/trends`);
+    await page.getByRole('button', { name: 'Continue without account' }).click();
+    await expect(page.getByText('No blood pressure logged in the last 7 days.')).toBeVisible();
+    expect(await checkWidths(page, testInfo, 'Trends', 'unused', theme)).toEqual([]);
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`axe reports no violations in Trends with unreadable entries in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await seedTrends(page);
+    // Readings stay readable, so that the blocks show what else is missing.
+    await page.addInitScript(() => {
+      for (const key of ['healthsync_symptoms', 'healthsync_targets']) localStorage.setItem(key, '{');
+    });
+    await page.goto(`${ANGULAR_URL}/trends`);
+    await page.getByRole('button', { name: 'Continue without account' }).click();
+    await expect(page.getByText('Your target could not be read')).toBeVisible();
+    expect(await checkWidths(page, testInfo, 'Trends', 'unreadable', theme)).toEqual([]);
   });
 }
