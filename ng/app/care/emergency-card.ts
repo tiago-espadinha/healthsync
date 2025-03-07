@@ -110,7 +110,13 @@ interface Draft {
     }
     @media print {
       section {
-        font-size: 12pt;
+        gap: 8px;
+        padding: 14px;
+        font-size: 10pt;
+        line-height: 1.2;
+      }
+      dl div {
+        padding: 4px 0;
       }
       .allergy {
         color: inherit;
