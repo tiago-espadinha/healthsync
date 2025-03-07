@@ -95,11 +95,13 @@ interface Draft {
     }
   `,
   styles: `
+    /* A column, so that a form opens under its own block and moves nothing beside it. */
     :host {
-      display: contents;
-    }
-    section {
+      display: flex;
       flex: 1 1 300px;
+      flex-direction: column;
+      gap: var(--gap-block);
+      min-width: 0;
     }
     .rows > li {
       padding: 10px 0;

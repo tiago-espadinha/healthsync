@@ -11,7 +11,7 @@ import { EmergencyCardBlock } from './emergency-card';
     <hs-doctors />
   `,
   styles: `
-    /* The blocks and their forms are items of this row; each part is only a wrapper. */
+    /* Each part is a column of its block and that block's form. */
     :host {
       display: flex;
       flex-wrap: wrap;

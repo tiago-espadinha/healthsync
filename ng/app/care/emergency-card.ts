@@ -18,11 +18,20 @@ interface Draft {
     <section class="block block-inverse print-sheet" aria-labelledby="emergency-card">
       <div>
         <h2 id="emergency-card" class="block-label" tabindex="-1">Emergency card</h2>
-        <p class="meta no-print">Saved in this browser.</p>
+        <p class="meta no-print">
+          @if (cards.onServer || medications.onServer) {
+            The card is kept in this browser only, not with your account.
+          } @else {
+            Saved in this browser.
+          }
+        </p>
       </div>
       @if (cards.error(); as error) {
         <p class="notice" role="alert">{{ error }}</p>
       } @else {
+        @if (empty()) {
+          <p class="no-print">Add what someone should know in an emergency.</p>
+        }
         <dl>
           @for (row of rows(); track row.label) {
             <div>
@@ -36,13 +45,12 @@ interface Draft {
             </div>
           }
         </dl>
-        @if (cards.onServer || medications.onServer) {
-          <p class="meta no-print">The card is kept in this browser only, not with your account.</p>
-        }
         <p class="status no-print" role="status">{{ status() }}</p>
         <div class="actions no-print">
           <button type="button" [attr.aria-disabled]="unready() || null" (click)="print()">Print card</button>
-          <button type="button" id="edit-emergency-card" (click)="edit()">Edit card</button>
+          <button type="button" id="edit-emergency-card" [class.pill-action]="empty()" (click)="edit()">
+            Edit card
+          </button>
         </div>
       }
     </section>
@@ -57,11 +65,13 @@ interface Draft {
     }
   `,
   styles: `
+    /* A column, so that a form opens under its own block and moves nothing beside it. */
     :host {
-      display: contents;
-    }
-    section {
+      display: flex;
       flex: 1 1 300px;
+      flex-direction: column;
+      gap: var(--gap-block);
+      min-width: 0;
     }
     dl,
     dd {
@@ -88,8 +98,11 @@ interface Draft {
       overflow-wrap: anywhere;
       white-space: pre-line;
     }
+    /* Tall enough to tap. */
     dd a {
-      display: block;
+      display: flex;
+      align-items: center;
+      min-height: 44px;
     }
     .missing {
       font-weight: 400;
@@ -118,8 +131,12 @@ interface Draft {
       dl div {
         padding: 4px 0;
       }
+      dd a {
+        min-height: 0;
+      }
       .allergy {
         color: inherit;
+        text-decoration: underline 2px;
       }
     }
   `,
@@ -152,6 +169,8 @@ export class EmergencyCardBlock {
       row('Call first', card?.callName, card?.callPhone ? '' : 'Not added', card?.callPhone),
     ];
   });
+
+  protected readonly empty = computed(() => this.cards.items().length === 0);
 
   protected readonly draft = signal<Draft | null>(null);
   protected readonly status = signal('');
