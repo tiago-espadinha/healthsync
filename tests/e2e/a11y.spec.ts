@@ -478,3 +478,51 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await checkWidths(page, testInfo, 'Trends', 'unreadable', theme)).toEqual([]);
   });
 }
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`axe reports no violations in the states of Care in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    const found: string[] = [];
+    const check = async (state: string) => found.push(...(await checkWidths(page, testInfo, 'Care', state, theme)));
+    const button = (name: string | RegExp) => page.getByRole('button', { name });
+    const enter = button('Continue without account');
+
+    await page.goto(`${ANGULAR_URL}/care`);
+    await enter.click();
+    await expect(page.getByText('No doctor added yet.')).toBeVisible();
+    await check('empty');
+
+    await button('New doctor').click();
+    await button('Add doctor').click();
+    await expect(page.getByText('Enter the name.')).toBeVisible();
+    await button('Edit card').click();
+    await check('forms');
+
+    await page.getByLabel('Allergies, optional').fill('Penicillin');
+    await button('Save card').click();
+    await page.getByLabel('Name', { exact: true }).fill('Dr. Example');
+    await page.getByLabel('Specialty').fill('Cardiology');
+    await page.getByLabel('Phone', { exact: true }).fill('210 000 000');
+    await button('Add doctor').click();
+    await button('Delete Dr. Example').click();
+    await check('filled');
+
+    await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('full'); }; });
+    await button(/^Yes, delete/).click();
+    await button('Edit card').click();
+    await button('Save card').click();
+    await expect(page.getByRole('alert')).toHaveCount(2);
+    await check('failed');
+
+    // Gives back the storage that refused to write.
+    await page.reload();
+    await page.evaluate(() => {
+      for (const key of ['emergency_card', 'doctor_contacts', 'medications']) localStorage.setItem(`healthsync_${key}`, '{broken');
+    });
+    await page.reload();
+    await enter.click();
+    await expect(page.getByRole('alert')).toHaveCount(2);
+    await check('unreadable');
+    expect(found).toEqual([]);
+  });
+}
