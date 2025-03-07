@@ -36,7 +36,7 @@ interface Draft {
           @for (row of rows(); track row.label) {
             <div>
               <dt>{{ row.label }}</dt>
-              <dd [class.missing]="!row.value" [class.allergy]="row.value && row.label === 'Allergies'">
+              <dd [class.missing]="!row.value && !row.phone" [class.allergy]="row.value && row.label === 'Allergies'">
                 {{ row.value || row.missing }}
                 @if (row.phone) {
                   <a [href]="'tel:' + row.phone">{{ row.phone }}</a>
@@ -170,7 +170,10 @@ export class EmergencyCardBlock {
     ];
   });
 
-  protected readonly empty = computed(() => this.cards.items().length === 0);
+  protected readonly empty = computed(() => {
+    const card = this.cards.items()[0];
+    return !card || ![card.conditions, card.allergies, card.bloodType, card.callName, card.callPhone].some(Boolean);
+  });
 
   protected readonly draft = signal<Draft | null>(null);
   protected readonly status = signal('');

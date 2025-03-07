@@ -162,6 +162,7 @@ export class Doctors {
   protected open(draft: Draft): void {
     this.draft.set(draft);
     this.status.set('');
+    this.failed.set(null);
     this.focus('doctor');
   }
 

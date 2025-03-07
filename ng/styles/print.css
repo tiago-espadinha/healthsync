@@ -1,4 +1,4 @@
-/* A screen that marks a `.print-sheet` prints only that, on a white page. */
+/* A screen that marks a `.print-sheet` prints only that, on a white page. The margin applies to every printout. */
 @media print {
   @page {
     margin: 12mm;
