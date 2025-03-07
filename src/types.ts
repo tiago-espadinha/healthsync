@@ -60,6 +60,19 @@ export interface DoctorContact {
   updatedAt: string;
 }
 
+/** What someone helping in a hurry needs to know. Kept in this browser only, like symptoms. */
+export interface EmergencyCard {
+  /** There is one card per person. */
+  id: 'card';
+  conditions?: string;
+  allergies?: string;
+  bloodType?: string;
+  callName?: string;
+  callPhone?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SymptomEntry {
   id: string;
   name: string;

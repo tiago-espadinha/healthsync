@@ -7,6 +7,7 @@ export const STORAGE_KEYS = {
   visits: 'healthsync_visits',
   routines: 'healthsync_routines',
   targets: 'healthsync_targets',
+  emergencyCard: 'healthsync_emergency_card',
 } as const;
 
 export function loadFromStorage<T>(key: keyof typeof STORAGE_KEYS, accountId?: string): T[] {

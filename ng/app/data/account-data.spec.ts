@@ -467,8 +467,8 @@ describe('two tabs', () => {
     for (const key of Object.values(STORAGE_KEYS)) seed(key, 'row');
     const [first] = openTwo({ guestOnly: true });
     const s = first.session();
-    const lists = [s.healthRecords, s.appointments, s.medications, s.symptoms, s.contacts, s.visits];
-    expect(lists.flatMap((list) => ids(list.items()))).toHaveLength(6);
+    const lists = [s.healthRecords, s.appointments, s.medications, s.symptoms, s.contacts, s.visits, s.emergencyCard];
+    expect(lists.flatMap((list) => ids(list.items()))).toHaveLength(7);
 
     localStorage.clear();
     announce(null);
@@ -739,5 +739,30 @@ describe('routines', () => {
     expect(data.session().routines.canSave).toBe(false);
     await expect(data.session().routines.add(details)).rejects.toThrow();
     expect(localStorage.getItem(STORAGE_KEYS.routines)).toBe('{broken');
+  });
+});
+
+describe('emergency card', () => {
+  const stored = () => JSON.parse(localStorage.getItem(STORAGE_KEYS.emergencyCard)!);
+
+  it('stays one row, keeping when it was made and what was not changed', async () => {
+    const { emergencyCard } = setUp({ guestOnly: true }).session();
+
+    await emergencyCard.set({ allergies: 'Penicillin', conditions: 'Asthma' });
+    const [made] = stored();
+    await emergencyCard.set({ conditions: undefined });
+
+    expect(stored()).toEqual([expect.objectContaining({ id: 'card', allergies: 'Penicillin', createdAt: made.createdAt })]);
+    expect(stored()[0]).not.toHaveProperty('conditions');
+  });
+
+  it('keeps the card of each account apart from the guest one', async () => {
+    const data = setUp();
+    await signIn(null);
+    await data.session().emergencyCard.set({ allergies: 'Guest only' });
+
+    await signIn('a');
+
+    expect(data.session().emergencyCard.items()).toEqual([]);
   });
 });
