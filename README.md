@@ -83,9 +83,10 @@ The built application can also be inspected with `npm run preview`.
 ## Account and browser-local data
 
 Switching accounts resets visible data and forms. Guest records stay guest-only and are
-not imported into accounts. Symptoms and doctor contacts are stored in the browser,
-separately per account, and are not synchronized to Supabase. Local storage is not
-encrypted.
+not imported into accounts. Symptoms, doctor contacts and, in the Angular app, routines,
+visit notes, targets and the emergency card (conditions, allergies, a contact's phone
+number) are stored in the browser, separately per account, and are not synchronized to
+Supabase. Local storage is not encrypted.
 
 ## Documentation
 
