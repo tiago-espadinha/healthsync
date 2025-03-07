@@ -127,6 +127,30 @@ describe('emergency card', () => {
     expect(card()).toContain('kept in this browser only');
   });
 
+  it('drops a half-typed card when the account changes', async () => {
+    await open(fake.asClient);
+    fake.emit('a');
+    await settle();
+    await press('Edit card');
+    field('allergies').value = 'Penicillin';
+
+    fake.emit('b');
+    await settle();
+
+    expect(page.querySelector('hs-card-form')).toBeNull();
+    expect(card()).toContain('Allergies Not added');
+  });
+
+  it('shows a card saved in another tab', async () => {
+    await openAsGuest();
+    store('emergencyCard', [{ id: 'card', allergies: 'Latex', createdAt: MADE, updatedAt: MADE }]);
+
+    window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEYS.emergencyCard, storageArea: localStorage }));
+    await settle();
+
+    expect(card()).toContain('Allergies Latex');
+  });
+
   it('offers neither a form nor print for a card that cannot be read, and leaves it alone', async () => {
     localStorage.setItem(STORAGE_KEYS.emergencyCard, '{broken');
     await openAsGuest();
