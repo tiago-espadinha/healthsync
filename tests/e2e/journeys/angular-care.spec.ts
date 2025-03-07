@@ -40,7 +40,9 @@ test('a full emergency card prints alone on one page', async ({ page }) => {
   await page.screenshot({ path: 'screenshots/angular-care-print.png', fullPage: true });
 
   for (const format of ['A4', 'Letter']) {
-    const pdf = await page.pdf({ format, preferCSSPageSize: false });
+    // The margin that the print styles set, in case the browser does not take it from them.
+    const margin = { top: '12mm', right: '12mm', bottom: '12mm', left: '12mm' };
+    const pdf = await page.pdf({ format, margin });
     expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g), format).toHaveLength(1);
   }
 });
