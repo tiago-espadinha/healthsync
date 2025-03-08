@@ -467,8 +467,8 @@ describe('two tabs', () => {
     for (const key of Object.values(STORAGE_KEYS)) seed(key, 'row');
     const [first] = openTwo({ guestOnly: true });
     const s = first.session();
-    const lists = [s.healthRecords, s.appointments, s.medications, s.symptoms, s.contacts, s.visits, s.emergencyCard];
-    expect(lists.flatMap((list) => ids(list.items()))).toHaveLength(7);
+    const lists = [s.healthRecords, s.appointments, s.medications, s.symptoms, s.contacts, s.visits, s.emergencyCard, s.checkups];
+    expect(lists.flatMap((list) => ids(list.items()))).toHaveLength(8);
 
     localStorage.clear();
     announce(null);

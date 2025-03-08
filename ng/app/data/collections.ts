@@ -1,6 +1,7 @@
 import type * as api from '../../../src/services/supabaseService';
 import type {
   Appointment,
+  Checkup,
   DoctorContact,
   EmergencyCard,
   HealthRecord,
@@ -257,6 +258,39 @@ export class EmergencyCards extends Collection<EmergencyCard> {
       () => stamped({}),
       (rows, added) => [{ ...added, ...rows[0], ...change, id: 'card', updatedAt: added.updatedAt }],
     );
+  }
+}
+
+export type CheckupDetails = Pick<Checkup, 'name' | 'everyMonths' | 'lastDone'>;
+
+export class Checkups extends Collection<Checkup> {
+  constructor(session: Scope) {
+    super(session, 'checkups');
+  }
+
+  add(details: CheckupDetails): Promise<void> {
+    return this.writeLocal(
+      () => stamped(details),
+      (rows, checkup) => [...rows, checkup],
+    );
+  }
+
+  update(id: string, change: Partial<CheckupDetails>): Promise<void> {
+    return this.writeLocal(nothing, changed<Checkup>(id, change), id);
+  }
+
+  /** Records the appointment booked for the next one. */
+  link(id: string, appointmentId: string): Promise<void> {
+    return this.writeLocal(nothing, changed<Checkup>(id, { appointmentId }), id);
+  }
+
+  /** The booking that led to this one no longer counts. */
+  markDone(id: string, day: string): Promise<void> {
+    return this.writeLocal(nothing, changed<Checkup>(id, { lastDone: day, appointmentId: undefined }), id);
+  }
+
+  remove(id: string): Promise<void> {
+    return this.writeLocal(nothing, without(id));
   }
 }
 

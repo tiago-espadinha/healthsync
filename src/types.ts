@@ -85,6 +85,19 @@ export interface SymptomEntry {
   updatedAt: string;
 }
 
+/** A checkup that comes round. Kept in this browser only, like symptoms. */
+export interface Checkup {
+  id: string;
+  name: string;
+  everyMonths: number;
+  /** The day it was last done, as `YYYY-MM-DD`. */
+  lastDone?: string;
+  /** The appointment booked for the next one. */
+  appointmentId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** What belongs to one visit. Kept in this browser only, like symptoms. */
 export interface VisitNotes {
   id: string;
