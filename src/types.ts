@@ -37,6 +37,8 @@ export interface Medication {
   /** Only for guests, like `pillCount`: the server has no columns for them. */
   takenDays?: TakenDay[];
   pillCount?: number;
+  /** The count when it was last refilled, or first given. */
+  fullCount?: number;
   createdAt: string;
   updatedAt: string;
 }

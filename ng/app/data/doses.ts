@@ -90,8 +90,41 @@ export function withEdit(medication: Medication, { pillCount, ...details }: Medi
     updatedAt: now.toISOString(),
   };
   if (pillCount === undefined) return edited;
-  // The new count already includes earlier ticks, so undoing one must not add a pill.
-  return { ...edited, pillCount: pillCount ?? undefined, takenDays: days.map((taken) => ({ ...taken, pill: false })) };
+  return {
+    ...edited,
+    pillCount: pillCount ?? undefined,
+    fullCount: pillCount === null ? undefined : medication.pillCount === undefined ? pillCount : medication.fullCount,
+    // The new count already includes earlier ticks, so undoing one must not add a pill.
+    takenDays: days.map((taken) => ({ ...taken, pill: false })),
+  };
+}
+
+/** The count held now, after a refill, which is also what counts as full. */
+export function withRefill(medication: Medication, count: number, now: Date): Medication {
+  const { name, time, dosage } = medication;
+  return { ...withEdit(medication, { name, time, dosage, pillCount: count }, now), fullCount: count };
+}
+
+/** The medications whose doses are counted, the one that runs out first at the top. */
+export function stockOf(medications: readonly Medication[], now: Date) {
+  return medications
+    .flatMap((medication) => {
+      const { id, name, dosage, pillCount: left, fullCount } = medication;
+      if (left === undefined) return [];
+      const dose = currentDose(medication, now);
+      const day = doseDay(medication.time, now);
+      return {
+        id,
+        name,
+        dosage,
+        left,
+        /** Unknown for a count given before it was kept. */
+        full: fullCount === undefined ? undefined : Math.max(fullCount, left, 1),
+        /** The day of the last dose held, one a day from the next one not taken. */
+        lastDay: left > 0 ? addDays(day, left - (dose.taken ? 0 : 1)) : undefined,
+      };
+    })
+    .sort((a, b) => a.left - b.left || a.name.localeCompare(b.name));
 }
 
 export const needsRefill = ({ pillCount }: Medication) => pillCount !== undefined && pillCount <= REFILL_AT;

@@ -15,7 +15,7 @@ import type {
   VisitNotes,
 } from '../../../src/types';
 import { Collection, type Scope } from './collection';
-import { doseDay, isTaken, withEdit, withTaken, type MedicationEdit } from './doses';
+import { doseDay, isTaken, withEdit, withRefill, withTaken, type MedicationEdit } from './doses';
 
 export type DataApi = typeof api;
 
@@ -124,7 +124,7 @@ export class Medications extends Collection<Medication> {
   add(name: string, time: string, dosage?: string, pillCount?: number): Promise<void> {
     return this.write<Medication>(
       () => this.api.createMedication(this.session.accountId!, name, time, dosage),
-      () => stamped({ name, time, dosage, takenToday: false, pillCount }),
+      () => stamped({ name, time, dosage, takenToday: false, pillCount, fullCount: pillCount }),
       (rows, medication) => [...others(rows, medication), medication],
     );
   }
@@ -146,6 +146,11 @@ export class Medications extends Collection<Medication> {
 
   remove(id: string): Promise<void> {
     return this.write(() => this.api.deleteMedication(id), nothing, without(id));
+  }
+
+  /** For guests only, like the count itself. */
+  refill(id: string, count: number): Promise<void> {
+    return this.writeLocal(nothing, (rows) => rows.map((row) => (row.id === id ? withRefill(row, count, new Date()) : row)), id);
   }
 
   /** Counts for the dose that is current when it is set; see `doseDay`. */
