@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Checkups } from './checkups';
 import { Doctors } from './doctors';
 import { EmergencyCardBlock } from './emergency-card';
 import { OtherStock } from './other-stock';
@@ -7,9 +8,10 @@ import { Refill } from './refill';
 @Component({
   selector: 'hs-care',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Doctors, EmergencyCardBlock, OtherStock, Refill],
+  imports: [Checkups, Doctors, EmergencyCardBlock, OtherStock, Refill],
   template: `
     <hs-refill />
+    <hs-checkups />
     <hs-emergency-card />
     <hs-other-stock />
     <hs-doctors />

@@ -26,6 +26,8 @@ import { REPEATS } from './repeats';
 export interface Draft {
   readonly day: string;
   readonly appointment?: Appointment;
+  /** The checkup that a new appointment is for. */
+  readonly checkup?: { readonly id: string; readonly name: string };
 }
 
 type Errors = Partial<Record<'doctorName' | 'date' | 'time', string>>;
@@ -48,6 +50,9 @@ function typedValues({ day, appointment }: Draft) {
       <fieldset [disabled]="saving()">
         @if (first().recurrence !== 'none') {
           <p class="series">Changes apply to every date of this appointment, past ones included.</p>
+        }
+        @if (draft().checkup; as checkup) {
+          <p class="series">For your checkup: {{ checkup.name }}</p>
         }
         <hs-field label="Type">
           <select hsControl #type name="type" (change)="changeType(type.value)">
@@ -165,6 +170,8 @@ export class AppointmentForm {
   /** The day the appointment is now on, or first on. */
   readonly saved = output<string>();
   readonly closed = output();
+  /** Booked, but the checkup it is for could not be told. */
+  readonly unlinked = output();
 
   protected readonly lastDay = LAST_DAY;
   protected readonly types = APPOINTMENT_TYPES;
@@ -214,8 +221,9 @@ export class AppointmentForm {
     this.saving.set(true);
     const { date } = this.values();
     let failed: string | null = null;
+    let linked = true;
     try {
-      await this.save();
+      linked = await this.save();
     } catch (error) {
       console.error(error);
       failed =
@@ -227,16 +235,31 @@ export class AppointmentForm {
     if (this.destroyRef.destroyed) return;
     this.saving.set(false);
     this.failed.set(failed);
-    if (!failed) this.saved.emit(date);
+    if (failed) return;
+    this.saved.emit(date);
+    if (!linked) this.unlinked.emit();
   }
 
-  private async save(): Promise<void> {
-    const { appointments } = this.session();
+  /** Answers whether the checkup, if there is one, knows of its booking. */
+  private async save(): Promise<boolean> {
+    const { appointments, checkups } = this.session();
     const { type, date, time, recurrence } = this.values();
     const doctorName = this.values().doctorName.trim();
-    const { appointment } = this.draft();
-    if (!appointment) await appointments.add(doctorName, type, date, time, recurrence);
-    else await appointments.update(appointment.id, { doctorName, type, date, time, recurrence });
+    const { appointment, checkup } = this.draft();
+    if (appointment) {
+      await appointments.update(appointment.id, { doctorName, type, date, time, recurrence });
+      return true;
+    }
+    const booked = await appointments.add(doctorName, type, date, time, recurrence);
+    if (!checkup) return true;
+    try {
+      await checkups.link(checkup.id, booked.id);
+      return true;
+    } catch (error) {
+      // Not rethrown: the form would stay, and saving it again would book twice.
+      console.error(error);
+      return false;
+    }
   }
 
   /** Shows what is wrong. Past days are fine, to keep a record of earlier visits. */

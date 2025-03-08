@@ -258,3 +258,98 @@ describe('refills', () => {
     expect(others()).toContain('Stock is not counted with an account yet.');
   });
 });
+
+describe('checkups', () => {
+  const checkup = (id: string, name: string, change = {}) => ({ id, name, everyMonths: 12, createdAt: MADE, updatedAt: MADE, ...change });
+  const booking = {
+    id: 'a', doctorName: 'Dr Rivera', type: 'general', date: '2090-03-10', time: '09:00', status: 'scheduled',
+    recurrence: 'none', createdAt: MADE, updatedAt: MADE,
+  };
+  const checkups = () => text('[aria-labelledby="checkups"]');
+
+  it('puts what is overdue first and offers to book what is not booked', async () => {
+    store('appointments', [booking]);
+    store('checkups', [checkup('d', 'Dentist', { appointmentId: 'a' }), checkup('f', 'Flu vaccine', { lastDone: '2020-10-09' })]);
+    await openAsGuest();
+
+    expect(checkups()).toContain('Flu vaccineEvery year, last done on 9 Oct 2020Overdue');
+    expect(checkups()).toMatch(/Overdue.*DentistEvery yearBooked, Fri 10 Mar 2090/);
+    expect(page.querySelector('[aria-label="Book Flu vaccine"]')).not.toBeNull();
+    expect(page.querySelector('[aria-label="Book Dentist"]')).toBeNull();
+  });
+
+  it('asks for a name and an interval before adding', async () => {
+    await openAsGuest();
+    await press('New checkup');
+
+    await fill({ name: ' ', months: '61', lastDone: '2090-01-01' });
+    for (const message of ['Enter the name.', 'Enter a whole number from 1 to 60.', 'Enter today or an earlier day.']) {
+      expect(text('hs-checkup-form')).toContain(message);
+    }
+    expect(stored('checkups')).toEqual([]);
+
+    await fill({ name: ' Eye test ', months: '24', lastDone: '' });
+    expect(checkups()).toContain('Eye testEvery 2 yearsNot done yet');
+    expect(stored('checkups')[0]).not.toHaveProperty('lastDone');
+  });
+
+  it('records the day it was done and forgets the booking that led to it', async () => {
+    store('appointments', [{ ...booking, date: '2026-02-03' }]);
+    store('checkups', [checkup('d', 'Dentist', { appointmentId: 'a' })]);
+    await openAsGuest();
+
+    await press('Mark done Dentist');
+
+    expect(stored('checkups')[0]).toMatchObject({ lastDone: '2026-02-03' });
+    expect(stored('checkups')[0]).not.toHaveProperty('appointmentId');
+    expect(checkups()).toContain('Dentist marked done.');
+  });
+
+  it('does not call a booked checkup overdue while appointments cannot be loaded', async () => {
+    api.fetchAppointments.mockRejectedValue(new Error('offline'));
+    const row = checkup('d', 'Dentist', { appointmentId: 'a', lastDone: '2020-01-01' });
+    localStorage.setItem(`${STORAGE_KEYS.checkups}:account:a`, JSON.stringify([row]));
+    await open(fake.asClient);
+    fake.emit('a');
+    await settle();
+
+    expect(checkups()).toContain('bookings may be missing');
+    expect(checkups()).not.toContain('Overdue');
+    expect(button('Mark done Dentist')).toBeUndefined();
+  });
+
+  it('books from Plan and links the appointment booked', async () => {
+    store('checkups', [checkup('d', 'Dentist')]);
+    await openAsGuest();
+
+    page.querySelector<HTMLAnchorElement>('[aria-label="Book Dentist"]')!.click();
+    await settle();
+    expect(text('hs-appointment-form')).toContain('For your checkup: Dentist');
+    field('doctor').value = 'Dr Rivera';
+    field('doctor').dispatchEvent(new Event('input'));
+    field('time').value = '10:30';
+    field('time').dispatchEvent(new Event('input'));
+    await fill({});
+
+    const [booked] = stored('appointments') as { id: string }[];
+    expect(stored('checkups')[0]).toMatchObject({ appointmentId: booked.id });
+  });
+
+  it('books only once when the checkup cannot be told', async () => {
+    store('checkups', [checkup('d', 'Dentist')]);
+    await openAsGuest();
+    page.querySelector<HTMLAnchorElement>('[aria-label="Book Dentist"]')!.click();
+    await settle();
+    store('checkups', []);
+    field('doctor').value = 'Dr Rivera';
+    field('doctor').dispatchEvent(new Event('input'));
+    field('time').value = '10:30';
+    field('time').dispatchEvent(new Event('input'));
+
+    await fill({});
+
+    expect(stored('appointments')).toHaveLength(1);
+    expect(page.querySelector('hs-appointment-form')).toBeNull();
+    expect(page.textContent).toContain('your checkup could not be updated');
+  });
+});

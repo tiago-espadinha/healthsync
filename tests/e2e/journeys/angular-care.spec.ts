@@ -78,3 +78,36 @@ test('a guest adds a doctor and a card, and keeps a doctor by keyboard', async (
   await expect(page.getByRole('region', { name: 'Emergency card' })).toContainText('Penicillin');
   expect(outside).toEqual([]);
 });
+
+test('a guest books a checkup that came round and marks it done', async ({ page }) => {
+  const outside = watchOutsideRequests(page, ANGULAR_URL);
+  const button = (name: string | RegExp) => page.getByRole('button', { name });
+  const checkups = page.getByRole('region', { name: 'Checkups that come round' });
+
+  await page.goto(`${ANGULAR_URL}/care`);
+  await button('Continue without account').click();
+  await button('New checkup').click();
+  await page.getByLabel('Name', { exact: true }).fill('Dentist');
+  await page.getByLabel('Every how many months').fill('6');
+  await button('Add checkup').click();
+  await expect(checkups).toContainText('Not done yet');
+
+  await page.getByRole('link', { name: 'Book Dentist' }).click();
+  await expect(page.getByRole('heading', { name: 'Book an appointment' })).toBeFocused();
+  await page.getByLabel('Doctor').fill('Dr. Example');
+  await page.getByLabel('Date').fill(`${new Date().getFullYear() + 1}-03-10`);
+  await page.getByLabel('Time').fill('10:30');
+  await button('Book appointment').click();
+  await expect(page.getByText('Appointment booked.')).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Care' }).click();
+  await expect(checkups).toContainText('Booked,');
+  await expect(page.getByRole('link', { name: 'Book Dentist' })).toHaveCount(0);
+
+  await button('Mark done Dentist').click();
+  await expect(checkups).toContainText('Next due');
+  await page.reload();
+  await button('Continue without account').click();
+  await expect(checkups).toContainText('Next due');
+  expect(outside).toEqual([]);
+});
