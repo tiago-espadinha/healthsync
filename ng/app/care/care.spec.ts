@@ -211,3 +211,50 @@ describe('doctors', () => {
     expect(doctors()).toContain('No doctor added yet.');
   });
 });
+
+describe('refills', () => {
+  const counted = (id: string, name: string, pillCount: number) => ({ ...medication, id, name, pillCount, fullCount: 60 });
+  const refill = () => text('[aria-labelledby="refill"]');
+  const others = () => text('[aria-labelledby="other-stock"]');
+
+  it('leads with the medication that runs out first and lists the others', async () => {
+    store('medications', [counted('a', 'Magnesium', 26), counted('b', 'Lisinopril', 9)]);
+    await openAsGuest();
+
+    expect(refill()).toContain('9Lisinopril doses leftLasts until');
+    expect(others()).toContain('Magnesium, 10 mg26 doses left');
+    expect(page.querySelector('[role="img"][aria-label="26 of 60 doses left"]')).not.toBeNull();
+  });
+
+  it('saves the count held after a refill, after refusing what is not one', async () => {
+    store('medications', [counted('b', 'Lisinopril', 9)]);
+    await openAsGuest();
+    await press('Mark as refilled');
+
+    await fill({ count: '' });
+    expect(refill()).toContain('Enter a whole number from 0 to 9999.');
+    expect(stored('medications')[0]).toMatchObject({ pillCount: 9 });
+
+    await fill({ count: '90' });
+    expect(refill()).toContain('90Lisinopril doses left');
+    expect(refill()).toContain('Lisinopril refilled.');
+    expect(stored('medications')[0]).toMatchObject({ pillCount: 90, fullCount: 90 });
+  });
+
+  it('points to Meds when nothing is counted', async () => {
+    store('medications', [medication]);
+    await openAsGuest();
+
+    expect(refill()).toContain('No doses are being counted.');
+    expect(page.querySelector('a[href="/meds"].pill')).not.toBeNull();
+  });
+
+  it('tells an account that doses are not counted', async () => {
+    await open(fake.asClient);
+    fake.emit('a');
+    await settle();
+
+    expect(refill()).toContain('Refills are not available with an account yet.');
+    expect(others()).toContain('Stock is not counted with an account yet.');
+  });
+});
