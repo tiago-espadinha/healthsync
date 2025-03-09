@@ -10,13 +10,14 @@ export type CheckupStatus =
 
 /**
  * Where a checkup stands. `appointments` is `undefined` while they are not known, and then
- * a checkup with a booking is never called overdue: the answer is `undefined`.
+ * the answer for a checkup with a booking is `undefined`.
  */
 export function checkupStatus(
   { lastDone, everyMonths, appointmentId }: Checkup,
   appointments: readonly Appointment[] | undefined,
   now: Date,
 ): CheckupStatus | undefined {
+  if (appointmentId && !appointments) return undefined;
   const booked = appointments?.find((row) => row.id === appointmentId);
   if (booked && booked.status !== 'cancelled' && booked.status !== 'completed') {
     const day = nextOccurrence(booked, now);
@@ -25,14 +26,19 @@ export function checkupStatus(
   if (!lastDone) return { kind: 'new' };
   const due = addMonths(lastDone, everyMonths);
   if (due >= dayOf(now)) return { kind: 'due', day: due };
-  return appointmentId && !appointments ? undefined : { kind: 'overdue' };
+  return { kind: 'overdue' };
 }
 
-/** The day to record when a checkup is marked done: that of its booking, unless it is yet to come. */
-export function doneDay({ appointmentId }: Checkup, appointments: readonly Appointment[], now: Date): string {
+/** The day to record when a checkup is marked done: its booking's, if that has come since the last one. */
+export function doneDay(
+  { appointmentId, lastDone = '' }: Checkup,
+  appointments: readonly Appointment[],
+  now: Date,
+): string {
   const today = dayOf(now);
   const booked = appointments.find((row) => row.id === appointmentId && row.status !== 'cancelled');
-  return (booked && lastOccurrence(booked, today)) ?? today;
+  const day = booked && lastOccurrence(booked, today);
+  return day && day > lastDone ? day : today;
 }
 
 const ORDER = ['overdue', 'new', 'booked', 'due'];

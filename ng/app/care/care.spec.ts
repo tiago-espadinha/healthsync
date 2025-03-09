@@ -303,6 +303,8 @@ describe('checkups', () => {
     expect(stored('checkups')[0]).toMatchObject({ lastDone: '2026-02-03' });
     expect(stored('checkups')[0]).not.toHaveProperty('appointmentId');
     expect(checkups()).toContain('Dentist marked done.');
+    // A held Enter must not press it again and record today instead.
+    expect(document.activeElement?.id).toBe('checkups');
   });
 
   it('does not call a booked checkup overdue while appointments cannot be loaded', async () => {
@@ -316,6 +318,7 @@ describe('checkups', () => {
     expect(checkups()).toContain('bookings may be missing');
     expect(checkups()).not.toContain('Overdue');
     expect(button('Mark done Dentist')).toBeUndefined();
+    expect(page.querySelector('[aria-label="Book Dentist"]')).toBeNull();
   });
 
   it('books from Plan and links the appointment booked', async () => {

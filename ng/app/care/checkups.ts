@@ -62,7 +62,7 @@ function statusText(status: CheckupStatus, thisYear: number): string {
                     Keep
                   </button>
                 } @else {
-                  @if (row.status?.kind !== 'booked') {
+                  @if (row.status && row.status.kind !== 'booked') {
                     <a
                       class="pill pill-action"
                       routerLink="/plan"
@@ -71,7 +71,7 @@ function statusText(status: CheckupStatus, thisYear: number): string {
                       >Book</a
                     >
                   }
-                  @if (!row.checkup.appointmentId || known()) {
+                  @if (row.status) {
                     <button
                       type="button"
                       [id]="'done-' + row.checkup.id"
@@ -243,7 +243,7 @@ export class Checkups {
     this.status.set(`${checkup.name} marked done.`);
     // Its form holds the old day, and saving it would put that back.
     if (this.draft()?.checkup?.id === checkup.id) this.draft.set(null);
-    this.focus(`done-${checkup.id}`);
+    this.focus('checkups');
   }
 
   /** "Keep" gets the focus, so pressing twice changes nothing. */

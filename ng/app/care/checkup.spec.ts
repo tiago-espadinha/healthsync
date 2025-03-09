@@ -50,6 +50,11 @@ describe('doneDay', () => {
     expect(doneDay(linked, [appointment('2026-06-01', { recurrence: 'weekly' })], NOW)).toBe('2026-06-15');
   });
 
+  it('does not move the last day back to an older booking', () => {
+    const done = { ...linked, lastDone: '2026-06-10' };
+    expect(doneDay(done, [appointment('2026-06-01')], NOW)).toBe('2026-06-15');
+  });
+
   it('is today without a booking that has come', () => {
     expect(doneDay(linked, [appointment('2026-07-01')], NOW)).toBe('2026-06-15');
     expect(doneDay(linked, [appointment('2026-06-01', { status: 'cancelled' })], NOW)).toBe('2026-06-15');
