@@ -38,7 +38,7 @@ One hook per collection in `src/hooks/` chooses where its data lives.
 | --- | --- | --- |
 | Health records, appointments, medications | `localStorage` | Supabase |
 | Symptoms, doctor contacts | `localStorage` | `localStorage`, keyed by account |
-| Routines, visit notes, targets, emergency card (Angular only) | `localStorage` | `localStorage`, keyed by account |
+| Routines, visit notes, targets, checkups, emergency card (Angular only) | `localStorage` | `localStorage`, keyed by account |
 
 - Browser storage is not encrypted.
 - Guest records are not imported into an account.
