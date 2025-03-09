@@ -64,7 +64,8 @@ function statusText(status: CheckupStatus, thisYear: number): string {
                 } @else {
                   @if (row.status && row.status.kind !== 'booked') {
                     <a
-                      class="pill pill-action"
+                      class="pill"
+                      [class.pill-action]="row.status.kind !== 'due'"
                       routerLink="/plan"
                       [state]="{ checkup: row.checkup.id }"
                       [attr.aria-label]="'Book ' + row.checkup.name"
@@ -101,7 +102,7 @@ function statusText(status: CheckupStatus, thisYear: number): string {
               </div>
             </li>
           } @empty {
-            <li><p>No checkup added yet.</p></li>
+            <li><p>No checkup added yet. Add what comes round, like a flu jab or a dentist visit.</p></li>
           }
         </ul>
         @if (failed(); as message) {
@@ -127,7 +128,7 @@ function statusText(status: CheckupStatus, thisYear: number): string {
   styleUrl: './part.css',
   styles: `
     :host {
-      flex: 2 1 420px;
+      flex: 2 1 600px;
     }
     .rows > li {
       gap: 6px 12px;

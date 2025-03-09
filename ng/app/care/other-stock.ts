@@ -14,7 +14,7 @@ import { careStock } from './stock';
       @if (medications.onServer) {
         <p>Stock is not counted with an account yet.</p>
       } @else if (medications.error()) {
-        <p>Your medications could not be shown.</p>
+        <p class="notice">Your medications could not be shown.</p>
       } @else {
         <ul class="rows">
           @for (item of others(); track item.id) {
