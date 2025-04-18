@@ -32,9 +32,20 @@ export interface Medication {
   name: string;
   time: string;
   dosage?: string;
+  /** Whether the dose of the day of `updatedAt` was taken. */
   takenToday: boolean;
+  /** Only for guests, like `pillCount`: the server has no columns for them. */
+  takenDays?: TakenDay[];
+  pillCount?: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TakenDay {
+  /** The local day the dose was due, as `YYYY-MM-DD`. */
+  day: string;
+  /** Whether it was taken off `pillCount`. */
+  pill: boolean;
 }
 
 export interface DoctorContact {

@@ -36,7 +36,7 @@ function fakeApi() {
     fetchMedications: vi.fn(async (): Promise<unknown[]> => []),
     createMedication: vi.fn(async (): Promise<unknown> => item('created')),
     updateMedicationTaken: vi.fn(async (): Promise<void> => undefined),
-    resetMedicationsDaily: vi.fn(async (): Promise<void> => undefined),
+    updateMedication: vi.fn(async (): Promise<unknown> => item('updated')),
     deleteMedication: vi.fn(async (): Promise<void> => undefined),
   };
 }
@@ -228,7 +228,7 @@ const mutations = [
   { api: 'updateAppointmentStatus', run: (s: Session) => () => s.appointments.setStatus('shared', 'completed') },
   { api: 'deleteMedication', run: (s: Session) => () => s.medications.remove('shared') },
   { api: 'updateMedicationTaken', run: (s: Session) => () => s.medications.setTaken('shared', false) },
-  { api: 'resetMedicationsDaily', run: (s: Session) => () => s.medications.resetDaily() },
+  { api: 'updateMedication', run: (s: Session) => () => s.medications.update('shared', { name: 'New', time: '09:00' }) },
 ] as const;
 
 type Session = ReturnType<AccountData['session']>;
@@ -318,7 +318,7 @@ describe('device storage', () => {
       () => medications.add('Synthetic', '12:00'),
       () => medications.remove('kept'),
       () => medications.setTaken('kept', false),
-      () => medications.resetDaily(),
+      () => medications.update('kept', { name: 'New', time: '09:00' }),
     ]) {
       await expect(change()).rejects.toThrow('quota');
     }
@@ -361,7 +361,7 @@ describe('two tabs', () => {
     ['an addition', (s: Session) => s.medications.add('Later', '09:00'), 3],
     ['an edit', (s: Session) => s.medications.setTaken('shared', false), 2],
     ['a removal', (s: Session) => s.medications.remove('shared'), 1],
-    ['a daily reset', (s: Session) => s.medications.resetDaily(), 2],
+    ['a change of details', (s: Session) => s.medications.update('shared', { name: 'New', time: '09:00' }), 2],
   ] as const)('keeps a row added in one through %s in the other', async (_, change, count) => {
     seed(STORAGE_KEYS.medications, 'shared');
     const [first, second] = openTwo({ guestOnly: true });
@@ -391,6 +391,7 @@ describe('two tabs', () => {
     ['healthRecords', (s: Session) => s.healthRecords.update('gone', { value: 1 })],
     ['appointments', (s: Session) => s.appointments.setStatus('gone', 'completed')],
     ['medications', (s: Session) => s.medications.setTaken('gone', true)],
+    ['medications', (s: Session) => s.medications.update('gone', { name: 'New', time: '09:00' })],
     ['symptoms', (s: Session) => s.symptoms.update('gone', { name: 'Fever', severity: 'mild', notes: undefined })],
     ['doctorContacts', (s: Session) => s.contacts.update('gone', { phone: '1' })],
   ] as const)('rejects an edit in %s of a row the other deleted, and does not bring it back', async (key, edit) => {
@@ -637,5 +638,77 @@ describe('appointment edits', () => {
     pending.resolve({ ...item('edited'), status: 'scheduled', date: '2026-02-02' });
     await edit;
     expect(appointments.items()).toMatchObject([{ status: 'cancelled', date: '2026-02-02' }]);
+  });
+});
+
+describe('medication edits and ticks', () => {
+  const night = { name: 'Synthetic', time: '23:58' };
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
+  afterEach(() => vi.useRealTimers());
+
+  it('takes a pill with a guest tick and stores both in one save', async () => {
+    vi.setSystemTime(new Date(2026, 0, 10, 7));
+    const data = setUp({ guestOnly: true });
+    const { medications } = data.session();
+    await medications.add(night.name, night.time, '5 mg', 11);
+    const [{ id }] = medications.items();
+    const write = vi.spyOn(Storage.prototype, 'setItem');
+
+    vi.setSystemTime(new Date(2026, 0, 11, 0, 1));
+    await medications.setTaken(id, true);
+
+    expect(write).toHaveBeenCalledTimes(1);
+    write.mockRestore();
+    expect(medications.items()).toMatchObject([{ pillCount: 10, takenDays: [{ day: '2026-01-10', pill: true }] }]);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.medications)!)).toMatchObject([{ takenToday: true, pillCount: 10 }]);
+  });
+
+  it('keeps the taken days of a guest through an edit, without making them current', async () => {
+    vi.setSystemTime(new Date(2026, 0, 10, 23, 59));
+    const data = setUp({ guestOnly: true });
+    const { medications } = data.session();
+    await medications.add(night.name, night.time, '5 mg', 11);
+    const [{ id, createdAt }] = medications.items();
+    await medications.setTaken(id, true);
+
+    vi.setSystemTime(new Date(2026, 0, 11, 12));
+    await medications.update(id, { name: 'Renamed', time: '08:00', dosage: undefined });
+
+    const [row] = medications.items();
+    expect(row).toMatchObject({ name: 'Renamed', time: '08:00', takenToday: false, pillCount: 10, createdAt });
+    expect(row.takenDays).toEqual([{ day: '2026-01-10', pill: true }]);
+    expect(row.dosage).toBeUndefined();
+  });
+
+  it.each([
+    ['clears a tick for an earlier dose', new Date(2026, 0, 10, 8), false],
+    ['keeps a tick for the current dose', new Date(2026, 0, 11, 8), true],
+  ])('of an account %s, and shows the row the server returned', async (_, tickedAt, takenToday) => {
+    vi.setSystemTime(new Date(2026, 0, 11, 12));
+    const row = { ...item('edited'), time: '08:00', updatedAt: tickedAt.toISOString() };
+    api.fetchMedications.mockResolvedValue([item('other'), row]);
+    api.updateMedication.mockResolvedValue({ ...row, name: 'Stored' });
+    const data = setUp();
+    await signIn('A');
+    const { medications } = data.session();
+
+    await medications.update('edited', { name: 'New', time: '09:00', dosage: '5 mg', pillCount: 30 });
+
+    expect(api.updateMedication.mock.calls).toEqual([['edited', { name: 'New', time: '09:00', dosage: '5 mg', takenToday }]]);
+    expect(medications.items().map(({ name }) => name)).toEqual(['Synthetic', 'Stored']);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('keeps taken days and pill counts out of account rows', async () => {
+    api.fetchMedications.mockResolvedValue([{ ...item('A'), takenToday: false }]);
+    const data = setUp();
+    await signIn('A');
+    const { medications } = data.session();
+
+    await medications.setTaken('A', true);
+
+    expect(medications.items()).toMatchObject([{ takenToday: true }]);
+    expect(medications.items()[0]).not.toHaveProperty('takenDays');
   });
 });

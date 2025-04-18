@@ -30,3 +30,15 @@ export async function seedGuestData(page: Page) {
     for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, JSON.stringify(value));
   }, data);
 }
+
+/** For Meds, with every kind of day in the week chart and a pill count that is running out. */
+export async function seedMeds(page: Page) {
+  await page.clock.setFixedTime(new Date('2025-01-15T10:00:00'));
+  const day = (date: number, hour = 8) => new Date(2025, 0, date, hour).toISOString();
+  const taken = (...dates: number[]) => dates.map((date) => ({ day: `2025-01-${String(date).padStart(2, '0')}`, pill: true }));
+  const medications = [
+    { id: 'm1', name: 'Vitamin D', dosage: '1000 IU', time: '08:00', takenToday: true, takenDays: taken(9, 10, 11, 13, 14, 15), pillCount: 42, createdAt: day(1), updatedAt: day(15) },
+    { id: 'm2', name: 'Magnesium', dosage: '200 mg', time: '21:00', takenToday: false, takenDays: taken(12, 14), pillCount: 10, createdAt: day(11), updatedAt: day(14, 21) },
+  ];
+  await page.addInitScript((rows) => localStorage.setItem('healthsync_medications', rows), JSON.stringify(medications));
+}

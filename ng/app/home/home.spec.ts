@@ -105,6 +105,16 @@ describe('the blocks', () => {
     expect(block('Weight').querySelector('a')!.getAttribute('href')).toBe('/track#log');
   });
 
+  it('lead from an empty checklist to Meds, which does not link to itself', async () => {
+    await openAsGuest();
+    const link = block("Today's meds").querySelector('a')!;
+    expect(link.textContent).toBe('Add medication');
+    link.click();
+    await settle();
+    expect(TestBed.inject(Router).url).toBe('/meds');
+    expect(block("Today's checklist").querySelector('a')).toBeNull();
+  });
+
   it('open the form on the metric of the block', async () => {
     await openAsGuest();
     block('Sleep').querySelector('a')!.click();

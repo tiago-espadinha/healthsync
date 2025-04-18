@@ -20,8 +20,10 @@ const supabase = createClient('https://healthsync.test', 'synthetic-key', {
   },
 });
 mock.module('../src/lib/supabase.ts', { exports: { supabase } });
-const { createHealthRecord, fetchHealthRecords, updateAppointment, updateAppointmentStatus, updateHealthRecord } =
-  await import('../src/services/supabaseService.ts');
+const {
+  createHealthRecord, fetchHealthRecords, updateAppointment, updateAppointmentStatus, updateHealthRecord, updateMedication,
+  updateMedicationTaken,
+} = await import('../src/services/supabaseService.ts');
 
 const appointmentRow = {
   id: 'r1', user_id: 'synthetic-user', doctor_name: 'Synthetic clinician', type: 'dental', date: '2026-01-31', time: '09:30:00',
@@ -97,6 +99,38 @@ test('an appointment that is gone cannot be edited, cancelled or restored', asyn
   respond = gone;
   await assert.rejects(updateAppointment('r1', appointment), (error) => error.code === 'PGRST116');
   await assert.rejects(updateAppointmentStatus('r1', 'cancelled'), (error) => error.code === 'PGRST116');
+});
+
+const medicationRow = {
+  id: 'r1', user_id: 'synthetic-user', name: 'Synthetic', time: '08:00:00', dosage: null, taken_today: false,
+  created_at: '2026-01-01T12:00:00+00:00', updated_at: '2026-01-02T09:00:00+00:00',
+};
+const medication = { name: 'Synthetic', time: '08:00', dosage: undefined, takenToday: false };
+
+test('a medication update changes one row, clears an empty dosage and sends only stored columns', async () => {
+  respond = () => json(medicationRow);
+  const saved = await updateMedication('r1', { ...medication, pillCount: 30, takenDays: [] });
+
+  const [{ url, method, body }] = requests;
+  assert.equal(requests.length, 1);
+  assert.equal(method, 'PATCH');
+  assert.equal(url.pathname, '/rest/v1/medications');
+  assert.equal(url.searchParams.get('id'), 'eq.r1');
+  assert.deepEqual(body, { name: 'Synthetic', time: '08:00', dosage: null, taken_today: false });
+  assert.equal(saved.updatedAt, medicationRow.updated_at);
+});
+
+test('a tick changes only whether one medication was taken', async () => {
+  respond = () => json({ id: 'r1' });
+  await updateMedicationTaken('r1', true);
+  assert.equal(requests[0].url.searchParams.get('id'), 'eq.r1');
+  assert.deepEqual(requests[0].body, { taken_today: true });
+});
+
+test('a medication that is gone cannot be edited or ticked', async () => {
+  respond = gone;
+  await assert.rejects(updateMedication('r1', medication), (error) => error.code === 'PGRST116');
+  await assert.rejects(updateMedicationTaken('r1', true), (error) => error.code === 'PGRST116');
 });
 
 const reading = (id, day) => ({ ...row, id, recorded_at: `2026-01-0${day}T12:00:00+00:00` });

@@ -47,7 +47,7 @@ interface Source {
     }
     @media (max-width: 767.98px) {
       h2 {
-        font-size: var(--text-body);
+        font-size: var(--topic-label, var(--text-body));
       }
     }
   `,

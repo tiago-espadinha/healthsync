@@ -44,6 +44,12 @@ export async function sendForm(page: Page, button: string, password = ACCOUNT.pa
   await page.getByRole('button', { name: button, exact: true }).click();
 }
 
+export async function signIn(page: Page) {
+  await page.goto(`${ACCOUNTS_URL}/sign-in`);
+  await sendForm(page, 'Sign in');
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
+}
+
 /** What `/sign-in` shows, in an order in which each step can follow the one before. */
 export const SIGN_IN_STEPS: { name: string; open(page: Page): Promise<void> }[] = [
   {
