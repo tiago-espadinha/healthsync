@@ -12,16 +12,16 @@ let respond;
 const supabase = createClient('https://healthsync.test', 'synthetic-key', {
   auth: { persistSession: false, autoRefreshToken: false },
   global: {
-    fetch: async (url, { method, body }) => {
-      requests.push({ url: new URL(url), method, body: JSON.parse(body) });
-      return respond();
+    fetch: async (url, { method, body, headers }) => {
+      const request = { url: new URL(url), method, headers: new Headers(headers), body: body && JSON.parse(body) };
+      requests.push(request);
+      return respond(request);
     },
   },
 });
 mock.module('../src/lib/supabase.ts', { exports: { supabase } });
-const { createHealthRecord, updateAppointment, updateAppointmentStatus, updateHealthRecord } = await import(
-  '../src/services/supabaseService.ts'
-);
+const { createHealthRecord, fetchHealthRecords, updateAppointment, updateAppointmentStatus, updateHealthRecord } =
+  await import('../src/services/supabaseService.ts');
 
 const appointmentRow = {
   id: 'r1', user_id: 'synthetic-user', doctor_name: 'Synthetic clinician', type: 'dental', date: '2026-01-31', time: '09:30:00',
@@ -98,3 +98,57 @@ test('an appointment that is gone cannot be edited, cancelled or restored', asyn
   await assert.rejects(updateAppointment('r1', appointment), (error) => error.code === 'PGRST116');
   await assert.rejects(updateAppointmentStatus('r1', 'cancelled'), (error) => error.code === 'PGRST116');
 });
+
+const reading = (id, day) => ({ ...row, id, recorded_at: `2026-01-0${day}T12:00:00+00:00` });
+const page = (rows, total) =>
+  new Response(JSON.stringify(rows), {
+    status: 200,
+    headers: { 'content-type': 'application/json', 'content-range': `${rows.length ? `0-${rows.length - 1}` : '*'}/${total}` },
+  });
+/** Answers in order; a request too many fails instead of looping. */
+const answers = (...pages) => () => pages.shift()?.() ?? json({ message: 'unexpected request' }, 400);
+const ids = (records) => records.map(({ id }) => id);
+
+test('readings beyond the row cap of one response are all loaded, newest first', async () => {
+  const stored = [reading('a', 2), reading('b', 5), reading('c', 1), reading('d', 4), reading('e', 3)];
+  respond = ({ url }) => {
+    const after = url.searchParams.get('id')?.replace('gt.', '') ?? '';
+    const rest = stored.filter(({ id }) => id > after);
+    return page(rest.slice(0, 2), rest.length);
+  };
+  assert.deepEqual(ids(await fetchHealthRecords()), ['b', 'd', 'e', 'a', 'c']);
+  assert.deepEqual(requests.map(({ url }) => url.searchParams.get('id')), [null, 'gt.b', 'gt.d']);
+  for (const { url, headers } of requests) {
+    assert.equal(url.pathname, '/rest/v1/health_records');
+    assert.equal(url.searchParams.get('order'), 'id.asc');
+    assert.match(headers.get('prefer'), /count=exact/);
+  }
+});
+
+test('a history that fits one response takes one request, also when it is empty', async () => {
+  respond = answers(() => page([reading('a', 1), reading('b', 2)], 2));
+  assert.deepEqual(ids(await fetchHealthRecords()), ['b', 'a']);
+  assert.equal(requests.length, 1);
+  respond = answers(() => page([], 0));
+  assert.deepEqual(await fetchHealthRecords(), []);
+  assert.equal(requests.length, 2);
+});
+
+test('readings deleted while loading do not fail the load', async () => {
+  respond = answers(() => page([reading('a', 1)], 3), () => page([reading('c', 2)], 1));
+  assert.deepEqual(ids(await fetchHealthRecords()), ['c', 'a']);
+});
+
+for (const [name, second] of [
+  ['a failed page', () => json({ message: 'synthetic failure' }, 500)],
+  ['an unknown total', () => page([reading('b', 2)], '*')],
+  ['a missing total', () => json([reading('b', 2)])],
+  ['an empty page with readings left', () => page([], 1)],
+  ['a session lost between pages', () => page([], 0)],
+]) {
+  test(`${name} fails the load instead of shortening the history`, async () => {
+    respond = answers(() => page([reading('a', 1)], 2), second);
+    await assert.rejects(fetchHealthRecords());
+    assert.equal(requests.length, 2);
+  });
+}

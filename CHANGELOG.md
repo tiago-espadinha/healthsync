@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accounts with a long history now load every reading; the server's row limit could cut off
+  the oldest ones.
 - Two open tabs of the Angular app no longer overwrite each other's entries on the device,
   and each shows what the other saved.
 - Added sign-in, sign-up and sign-out to the Angular app, with a check-your-email step and
