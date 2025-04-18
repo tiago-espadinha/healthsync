@@ -43,6 +43,9 @@ One hook per collection in `src/hooks/` chooses where its data lives.
 - Guest records are not imported into an account.
 - Rows from Supabase are not written to browser storage. `src/services/databaseMappers.ts`
   turns them into the app types in `src/types.ts`.
+- Readings load in as many requests as the server's row limit needs. If one fails, the whole
+  load fails and none of its readings are shown. Appointments and medications load in one
+  request.
 - Theme and reminder preferences are stored per browser, not per account.
 
 When the signed-in user changes, `App` remounts and `useAccountCollection` drops the

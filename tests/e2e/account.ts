@@ -17,6 +17,8 @@ export async function stubAccount(page: Page) {
           'access-control-allow-origin': '*',
           'access-control-allow-headers': request.headers()['access-control-request-headers'] ?? '*',
           'access-control-allow-methods': '*',
+          'access-control-expose-headers': 'content-range',
+          'content-range': '*/0',
         },
       });
     if (request.method() === 'OPTIONS' || pathname.startsWith('/rest/')) return answer(200, []);

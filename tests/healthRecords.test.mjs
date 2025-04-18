@@ -23,7 +23,7 @@ const client = {
   from(table) {
     assert.equal(table, 'health_records');
     return {
-      select() { return { order: async () => ({ data: rows, error: null }) }; },
+      select() { return { order: async () => ({ data: rows, count: rows.length, error: null }) }; },
       insert(payload) {
         createCalls.push(payload);
         return { select: () => ({ single: () => createResult(payload) }) };

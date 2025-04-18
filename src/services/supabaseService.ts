@@ -3,15 +3,27 @@ import { mapHealthRecord, mapAppointment, mapMedication } from './databaseMapper
 import type { HealthRecord, Appointment, Medication, MetricType, RecurrencePattern } from '../types';
 
 // Health Records
+/** Loads every reading, newest first, or fails: the server may cap the rows of one response. */
 export async function fetchHealthRecords(): Promise<HealthRecord[]> {
   if (!supabase) return [];
-  const { data, error } = await supabase
-    .from('health_records')
-    .select('*')
-    .order('recorded_at', { ascending: false });
+  const records: HealthRecord[] = [];
+  let remaining: number;
+  do {
+    // Continues after the last id, so rows that change meanwhile do not shift the next page.
+    const last = records.at(-1);
+    const query = supabase.from('health_records').select('*', { count: 'exact' });
+    const { data, count, error } = await (last ? query.gt('id', last.id) : query).order('id');
 
-  if (error) throw error;
-  return (data ?? []).map(mapHealthRecord);
+    if (error) throw error;
+    // The count covers this page and everything after it.
+    remaining = (count ?? NaN) - data.length;
+    // A later page is empty when the session was lost: row level security then hides every row.
+    if (Number.isNaN(remaining) || (data.length === 0 && (last || remaining > 0))) {
+      throw new Error('The server did not return every reading.');
+    }
+    records.push(...data.map(mapHealthRecord));
+  } while (remaining > 0);
+  return records.sort((a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt));
 }
 
 export async function createHealthRecord(
