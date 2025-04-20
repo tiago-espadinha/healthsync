@@ -381,6 +381,8 @@ describe('editing', () => {
   });
 
   it('sends the new time of a blood pressure and leaves out an unchanged one', async () => {
+    // The saved row is dated today, so the day decides whether 06:00 is past and what it is in UTC.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 2, 1, 10, 30) });
     const row = reading('r1', { type: 'blood_pressure', value: 120, secondaryValue: 80, unit: 'mmHg', recordedAt });
     api.fetchHealthRecords.mockResolvedValue([row]);
     await openSignedIn();
