@@ -147,14 +147,17 @@ export class Medications extends Collection<Medication> {
     return this.write(() => this.api.deleteMedication(id), nothing, without(id));
   }
 
-  /** Counts for the dose that is current when it is set; see `doseDay`. */
-  setTaken(id: string, taken: boolean): Promise<void> {
+  /**
+   * A guest's tick counts for `day`, or else for the dose that is current; see `doseDay`.
+   * An account's day comes from the time the server saves it.
+   */
+  setTaken(id: string, taken: boolean, day?: string): Promise<void> {
     return this.write(
       () => this.api.updateMedicationTaken(id, taken),
       nothing,
       this.onServer
         ? changed<Medication>(id, { takenToday: taken })
-        : (rows) => rows.map((row) => (row.id === id ? withTaken(row, taken, new Date()) : row)),
+        : (rows) => rows.map((row) => (row.id === id ? withTaken(row, taken, new Date(), day) : row)),
       id,
     );
   }
