@@ -1,5 +1,5 @@
 import type { Medication } from '../../../src/types';
-import { doseDay, doseWeek, isTaken, needsRefill, takenDays, withEdit, withTaken } from './doses';
+import { doseDay, doseWeek, isTaken, needsRefill, stockOf, takenDays, withEdit, withRefill, withTaken } from './doses';
 
 const at = (day: number, hours: number, minutes = 0) => new Date(2026, 0, day, hours, minutes);
 
@@ -164,5 +164,52 @@ describe('doseWeek', () => {
     const row = medication({ time: '23:58' });
     expect(states(row, at(11, 0, 30)).slice(4)).toEqual(['missed', 'due', 'due']);
     expect(states(row, at(11, 4)).slice(4)).toEqual(['missed', 'missed', 'due']);
+  });
+});
+
+describe('withRefill', () => {
+  it('sets the count and the full mark, and keeps an undo from adding a pill', () => {
+    const now = new Date(2026, 0, 10, 12);
+    const ticked = withTaken(medication({ pillCount: 9, fullCount: 30 }), true, now);
+    const refilled = withRefill(ticked, 60, now);
+    expect(refilled).toMatchObject({ pillCount: 60, fullCount: 60, takenToday: true });
+    expect(withTaken(refilled, false, now).pillCount).toBe(60);
+  });
+});
+
+describe('the full mark', () => {
+  const now = new Date(2026, 0, 10, 12);
+  const edit = (row: Medication, pillCount: number | null) =>
+    withEdit(row, { name: row.name, time: row.time, pillCount }, now);
+
+  it('is set by a first count, kept by a correction and dropped with the count', () => {
+    const counted = edit(medication(), 30);
+    expect(counted.fullCount).toBe(30);
+    expect(edit(counted, 12).fullCount).toBe(30);
+    expect(edit(counted, null).fullCount).toBeUndefined();
+  });
+});
+
+describe('stockOf', () => {
+  const now = new Date(2026, 0, 10, 12);
+
+  it('puts the fewest doses first and leaves out what is not counted', () => {
+    const rows = [
+      medication({ id: 'a', pillCount: 26, fullCount: 60 }),
+      medication({ id: 'b' }),
+      medication({ id: 'c', pillCount: 9 }),
+    ];
+    expect(stockOf(rows, now).map(({ id, left, full }) => [id, left, full])).toEqual([['c', 9, undefined], ['a', 26, 60]]);
+  });
+
+  it('counts one dose a day from the next one not taken', () => {
+    const row = medication({ time: '08:00', pillCount: 3 });
+    expect(stockOf([row], now)[0].lastDay).toBe('2026-01-12');
+    expect(stockOf([withTaken(row, true, now)], now)[0].lastDay).toBe('2026-01-12');
+  });
+
+  it('has no last day when none are left, and never shows more than full', () => {
+    expect(stockOf([medication({ pillCount: 0 })], now)[0].lastDay).toBeUndefined();
+    expect(stockOf([medication({ pillCount: 40, fullCount: 30 })], now)[0].full).toBe(40);
   });
 });

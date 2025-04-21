@@ -37,6 +37,8 @@ export interface Medication {
   /** Only for guests, like `pillCount`: the server has no columns for them. */
   takenDays?: TakenDay[];
   pillCount?: number;
+  /** The count when it was last refilled, or first given. */
+  fullCount?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -79,6 +81,19 @@ export interface SymptomEntry {
   severity: SymptomSeverity;
   notes?: string;
   recordedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A checkup that comes round. Kept in this browser only, like symptoms. */
+export interface Checkup {
+  id: string;
+  name: string;
+  everyMonths: number;
+  /** The day it was last done, as `YYYY-MM-DD`. */
+  lastDone?: string;
+  /** The appointment booked for the next one. */
+  appointmentId?: string;
   createdAt: string;
   updatedAt: string;
 }

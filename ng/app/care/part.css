@@ -1,0 +1,16 @@
+/* A column, so that a form opens in its own part and moves nothing beside it. */
+:host {
+  display: flex;
+  flex: 1 1 300px;
+  flex-direction: column;
+  gap: var(--gap-block);
+  min-width: 0;
+}
+
+.status {
+  font-weight: 600;
+}
+
+.status:empty {
+  margin-top: -16px;
+}

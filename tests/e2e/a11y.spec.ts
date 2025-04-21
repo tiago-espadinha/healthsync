@@ -517,12 +517,61 @@ for (const theme of ['light', 'dark'] as const) {
     // Gives back the storage that refused to write.
     await page.reload();
     await page.evaluate(() => {
-      for (const key of ['emergency_card', 'doctor_contacts', 'medications']) localStorage.setItem(`healthsync_${key}`, '{broken');
+      for (const key of ['emergency_card', 'doctor_contacts', 'medications', 'checkups']) localStorage.setItem(`healthsync_${key}`, '{broken');
     });
     await page.reload();
     await enter.click();
-    await expect(page.getByRole('alert')).toHaveCount(2);
+    await expect(page.getByRole('alert')).toHaveCount(4);
     await check('unreadable');
+    expect(found).toEqual([]);
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`axe reports no violations in stock and checkups on Care in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    const found: string[] = [];
+    const check = async (state: string) => found.push(...(await checkWidths(page, testInfo, 'Care', state, theme)));
+    const button = (name: string | RegExp) => page.getByRole('button', { name });
+    const stamp = { createdAt: '2025-01-02T09:00:00Z', updatedAt: '2025-01-02T09:00:00Z' };
+    const day = (ahead: number) => new Date(Date.now() + ahead * 86_400_000).toISOString().slice(0, 10);
+    const medication = (name: string, pillCount: number) =>
+      ({ id: name, name, dosage: '10 mg', time: '08:00', takenToday: false, pillCount, fullCount: 90, ...stamp });
+    const checkup = (name: string, everyMonths: number, change = {}) => ({ id: name, name, everyMonths, ...change, ...stamp });
+    const data = {
+      healthsync_medications: [medication('Lisinopril', 9), medication('Magnesium', 26), medication('Vitamin D', 42)],
+      healthsync_appointments: [{
+        id: 'a', doctorName: 'Dr. Example', type: 'dental', date: day(20), time: '09:00', status: 'scheduled',
+        recurrence: 'none', ...stamp,
+      }],
+      healthsync_checkups: [
+        checkup('Flu vaccine', 12, { lastDone: day(-400) }),
+        checkup('Dentist', 6, { appointmentId: 'a' }),
+        checkup('Eye test', 24, { lastDone: day(-30) }),
+        checkup('Blood test', 12),
+      ],
+    };
+    await page.addInitScript((entries) => {
+      for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, JSON.stringify(value));
+    }, data);
+
+    await page.goto(`${ANGULAR_URL}/care`);
+    await button('Continue without account').click();
+    await expect(page.getByText('Overdue')).toBeVisible();
+    await check('stocked');
+
+    await button('Mark as refilled').click();
+    await button('Save refill').click();
+    await button('New checkup').click();
+    await button('Add checkup').click();
+    await button('Delete Flu vaccine').click();
+    await expect(page.getByText('Enter the name.')).toBeVisible();
+    await check('stock-forms');
+
+    await page.getByRole('link', { name: 'Book Blood test' }).click();
+    await expect(page.getByText('For your checkup: Blood test')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Book an appointment' })).toBeFocused();
+    found.push(...(await checkWidths(page, testInfo, 'Plan', 'checkup', theme)));
     expect(found).toEqual([]);
   });
 }

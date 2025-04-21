@@ -9,11 +9,13 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import type { Appointment } from '../../../src/types';
 import { AccountData } from '../data/account-data';
 import { Clock } from '../data/clock';
 import { occurrences } from '../data/recurrence';
 import { upcoming } from '../home/summary';
+import { askedCheckup } from '../shell/asked';
 import { AppointmentForm, type Draft } from './appointment-form';
 import { DayPanel } from './day-panel';
 import { MonthGrid } from './month-grid';
@@ -61,6 +63,7 @@ const COMING_UP = 4;
               [session]="session"
               [(saving)]="saving"
               (saved)="afterSave($event)"
+              (unlinked)="sayUnlinked()"
               (closed)="close()"
             />
           }
@@ -196,12 +199,16 @@ export class Plan {
   });
 
   /** The booking or edit in the form, if it is open. */
-  protected readonly draft = signal<Draft | null>(null);
+  protected readonly draft = signal<Draft | null>(this.askedDraft());
   protected readonly saving = signal(false);
   /** What was just done. Gone once another day is selected. */
   protected readonly status = linkedSignal({ source: this.selected, computation: () => '' });
   private readonly form = viewChild(AppointmentForm);
   private readonly injector = inject(Injector);
+
+  constructor() {
+    if (this.draft()) this.focus('booking');
+  }
 
   protected book(): void {
     const day = this.selected();
@@ -229,6 +236,10 @@ export class Plan {
     this.focus(id === undefined ? 'day' : `edit-${id}`);
   }
 
+  protected sayUnlinked(): void {
+    this.status.set('Appointment booked, but your checkup could not be updated.');
+  }
+
   protected afterDelete(id: string): void {
     if (this.draft()?.appointment?.id !== id) return;
     this.draft.set(null);
@@ -240,6 +251,13 @@ export class Plan {
     const id = this.draft()?.appointment?.id;
     this.draft.set(null);
     this.focus(id === undefined ? 'book' : `edit-${id}`);
+  }
+
+  /** Care names the checkup whose "Book" led here. */
+  private askedDraft(): Draft | null {
+    const asked = askedCheckup(inject(Router));
+    const checkup = this.session.checkups.items().find((row) => row.id === asked);
+    return checkup ? { day: this.clock.today(), checkup } : null;
   }
 
   protected daysText(days: number): string {

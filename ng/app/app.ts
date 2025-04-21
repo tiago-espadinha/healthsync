@@ -25,6 +25,7 @@ import { AccountData } from './data/account-data';
 import { Auth } from './data/auth';
 import { Reminders } from './data/reminders';
 import { ScreenOutlet } from './shell/screen-outlet';
+import { askedCheckup } from './shell/asked';
 import { ThemeChoice } from './shell/theme-choice';
 
 @Component({
@@ -180,7 +181,8 @@ export class App {
         this.path.set(`/${route.routeConfig!.path!.split('/')[0]}`);
         this.screen.set({ ...(route.data as ScreenData) });
         // The browser places focus itself when the page first loads.
-        if (event.id !== 1) this.focusHeading();
+        // Plan puts it on the form of a booking that was asked for.
+        if (event.id !== 1 && askedCheckup(router) === undefined) this.focusHeading();
       }
     });
   }
