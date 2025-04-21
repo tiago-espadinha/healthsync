@@ -30,7 +30,7 @@ import { Topic } from './topic';
             [checked]="dose.taken"
             [attr.aria-disabled]="held() || saving().has(dose.id) || null"
             (click)="holdWhileSaving(dose.id, $event)"
-            (change)="mark(dose.id, dose.name, box)"
+            (change)="mark(dose, box)"
           />
           <span class="what">
             <span class="name">{{ dose.name }}</span>
@@ -188,12 +188,12 @@ export class Doses {
     if (this.held() || this.saving().has(id)) click.preventDefault();
   }
 
-  protected async mark(id: string, name: string, box: HTMLInputElement): Promise<void> {
+  protected async mark({ id, name, day }: ReturnType<typeof currentDose>, box: HTMLInputElement): Promise<void> {
     const taken = box.checked;
     this.failed.set(null);
     this.saving.update((ids) => new Set(ids).add(id));
     try {
-      await this.medications().setTaken(id, taken);
+      await this.medications().setTaken(id, taken, day);
     } catch (error) {
       console.error(error);
       // The stored value did not change, so nothing else would reset the box.

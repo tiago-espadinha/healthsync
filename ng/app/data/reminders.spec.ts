@@ -290,6 +290,23 @@ it('counts a dose just after midnight that is ticked early for the next day', as
   expect(notify).toHaveBeenCalledTimes(1);
 });
 
+it.each([
+  ['23:58', new Date(2026, 0, 11, 3, 58, 10), new Date(2026, 0, 11, 23, 57), new Date(2026, 0, 11, 23, 59)],
+  ['00:05', new Date(2026, 0, 10, 23, 55, 10), new Date(2026, 0, 11, 0, 4), new Date(2026, 0, 11, 0, 6)],
+])('reminds of the next dose at %s after a late tick for the one before it', async (time, ticked, from, to) => {
+  localStorage.setItem(STORAGE_KEYS.medications, JSON.stringify([medication('Guest pill', time)]));
+  vi.setSystemTime(ticked);
+  const { auth, data } = setUp();
+  auth.enterGuestMode();
+  fake.emit(null);
+  await settle();
+
+  await data.session().medications.setTaken('Guest pill', true, '2026-01-10');
+  await pass(from, to);
+
+  expect(bodies()).toEqual(['Time to take Guest pill']);
+});
+
 it('keeps checking after a notification the browser refuses', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   notify.mockImplementationOnce(() => {
