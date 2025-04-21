@@ -13,7 +13,7 @@ const medication = (change: Partial<Medication> = {}): Medication => ({
   ...change,
 });
 
-/** As the React app and the server store a tick. */
+/** As the first version of the app and the server store a tick. */
 const flagged = (time: string, updatedAt: Date) => medication({ time, takenToday: true, updatedAt: updatedAt.toISOString() });
 
 describe('doseDay', () => {
@@ -48,7 +48,7 @@ describe('takenDays', () => {
     expect(takenDays(medication())).toEqual([]);
   });
 
-  it('follows a later tick or untick by the React app', () => {
+  it('follows a later tick or untick without days', () => {
     const days = [{ day: '2026-01-09', pill: true }];
     const ticked = { ...flagged('08:00', at(10, 9)), takenDays: days };
     expect(takenDays(ticked).map(({ day }) => day)).toEqual(['2026-01-09', '2026-01-10']);

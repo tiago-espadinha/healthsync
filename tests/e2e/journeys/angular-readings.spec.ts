@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { ANGULAR_URL, watchOutsideRequests } from '../app.ts';
 
 test('a guest logs, corrects and deletes entries, and finds them after a reload', async ({ page }) => {
-  const outside = watchOutsideRequests(page, ANGULAR_URL);
+  const outside = watchOutsideRequests(page);
   const main = page.getByRole('main');
   const entries = main.getByRole('listitem');
   const reopen = async () => {

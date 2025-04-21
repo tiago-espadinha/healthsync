@@ -1,4 +1,4 @@
-export type NotificationPermissionState = 'granted' | 'denied' | 'default';
+type NotificationPermissionState = 'granted' | 'denied' | 'default';
 
 export async function requestNotificationPermission(): Promise<NotificationPermissionState> {
   if (!('Notification' in window)) {

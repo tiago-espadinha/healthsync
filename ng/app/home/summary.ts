@@ -15,7 +15,7 @@ function spanText(days: number): string {
   return `in ${Math.round(days / 7)} weeks`;
 }
 
-export interface WeightTrend {
+interface WeightTrend {
   readonly text: string;
   readonly summary: string;
   /** Each reading by time and weight, both from 0 to 1. The heaviest is 0, as SVG counts downwards. */
@@ -49,7 +49,7 @@ export function weightTrend(records: readonly HealthRecord[], today: string): We
   };
 }
 
-export interface SleepWeek {
+interface SleepWeek {
   /** The last 7 days, today last. Sleep counts for the day it was logged, which is the day of waking. */
   readonly nights: readonly { readonly day: string; readonly hours: number }[];
   readonly last: { readonly day: string; readonly hours: number };
@@ -92,7 +92,7 @@ export function pressureBand(systolic: number, diastolic: number): (typeof BANDS
   return systolic >= 120 ? 'Elevated' : 'Normal';
 }
 
-export interface Visit {
+interface Visit {
   readonly id: string;
   readonly date: string;
   readonly title: string;

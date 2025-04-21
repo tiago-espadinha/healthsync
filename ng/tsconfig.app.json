@@ -22,7 +22,6 @@
   "include": [
     "../src/lib/**/*.ts",
     "../src/services/**/*.ts",
-    "../src/utils/**/*.ts",
     "../src/types.ts",
     "app/**/*.ts"
   ],

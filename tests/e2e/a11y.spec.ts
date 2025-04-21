@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { SIGN_IN_STEPS, signIn, stubAccount } from './account.ts';
-import { ACCOUNTS_URL, ANGULAR_OPEN, ANGULAR_SCREENS, ANGULAR_URL, continueAsGuest, openScreen, SCREENS } from './app.ts';
+import { ACCOUNTS_URL, ANGULAR_OPEN, ANGULAR_SCREENS, ANGULAR_URL } from './app.ts';
 import { seedGuestData, seedMeds, seedRoutines, seedTrends, seedVisits } from './sample-data.ts';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -33,25 +33,6 @@ async function checkWidths(page: Page, testInfo: TestInfo, screen: string, state
 }
 
 const RUNS = [375, 1280].flatMap((width) => (['light', 'dark'] as const).map((theme) => ({ width, theme })));
-
-for (const { width, theme } of RUNS) {
-  test(`axe reports no violations in ${theme} mode at ${width}px`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height: 800 });
-    await page.addInitScript((value) => localStorage.setItem('healthsync_theme', value), theme);
-    await seedGuestData(page);
-    await page.goto('/');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const found = await scan(page, testInfo, 'Sign in');
-
-    await continueAsGuest(page);
-    for (const screen of SCREENS) {
-      await openScreen(page, screen);
-      found.push(...(await scan(page, testInfo, screen)));
-    }
-
-    expect(found).toEqual([]);
-  });
-}
 
 for (const { width, theme } of RUNS) {
   test(`axe reports no violations in the Angular app in ${theme} mode at ${width}px`, async ({ page }, testInfo) => {

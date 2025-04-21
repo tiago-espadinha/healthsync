@@ -4,12 +4,12 @@ import { addDays, dateOf, dayOf } from './days';
 export const ROUTINE_METRICS: readonly RoutineMetric[] = ['blood_pressure', 'weight', 'sleep', 'heart_rate'];
 
 /** 0 is Monday. */
-export const weekdayOf = (day: string) => (dateOf(day).getDay() + 6) % 7;
+const weekdayOf = (day: string) => (dateOf(day).getDay() + 6) % 7;
 
 export const weekStart = (day: string) => addDays(day, -weekdayOf(day));
 
 /** A routine asks for nothing before the day it was made. */
-export function isScheduled({ repeat, weekday, createdAt }: Routine, day: string): boolean {
+function isScheduled({ repeat, weekday, createdAt }: Routine, day: string): boolean {
   if (day < dayOf(new Date(createdAt))) return false;
   if (repeat === 'daily') return true;
   return repeat === 'weekdays' ? weekdayOf(day) < 5 : weekdayOf(day) === weekday;
@@ -17,7 +17,7 @@ export function isScheduled({ repeat, weekday, createdAt }: Routine, day: string
 
 export const byTime = (a: Routine, b: Routine) => a.time.localeCompare(b.time);
 
-export interface DayRoutine {
+interface DayRoutine {
   readonly routine: Routine;
   /** The reading that cleared it. */
   readonly reading?: HealthRecord;

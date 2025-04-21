@@ -16,7 +16,7 @@ const CHECK_EVERY_MS = 30_000;
 const LATE_MINUTES = 5;
 const NUDGE_MINUTES = 30;
 
-export type ReminderKind = 'early' | 'due' | 'nudge';
+type ReminderKind = 'early' | 'due' | 'nudge';
 
 /** The reminder that `now` is the time for, or `null`. `day` is the dose day, see `doseDay`. */
 export function reminderKind(day: string, time: string, now: Date): ReminderKind | null {

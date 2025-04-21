@@ -4,7 +4,7 @@ import { ANGULAR_URL, watchOutsideRequests } from '../app.ts';
 test('a guest adds a routine, clears it by logging its reading, and deletes it by keyboard', async ({ page }) => {
   // A Wednesday.
   await page.clock.setFixedTime(new Date('2025-01-15T10:00:00'));
-  const outside = watchOutsideRequests(page, ANGULAR_URL);
+  const outside = watchOutsideRequests(page);
   const press = async (name: string | RegExp, role: 'button' | 'link' = 'button') => {
     await page.getByRole(role, { name }).focus();
     await page.keyboard.press('Enter');

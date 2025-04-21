@@ -33,7 +33,7 @@ async function expectAccessible(page: Page) {
 const start = (page: Page) => page.getByRole('button', { name: 'Continue without account' }).click();
 
 test('a daily check-in: tick a dose, log a weight and find both on Home after a reload', async ({ page }) => {
-  const outside = watchOutsideRequests(page, ANGULAR_URL);
+  const outside = watchOutsideRequests(page);
   await page.clock.setFixedTime(NOW);
   await storeOnce(page, {
     health_records: [

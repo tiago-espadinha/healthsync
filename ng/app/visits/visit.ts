@@ -15,7 +15,7 @@ export interface Visit {
 }
 
 /** As a timestamp. */
-export const startOf = ({ appointment, day }: Visit) => dueAt(day, appointment.time);
+const startOf = ({ appointment, day }: Visit) => dueAt(day, appointment.time);
 
 /** The visit an address leads to. `day` can be any text. */
 export function findVisit(appointments: readonly Appointment[], id: string, day: string): Visit | undefined {
@@ -148,7 +148,7 @@ export function readingStats(records: readonly HealthRecord[]) {
   };
 }
 
-export interface SymptomCount {
+interface SymptomCount {
   readonly name: string;
   readonly count: number;
   readonly worst: SymptomSeverity;
@@ -167,7 +167,7 @@ export function symptomCounts(symptoms: readonly SymptomEntry[]): SymptomCount[]
   return [...counts.values()].sort((a, b) => b.count - a.count);
 }
 
-export interface DoseCount {
+interface DoseCount {
   readonly percent: number;
   readonly taken: number;
   readonly missed: number;

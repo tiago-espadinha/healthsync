@@ -203,7 +203,7 @@ export async function createMedication(
   return mapMedication(data);
 }
 
-export type MedicationChange = Pick<Medication, 'name' | 'time' | 'dosage' | 'takenToday'>;
+type MedicationChange = Pick<Medication, 'name' | 'time' | 'dosage' | 'takenToday'>;
 
 /** Always sends `takenToday`: saving moves `updatedAt`, so an old tick left as it is would look current. */
 export async function updateMedication(id: string, change: MedicationChange): Promise<Medication> {
@@ -233,16 +233,6 @@ export async function updateMedicationTaken(id: string, takenToday: boolean): Pr
     // Without a row to return, an update of nothing would count as saved.
     .select('id')
     .single();
-
-  if (error) throw error;
-}
-
-export async function resetMedicationsDaily(): Promise<void> {
-  if (!supabase) throw new Error('Supabase not configured');
-  const { error } = await supabase
-    .from('medications')
-    .update({ taken_today: false })
-    .neq('taken_today', false);
 
   if (error) throw error;
 }

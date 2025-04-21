@@ -20,7 +20,7 @@ describe('ThemeChoice', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('follows the device until a theme is chosen, whatever the React app stored', async () => {
+  it('follows the device until a theme is chosen, whatever the first version of the app stored', async () => {
     localStorage.setItem('healthsync_theme', 'dark');
     const { checked } = await render();
     expect(checked()).toEqual(['system']);

@@ -1,9 +1,9 @@
 import { DOCUMENT, Injectable, inject, signal } from '@angular/core';
 
 export const THEME_CHOICES = ['system', 'light', 'dark'] as const;
-export type ThemeName = (typeof THEME_CHOICES)[number];
+type ThemeName = (typeof THEME_CHOICES)[number];
 
-/** Not the React app's `healthsync_theme`, which holds "dark" even for people who never chose. */
+/** Not the first version's `healthsync_theme`, which may hold "dark" even for people who never chose. */
 const STORAGE_KEY = 'healthsync_color_scheme';
 
 /** Overrides the device's colour scheme; the script in `index.html` does the same before first paint. */

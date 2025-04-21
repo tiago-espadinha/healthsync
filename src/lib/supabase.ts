@@ -23,4 +23,3 @@ function configureClient() {
 const configuration = configureClient();
 export const supabase = configuration.client;
 export const supabaseConfigurationError = configuration.error;
-export const isSupabaseConfigured = (): boolean => supabase !== null;

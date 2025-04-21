@@ -163,7 +163,7 @@ describe('emergency card', () => {
 });
 
 describe('doctors', () => {
-  it('shows what the React app saved, without rewriting it', async () => {
+  it('shows what the first version of the app saved, without rewriting it', async () => {
     store('doctorContacts', [doctor('d')]);
     const before = localStorage.getItem(STORAGE_KEYS.doctorContacts);
     await openAsGuest();
