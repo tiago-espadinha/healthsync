@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Removed the React app; `npm run dev` and `npm run build` now run the Angular app. Data saved
+  in the browser still loads. The general PDF report is replaced by the summary for a visit.
 - Accounts with a long history now load every reading; the server's row limit could cut off
   the oldest ones.
 - Two open tabs of the Angular app no longer overwrite each other's entries on the device,
@@ -12,8 +14,9 @@
 - Gave the Angular app its new look: bold colour blocks, pill navigation with a bottom bar
   on phones, a "New entry" link, and light and dark themes that follow the device or a
   choice remembered in the browser.
+- Added the Home, Plan, Meds, Visits, Routines, Trends and Care screens to the Angular app.
 - Gave every screen of the Angular app its own URL, with links, working back and forward,
-  and a not-found page. Screens other than Track are placeholders.
+  and a not-found page. The account page is a placeholder.
 - Added the first Angular screen: a guest can log, list and delete readings and see a
   7-day chart with a text summary.
 - Added an Angular workspace next to the React app, sharing its data code; the minimum
