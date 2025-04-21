@@ -2,7 +2,7 @@ import type { MetricType } from '../../../src/types';
 import { dateOf } from '../data/days';
 import { numberText } from './format';
 
-export interface Range {
+interface Range {
   readonly min: number;
   readonly max: number;
   readonly unit: string;
@@ -24,7 +24,7 @@ export interface Typed {
   readonly second: string;
 }
 
-export type Checked =
+type Checked =
   | { readonly value: number; readonly secondaryValue?: number; readonly errors?: undefined }
   | { readonly errors: Partial<Typed> };
 
@@ -79,7 +79,7 @@ export interface When {
   readonly time: string;
 }
 
-export type CheckedTime =
+type CheckedTime =
   | { readonly recordedAt: string; readonly errors?: undefined }
   | { readonly errors: { readonly date?: string; readonly time?: string } };
 

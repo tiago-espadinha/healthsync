@@ -15,7 +15,7 @@ function rounded(metric: RoutineMetric, value: number): number {
   return metric === 'sleep' ? Math.round(value * 60) / 60 : Math.round(value);
 }
 
-export interface Average {
+interface Average {
   readonly value: number;
   /** Diastolic; missing when no reading had one. */
   readonly second?: number;
@@ -71,7 +71,7 @@ function average(records: readonly HealthRecord[], metric: RoutineMetric, from: 
   return averageOfRows(metric, values, secondsOf(rows));
 }
 
-export interface Weeks {
+interface Weeks {
   /** The last 7 days, today included. */
   readonly now?: Average;
   /** The 7 days before those. */
@@ -115,7 +115,7 @@ export function targetNote(records: readonly HealthRecord[], target: Target, tod
 
 const nights = (count: number) => `${count} ${count === 1 ? 'night' : 'nights'}`;
 
-export const averageText = (metric: RoutineMetric, { value, second }: Average) =>
+const averageText = (metric: RoutineMetric, { value, second }: Average) =>
   readingText({ type: metric, value, secondaryValue: second });
 
 function direction(now: Average, before: Average): 'up' | 'down' | 'same' {

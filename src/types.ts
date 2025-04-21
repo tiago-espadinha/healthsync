@@ -151,16 +151,6 @@ export interface VisitQuestion {
   text: string;
 }
 
-export type Page = 'dashboard' | 'metrics' | 'appointments' | 'medication' | 'doctors' | 'symptoms' | 'insights';
-
-export const METRIC_CONFIG: Record<MetricType, { label: string; unit: string; icon: string }> = {
-  weight: { label: 'Weight', unit: 'kg', icon: '⚖️' },
-  blood_pressure: { label: 'Blood Pressure', unit: 'mmHg', icon: '🫀' },
-  sleep: { label: 'Sleep', unit: 'hours', icon: '😴' },
-  heart_rate: { label: 'Heart Rate', unit: 'BPM', icon: '❤️' },
-  steps: { label: 'Steps', unit: 'steps', icon: '🚶' },
-};
-
 export const APPOINTMENT_TYPES = ['general', 'cardiology', 'dermatology', 'dental'] as const;
 
 export const SYMPTOM_CATEGORIES = [

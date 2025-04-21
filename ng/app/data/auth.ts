@@ -13,7 +13,7 @@ export const AUTH_CLIENT = new InjectionToken<AuthClient | null>('AUTH_CLIENT', 
   factory: () => supabase?.auth ?? null,
 });
 
-export type Owner = 'loading' | 'guest' | `account:${string}`;
+type Owner = 'loading' | 'guest' | `account:${string}`;
 
 /** Whose data is on screen. A new object for every change, so returning to an account is a new one. */
 export interface Identity {

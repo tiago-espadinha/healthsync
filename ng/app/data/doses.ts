@@ -27,7 +27,7 @@ export function doseDay(time: string, now: Date): string {
 
 /**
  * The days with a dose taken. For the dose day of the last change `takenToday` decides,
- * because the React app and the server record nothing else.
+ * because the server records nothing else, nor did the first version of the app.
  */
 export function takenDays({ time, takenToday, takenDays: days = [], updatedAt }: Medication): TakenDay[] {
   const day = doseDay(time, new Date(updatedAt));

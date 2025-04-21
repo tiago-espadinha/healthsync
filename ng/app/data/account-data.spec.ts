@@ -266,7 +266,7 @@ describe.each(mutations)('$api', ({ api: name, run }) => {
 });
 
 describe('device storage', () => {
-  it('loads what the React app saved, without rewriting it', async () => {
+  it('loads what the first version of the app saved, without rewriting it', async () => {
     const saved = {
       healthsync_health_records: 'record',
       healthsync_appointments: 'appointment',

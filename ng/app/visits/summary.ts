@@ -4,7 +4,7 @@ import { fullDay } from '../plan/month';
 import { LABELS, capitalized, counted, dateText, numberText, readingText } from '../readings/format';
 import { readingStats, symptomCounts, within, type Period, type Stats, type Visit } from './visit';
 
-export interface SummarySection {
+interface SummarySection {
   readonly heading: string;
   /** Left out for a plain list. */
   readonly columns?: readonly string[];

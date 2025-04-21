@@ -170,7 +170,7 @@ export class Medications extends Collection<Medication> {
   }
 }
 
-export type SymptomChange = Pick<SymptomEntry, 'name' | 'severity' | 'notes'> & { recordedAt?: string };
+type SymptomChange = Pick<SymptomEntry, 'name' | 'severity' | 'notes'> & { recordedAt?: string };
 
 export class Symptoms extends Collection<SymptomEntry> {
   constructor(session: Scope) {
@@ -321,7 +321,7 @@ export class Contacts extends Collection<DoctorContact> {
 }
 
 /** One date of an appointment. */
-export interface VisitKey {
+interface VisitKey {
   readonly appointment: Pick<Appointment, 'id' | 'recurrence'>;
   readonly day: string;
 }

@@ -28,7 +28,7 @@ const valueText = (metric: RoutineMetric, value: number) => {
 const list = (items: readonly string[]) =>
   items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 
-export interface Marks {
+interface Marks {
   /** The day of a medication change, within the chart's days. */
   readonly change?: string;
   /** The symptom logged most, with the days it was logged on. */

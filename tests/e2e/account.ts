@@ -38,7 +38,7 @@ export async function stubAccount(page: Page) {
   });
 }
 
-export async function sendForm(page: Page, button: string, password = ACCOUNT.password) {
+async function sendForm(page: Page, button: string, password = ACCOUNT.password) {
   await page.getByRole('textbox', { name: 'Email' }).fill(ACCOUNT.email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: button, exact: true }).click();
