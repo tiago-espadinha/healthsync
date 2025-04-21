@@ -1,0 +1,32 @@
+/* A screen that marks a `.print-sheet` prints only that, on a white page. The margin applies to every printout. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  :root:has(.print-sheet) {
+    color-scheme: light !important;
+  }
+
+  body :not(.print-sheet, .print-sheet *, :has(.print-sheet)),
+  .print-sheet .no-print {
+    display: none !important;
+  }
+
+  body :has(.print-sheet) {
+    display: block !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Black on white, whatever fills the block on screen. */
+  .print-sheet.block {
+    --text: var(--on-yellow);
+    --text-muted: var(--on-yellow);
+
+    border-color: var(--on-yellow);
+    background: transparent;
+    color: var(--on-yellow);
+  }
+}

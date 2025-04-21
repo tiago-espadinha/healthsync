@@ -2,6 +2,7 @@ import type * as api from '../../../src/services/supabaseService';
 import type {
   Appointment,
   DoctorContact,
+  EmergencyCard,
   HealthRecord,
   Medication,
   MetricType,
@@ -241,7 +242,23 @@ export class Targets extends Collection<Target> {
   }
 }
 
-type ContactDetails = Omit<DoctorContact, 'id' | 'createdAt' | 'updatedAt'>;
+export type CardDetails = Partial<Omit<EmergencyCard, 'id' | 'createdAt' | 'updatedAt'>>;
+
+export class EmergencyCards extends Collection<EmergencyCard> {
+  constructor(session: Scope) {
+    super(session, 'emergencyCard');
+  }
+
+  /** Leave out what was not changed, so that it does not undo a change from another tab. */
+  set(change: CardDetails): Promise<void> {
+    return this.writeLocal(
+      () => stamped({}),
+      (rows, added) => [{ ...added, ...rows[0], ...change, id: 'card', updatedAt: added.updatedAt }],
+    );
+  }
+}
+
+export type ContactDetails = Omit<DoctorContact, 'id' | 'createdAt' | 'updatedAt'>;
 
 export class Contacts extends Collection<DoctorContact> {
   constructor(session: Scope) {

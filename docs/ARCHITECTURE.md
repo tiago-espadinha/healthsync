@@ -38,7 +38,7 @@ One hook per collection in `src/hooks/` chooses where its data lives.
 | --- | --- | --- |
 | Health records, appointments, medications | `localStorage` | Supabase |
 | Symptoms, doctor contacts | `localStorage` | `localStorage`, keyed by account |
-| Routines (Angular only) | `localStorage` | `localStorage`, keyed by account |
+| Routines, visit notes, targets, emergency card (Angular only) | `localStorage` | `localStorage`, keyed by account |
 
 - Browser storage is not encrypted.
 - Guest records are not imported into an account.
@@ -55,7 +55,7 @@ previous rows before rendering. Responses that arrive for an earlier session are
 ## Angular data services
 
 - `Auth` holds the user and an identity object that is replaced on every account change.
-- `AccountData.session` is derived from that identity and holds the seven collections. An
+- `AccountData.session` is derived from that identity and holds the nine collections. An
   old session ignores late responses and rejects further changes.
 - A change is saved before it is shown, and a failed save rejects. Unreadable local data is
   left in place, and that collection reports an error and refuses changes.
@@ -74,8 +74,8 @@ The storage keys are the ones the React app uses. Several Angular tabs can be op
 ## Angular routes
 
 `ng/app/app.routes.ts` lists every address, and each screen's code loads on demand. Only
-Home, `/track`, `/plan`, `/meds`, `/visits`, `/routines` and `/sign-in` have content; the others are
-placeholders.
+Home, `/track`, `/plan`, `/meds`, `/visits`, `/routines`, `/trends`, `/care` and `/sign-in` have content; the others
+are placeholders.
 
 - `App` shows the heading of the current route. Without an account it asks for guest mode
   at the requested address, then opens that screen. The choice is not stored, so a reload
