@@ -236,6 +236,39 @@ describe("today's meds", () => {
     expect(stored[1]).toMatchObject({ takenToday: true, updatedAt: NOW.toISOString() });
   });
 
+  it.each([
+    ['the 4-hour limit', '23:58', new Date(2026, 2, 11, 3, 57, 50), new Date(2026, 2, 11, 3, 58, 10), '2026-03-10'],
+    ['10 minutes before a dose after midnight', '00:05', new Date(2026, 2, 10, 23, 54, 50), new Date(2026, 2, 10, 23, 55, 10), '2026-03-10'],
+  ])('stores the dose shown when a tick comes just after %s', async (_, time, shown, ticked, day) => {
+    await openAsGuest({ medications: [{ ...dose('Iron', time), pillCount: 20 }] });
+    const stored = () => JSON.parse(localStorage.getItem('healthsync_medications')!)[0];
+    await setTime(shown);
+
+    vi.setSystemTime(ticked);
+    boxes()[0].click();
+    await settle();
+
+    // `takenToday` is about the next dose, which is current by now and still open.
+    expect(stored()).toMatchObject({ takenToday: false, takenDays: [{ day, pill: true }], pillCount: 19 });
+    expect(boxes()[0].checked).toBe(true);
+    await setTime(new Date(ticked.getTime() + 30_000));
+    expect(boxes()[0].checked).toBe(false);
+  });
+
+  it('unticks the dose shown, not the next one', async () => {
+    await openAsGuest({ medications: [{ ...dose('Iron', '23:58'), pillCount: 20 }] });
+    await setTime(new Date(2026, 2, 11, 3, 57, 50));
+    boxes()[0].click();
+    await settle();
+
+    vi.setSystemTime(new Date(2026, 2, 11, 3, 58, 10));
+    boxes()[0].click();
+    await settle();
+
+    const stored = JSON.parse(localStorage.getItem('healthsync_medications')!)[0];
+    expect(stored).toMatchObject({ takenToday: false, takenDays: [], pillCount: 20 });
+  });
+
   it('ignores a second press while saving, and resets the box when it fails', async () => {
     const pending = deferred<void>();
     api.fetchMedications.mockResolvedValue([dose('Iron', '08:00')]);

@@ -47,6 +47,7 @@ export function currentDose(medication: Medication, now: Date) {
   const evening = new Date(due).getHours() >= EVENING ? 'tonight' : 'today';
   return {
     id: medication.id,
+    day,
     name: [medication.name, medication.dosage].filter(Boolean).join(', '),
     time: medication.time.slice(0, 5),
     due,
@@ -57,19 +58,24 @@ export function currentDose(medication: Medication, now: Date) {
   };
 }
 
-/** Ticks or unticks the current dose, with the pill it takes or gives back. */
-export function withTaken(medication: Medication, taken: boolean, now: Date): Medication {
-  const day = doseDay(medication.time, now);
+/**
+ * Ticks or unticks the dose of `day`, with the pill it takes or gives back. A checklist passes the day it
+ * shows, which can be the one before the current dose by the time it is ticked.
+ */
+export function withTaken(medication: Medication, taken: boolean, now: Date, day = doseDay(medication.time, now)): Medication {
   const days = takenDays(medication);
   const recorded = days.find((other) => other.day === day);
   if (taken === (recorded !== undefined)) return medication;
 
   const { pillCount } = medication;
   const pill = recorded ? recorded.pill : pillCount !== undefined && pillCount > 0;
+  const next = recorded ? days.filter((other) => other !== recorded) : [...days, { day, pill }];
+  const current = doseDay(medication.time, now);
   return {
     ...medication,
-    takenToday: taken,
-    takenDays: recorded ? days.filter((other) => other !== recorded) : [...days, { day, pill }],
+    // About the dose day of `updatedAt`, as `takenDays` reads it, which need not be `day`.
+    takenToday: next.some((other) => other.day === current),
+    takenDays: next,
     pillCount: pillCount !== undefined && pill ? pillCount + (taken ? -1 : 1) : pillCount,
     updatedAt: now.toISOString(),
   };

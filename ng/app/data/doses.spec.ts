@@ -86,6 +86,17 @@ describe('withTaken', () => {
     expect(withTaken(old, false, at(10, 9)).pillCount).toBe(5);
   });
 
+  it('ticks the day it is given, and leaves the current dose open', () => {
+    const row = withTaken(medication({ time: '23:58' }), true, at(11, 3, 58), '2026-01-10');
+    expect(row.takenToday).toBe(false);
+    expect(takenDays(row)).toEqual([{ day: '2026-01-10', pill: false }]);
+
+    const both = withTaken(row, true, at(11, 23, 58));
+    const unticked = withTaken(both, false, at(11, 23, 59), '2026-01-10');
+    expect(unticked.takenToday).toBe(true);
+    expect(takenDays(unticked).map(({ day }) => day)).toEqual(['2026-01-11']);
+  });
+
   it('keeps a dose ticked after midnight apart from the next evening', () => {
     const late = withTaken(medication({ time: '23:58' }), true, at(11, 0, 1));
     expect(isTaken(late, '2026-01-10')).toBe(true);
