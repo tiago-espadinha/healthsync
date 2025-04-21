@@ -1,6 +1,6 @@
 // Runs `ng build` or `ng serve` with the Supabase settings compiled in. Vite's own
-// loader reads them, so both apps follow the same files and precedence. Without them
-// the app is guest-only.
+// loader reads them, from the same files and with the same precedence. Without
+// them the app is guest-only.
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { loadEnv } from 'vite';

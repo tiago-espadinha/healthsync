@@ -26,15 +26,15 @@ for (const consumer of ['eslint', '@eslint/config-array', '@typescript-eslint/ty
   });
 }
 
-test('ESLint glob discovery reaches every TypeScript/TSX source and honors ignores', async () => {
+test('ESLint glob discovery reaches every TypeScript source and honors ignores', async () => {
   const eslint = new ESLint({ cwd: root });
   const expected = (await readdir(resolve(root, 'src'), { recursive: true }))
-    .filter(name => /\.tsx?$/.test(name)).map(name => resolve(root, 'src', name)).sort();
-  const results = await eslint.lintFiles(['src/**/*.{ts,tsx}']);
+    .filter(name => /\.ts$/.test(name)).map(name => resolve(root, 'src', name)).sort();
+  const results = await eslint.lintFiles(['src/**/*.ts']);
   assert.deepEqual(results.map(result => result.filePath).sort(), expected);
   assert.ok(expected.length > 0);
   assert.equal(results.reduce((count, result) => count + result.errorCount + result.fatalErrorCount, 0), 0);
-  assert.equal(await eslint.isPathIgnored(resolve(root, 'dist/fixture.ts')), true);
+  assert.equal(await eslint.isPathIgnored(resolve(root, 'dist-ng/fixture.ts')), true);
   assert.equal(await eslint.isPathIgnored(resolve(root, 'node_modules/fixture.ts')), true);
 });
 
