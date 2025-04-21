@@ -66,8 +66,16 @@ test('an update of a row that is gone fails', async () => {
 test('a new reading leaves the time to the database unless one was chosen', async () => {
   await createHealthRecord('synthetic-user', 'weight', 70, 'kg');
   await createHealthRecord('synthetic-user', 'weight', 70, 'kg', undefined, '2026-01-01T08:00:00.000Z');
-  assert.equal('recorded_at' in requests[0].body, false);
+  assert.deepEqual(requests[0].body, { user_id: 'synthetic-user', type: 'weight', value: 70, unit: 'kg', secondary_value: null });
   assert.equal(requests[1].body.recorded_at, '2026-01-01T08:00:00.000Z');
+});
+
+test('a new blood pressure sends both values for its owner', async () => {
+  const saved = await createHealthRecord('synthetic-user', 'blood_pressure', 121, 'mmHg', 81);
+  assert.deepEqual(requests[0].body, {
+    user_id: 'synthetic-user', type: 'blood_pressure', value: 121, unit: 'mmHg', secondary_value: 81,
+  });
+  assert.equal(saved.secondaryValue, 81);
 });
 
 test('an appointment update changes one row, leaves its status alone and returns what was saved', async () => {
