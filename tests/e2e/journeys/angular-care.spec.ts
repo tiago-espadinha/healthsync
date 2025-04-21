@@ -48,7 +48,7 @@ test('a full emergency card prints alone on one page', async ({ page }) => {
 });
 
 test('a guest adds a doctor and a card, and keeps a doctor by keyboard', async ({ page }) => {
-  const outside = watchOutsideRequests(page, ANGULAR_URL);
+  const outside = watchOutsideRequests(page);
   const press = async (name: string | RegExp) => {
     await page.getByRole('button', { name }).focus();
     await page.keyboard.press('Enter');
@@ -80,7 +80,7 @@ test('a guest adds a doctor and a card, and keeps a doctor by keyboard', async (
 });
 
 test('a guest books a checkup that came round and marks it done', async ({ page }) => {
-  const outside = watchOutsideRequests(page, ANGULAR_URL);
+  const outside = watchOutsideRequests(page);
   const button = (name: string | RegExp) => page.getByRole('button', { name });
   const checkups = page.getByRole('region', { name: 'Checkups that come round' });
 

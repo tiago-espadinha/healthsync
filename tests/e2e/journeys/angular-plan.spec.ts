@@ -3,7 +3,7 @@ import { ANGULAR_URL, watchOutsideRequests } from '../app.ts';
 
 test('a guest books, changes, cancels and deletes a repeating appointment by keyboard', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2025-01-31T08:00:00'));
-  const outside = watchOutsideRequests(page, ANGULAR_URL);
+  const outside = watchOutsideRequests(page);
   const button = (name: string | RegExp) => page.getByRole('button', { name });
   const day = page.getByRole('region', { name: /^\d+/ });
   const comingUp = page.getByRole('region', { name: 'Coming up' });

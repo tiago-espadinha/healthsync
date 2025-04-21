@@ -5,7 +5,7 @@ import { seedVisits } from '../sample-data.ts';
 
 test('a guest prepares for a visit, downloads the summary and books the follow-up by keyboard', async ({ page }) => {
   await seedVisits(page);
-  const outside = watchOutsideRequests(page, ANGULAR_URL);
+  const outside = watchOutsideRequests(page);
   const button = (name: string | RegExp) => page.getByRole('button', { name });
   const press = async (name: string | RegExp) => {
     await button(name).focus();

@@ -1,37 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { ANGULAR_URL, continueAsGuest, openScreen, watchOutsideRequests } from '../app.ts';
+import { ANGULAR_URL, watchOutsideRequests } from '../app.ts';
 
-test('a guest logs a reading and ticks a dose that stay in this browser', async ({ page, baseURL }) => {
-  const outside = watchOutsideRequests(page, baseURL!);
-
-  await continueAsGuest(page);
-
-  await openScreen(page, 'Health Metrics');
-  await page.getByLabel(/^Heart Rate \(/).fill('72');
-  await page.getByRole('button', { name: 'Add Record' }).click();
-  await expect(page.getByRole('status')).toHaveText('Record saved.');
-
-  await openScreen(page, 'Medication');
-  await page.getByPlaceholder('Medication Name').fill('Vitamin D');
-  await page.getByLabel('Time to take').fill('08:00');
-  await page.getByRole('button', { name: 'Add Medication' }).click();
-  await page.getByRole('button', { name: 'Mark Vitamin D as taken' }).click();
-  await expect(page.getByText('1 of 1 taken')).toBeVisible();
-
-  await page.reload();
-  await continueAsGuest(page);
-
-  await openScreen(page, 'Medication');
-  await expect(page.getByRole('button', { name: 'Mark Vitamin D as not taken' })).toBeVisible();
-  await openScreen(page, 'Health Metrics');
-  await expect(page.getByRole('button', { name: 'Add Record' })).toBeVisible();
-  await expect(page.getByText('72 bpm')).toBeVisible();
-
-  expect(outside).toEqual([]);
-});
-
-test('a guest does the same in the Angular app', async ({ page }) => {
-  const outside = watchOutsideRequests(page, ANGULAR_URL);
+test('a guest logs a reading and ticks a dose that stay in this browser', async ({ page }) => {
+  const outside = watchOutsideRequests(page);
   const enter = page.getByRole('button', { name: 'Continue without account' });
 
   await page.goto(ANGULAR_URL);
