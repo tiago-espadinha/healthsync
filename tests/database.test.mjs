@@ -1,0 +1,192 @@
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { before, beforeEach, test } from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
+import { uuid_ossp } from '@electric-sql/pglite/contrib/uuid_ossp';
+
+// The SQL files on a real Postgres, with the parts of Supabase they rely on stood in for.
+const SUPABASE = `
+  CREATE ROLE anon; CREATE ROLE authenticated;
+  CREATE SCHEMA auth;
+  CREATE TABLE auth.users (id UUID PRIMARY KEY);
+  CREATE FUNCTION auth.uid() RETURNS UUID LANGUAGE sql STABLE
+    AS $$ SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  GRANT USAGE ON SCHEMA auth TO anon, authenticated;
+`;
+const A = '00000000-0000-4000-8000-00000000000a';
+const B = '00000000-0000-4000-8000-00000000000b';
+const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+const file = (path) => readFile(new URL(`../supabase/${path}`, import.meta.url), 'utf8');
+const migrationNames = (await readdir(new URL('../supabase/migrations', import.meta.url))).sort();
+/** Without the comment that says how to apply it. */
+const statements = async (name) => (await file(`migrations/${name}`)).replace(/^(--.*\n)+\n?/, '').trim();
+
+async function database(...scripts) {
+  const db = await PGlite.create({ extensions: { uuid_ossp } });
+  for (const script of [SUPABASE, ...scripts]) await db.exec(script);
+  return db;
+}
+
+/** One row of each table, of user A; the later ones refer to the earlier ones. */
+const ROWS = {
+  health_records: { id: id(1), type: 'weight', value: 70, unit: 'kg' },
+  appointments: { id: id(2), doctor_name: 'Synthetic', type: 'general', date: '2026-01-02', time: '09:00' },
+  medications: { id: id(3), name: 'Synthetic', time: '08:00' },
+  symptoms: { id: id(4), name: 'Headache', severity: 'mild' },
+  doctor_contacts: { id: id(5), name: 'Synthetic', specialty: 'General', phone: '000' },
+  routines: { id: id(6), metric: 'weight', repeat: 'daily', time: '08:00' },
+  targets: { metric: 'weight', max: 80 },
+  emergency_card: { allergies: 'Synthetic' },
+  checkups: { id: id(7), name: 'Dentist', every_months: 6, appointment_id: id(2) },
+  visits: { id: id(8), appointment_id: id(2), day: '2026-01-02', follow_up_id: id(2) },
+  visit_questions: { id: id(9), visit_id: id(8), text: 'Synthetic?' },
+};
+const TABLES = Object.keys(ROWS);
+
+let db;
+const insert = (run, table, row) => {
+  const columns = Object.keys(row);
+  return run.query(
+    `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map((_, index) => `$${index + 1}`).join(', ')})`,
+    Object.values(row),
+  );
+};
+/** Runs as a request with that person's token, or without one. */
+const as = (user, run) =>
+  db.transaction(async (tx) => {
+    await tx.query(`SELECT set_config('request.jwt.claim.sub', $1, true)`, [user ?? '']);
+    await tx.exec(`SET LOCAL ROLE ${user ? 'authenticated' : 'anon'}`);
+    return run(tx);
+  });
+/** The columns and rules of the tables, whatever order they were made in. */
+const shape = async (database) => {
+  const { rows } = await database.query(`
+    SELECT concat_ws(' ', table_name, column_name, data_type, is_nullable, column_default) AS line
+      FROM information_schema.columns WHERE table_schema = 'public'
+    UNION ALL SELECT concat_ws(' ', conrelid::regclass, conname, pg_get_constraintdef(oid))
+      FROM pg_constraint WHERE connamespace = 'public'::regnamespace
+    UNION ALL SELECT concat_ws(' ', tablename, policyname, roles, cmd, qual, with_check) FROM pg_policies
+    UNION ALL SELECT indexdef FROM pg_indexes WHERE schemaname = 'public'
+    ORDER BY line`);
+  return rows.map(({ line }) => line);
+};
+const all = async (table) => (await db.query(`SELECT * FROM ${table}`)).rows;
+
+before(async () => {
+  db = await database(await file('schema.sql'));
+});
+
+beforeEach(async () => {
+  await db.exec('TRUNCATE auth.users CASCADE');
+  await db.query('INSERT INTO auth.users VALUES ($1), ($2)', [A, B]);
+  await as(A, async (tx) => {
+    for (const [table, row] of Object.entries(ROWS)) await insert(tx, table, { user_id: A, ...row });
+  });
+});
+
+test('every table is covered here and has row level security', async () => {
+  const { rows } = await db.query(
+    `SELECT relname, relrowsecurity FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace`,
+  );
+  assert.deepEqual(rows.map(({ relname }) => relname).sort(), [...TABLES].sort());
+  assert.deepEqual(rows.filter((row) => !row.relrowsecurity), []);
+});
+
+test('an existing database that takes the migrations ends up like a new one', async () => {
+  let schema = await file('schema.sql');
+  const later = migrationNames.slice(1);
+  for (const name of later) {
+    const sql = await statements(name);
+    assert.ok(schema.includes(sql), `schema.sql lacks the statements of ${name}`);
+    schema = schema.replace(sql, () => '');
+  }
+  const existing = await database(schema);
+  await existing.query('INSERT INTO auth.users VALUES ($1)', [A]);
+  await insert(existing, 'appointments', { user_id: A, ...ROWS.appointments });
+  for (const name of migrationNames) await existing.exec(await file(`migrations/${name}`));
+
+  assert.equal((await existing.query('SELECT * FROM appointments')).rows.length, 1);
+  assert.deepEqual(await shape(existing), await shape(db));
+  await existing.close();
+});
+
+for (const table of TABLES) {
+  test(`${table}: only the owner reads, changes and deletes a row`, async () => {
+    const stored = await all(table);
+    assert.equal(stored.length, 1);
+    assert.equal((await as(A, (tx) => tx.query(`SELECT * FROM ${table}`))).rows.length, 1);
+
+    assert.deepEqual((await as(B, (tx) => tx.query(`SELECT * FROM ${table}`))).rows, []);
+    assert.equal((await as(B, (tx) => tx.query(`UPDATE ${table} SET created_at = NOW()`))).affectedRows, 0);
+    assert.equal((await as(B, (tx) => tx.query(`DELETE FROM ${table}`))).affectedRows, 0);
+    assert.deepEqual(await all(table), stored);
+
+    assert.equal((await as(A, (tx) => tx.query(`DELETE FROM ${table}`))).affectedRows, 1);
+  });
+
+  test(`${table}: a row cannot be added for, or given to, someone else`, async () => {
+    const row = { ...ROWS[table], ...('id' in ROWS[table] && { id: id(99) }) };
+    await db.query(`DELETE FROM ${table}`);
+    await assert.rejects(as(B, (tx) => insert(tx, table, { user_id: A, ...row })), /row-level security/);
+    await assert.rejects(as(null, (tx) => insert(tx, table, { user_id: A, ...row })), /permission denied/);
+    assert.deepEqual(await all(table), []);
+  });
+
+  test(`${table}: the owner of a row cannot change`, async () => {
+    // Without the rows that refer to it, so that only the policy can refuse.
+    const referring = { appointments: ['visits', 'checkups'], visits: ['visit_questions'] }[table] ?? [];
+    for (const other of referring) await db.query(`DELETE FROM ${other}`);
+    await assert.rejects(as(A, (tx) => tx.query(`UPDATE ${table} SET user_id = $1`, [B])), /row-level security/);
+  });
+}
+
+for (const [table, row] of [
+  ['checkups', { name: 'Dentist', every_months: 6, appointment_id: id(2) }],
+  ['visits', { appointment_id: id(2), day: '2026-02-02' }],
+  ['visit_questions', { visit_id: id(8), text: 'Synthetic?' }],
+]) {
+  test(`${table}: a row cannot refer to what someone else owns`, async () => {
+    await assert.rejects(as(B, (tx) => insert(tx, table, { user_id: B, ...row })), /foreign key/);
+  });
+}
+
+test('a follow-up cannot be an appointment of someone else', async () => {
+  const own = { ...ROWS.appointments, id: id(20) };
+  await as(B, (tx) => insert(tx, 'appointments', { user_id: B, ...own }));
+  await assert.rejects(
+    as(B, (tx) => insert(tx, 'visits', { user_id: B, appointment_id: own.id, day: '2026-01-02', follow_up_id: id(2) })),
+    /foreign key/,
+  );
+});
+
+test('deleting an appointment deletes its notes and unlinks what was booked with it', async () => {
+  await as(A, async (tx) => {
+    await insert(tx, 'appointments', { user_id: A, ...ROWS.appointments, id: id(20) });
+    await insert(tx, 'visits', { user_id: A, id: id(21), appointment_id: id(20), day: '2026-01-02', follow_up_id: id(2) });
+    await tx.query('DELETE FROM appointments WHERE id = $1', [id(2)]);
+  });
+  const visits = await all('visits');
+  assert.deepEqual(visits.map((row) => [row.id, row.follow_up_id]), [[id(21), null]]);
+  assert.deepEqual(await all('visit_questions'), []);
+  assert.deepEqual((await all('checkups')).map((row) => [row.id, row.appointment_id]), [[id(7), null]]);
+});
+
+test('deleting an account leaves none of its rows', async () => {
+  await db.query('DELETE FROM auth.users WHERE id = $1', [A]);
+  for (const table of TABLES) assert.deepEqual(await all(table), [], table);
+});
+
+test('a change moves updated_at in every table', async () => {
+  for (const table of TABLES) {
+    await db.exec(`ALTER TABLE ${table} DISABLE TRIGGER USER; UPDATE ${table} SET updated_at = '2000-01-01'; ALTER TABLE ${table} ENABLE TRIGGER USER`);
+    await as(A, (tx) => tx.query(`UPDATE ${table} SET created_at = created_at`));
+    assert.ok((await all(table))[0].updated_at > new Date('2020-01-01'), table);
+  }
+});
+
+test('a weekly routine needs its day', async () => {
+  const weekly = { user_id: A, metric: 'sleep', repeat: 'weekly', time: '08:00' };
+  await assert.rejects(as(A, (tx) => insert(tx, 'routines', weekly)), /check constraint/);
+  await as(A, (tx) => insert(tx, 'routines', { ...weekly, weekday: 0 }));
+});

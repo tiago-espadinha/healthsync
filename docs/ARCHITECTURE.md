@@ -189,14 +189,16 @@ Several tabs can be open at once:
 
 `supabase/schema.sql` creates the tables for a new project;
 `supabase/migrations/` holds changes for an existing one. Both are applied by hand.
+It ends with the statements of the later migrations. Tables refer to an appointment or a visit
+together with its owner, because a foreign key alone skips row level security.
 `src/lib/database.types.ts` types the queries, and compile-only contract tests in
 `tests/` check them.
 
 ## Trust boundaries
 
 - **Authorization** is row level security: every table limits reads and writes to
-  `auth.uid() = user_id`. The client's own checks are not a security control. No test
-  runs these policies against a database.
+  `auth.uid() = user_id`. The client's own checks are not a security control. `npm run test:database`
+  runs the SQL files and these policies on a local Postgres (PGlite), not on a Supabase project.
 - **Configuration:** only the browser-safe anon key belongs in the client. Missing or
   malformed settings in `src/lib/supabase.ts` disable sign-in and leave guest mode working.
 - **Input:** the forms check their values, and the database constrains types,
@@ -219,4 +221,4 @@ The build gets them from `scripts/ng.mjs`, which reads them the way Vite does.
 `npm test` covers the screens, routes and data services, database mapping, the Supabase service and the lint toolchain.
 Playwright covers guest journeys, axe scans, themes and layout in a guest-only build, and signing in against an invented server. The
 [README](../README.md#checks) lists the commands and their limits. Live authentication,
-row level security and deployment are not tested.
+a real Supabase project and deployment are not tested.
