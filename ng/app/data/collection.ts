@@ -24,12 +24,15 @@ export class Collection<T extends { id: string }> {
   private readonly rows = signal<T[]>([]);
   private readonly failure = signal<string | null>(null);
   private readonly pending = signal(false);
+  private readonly fetched = signal(false);
   private revision = 0;
   private unreadable = false;
 
   readonly items = this.rows.asReadonly();
   readonly error = this.failure.asReadonly();
   readonly loading = this.pending.asReadonly();
+  /** Whether the rows were read at least once. */
+  readonly loaded = this.fetched.asReadonly();
   /** Whether a failed load can be tried again; rows on this device are read again on every change. */
   readonly onServer: boolean;
 
@@ -68,6 +71,7 @@ export class Collection<T extends { id: string }> {
         // A change made meanwhile may be missing from this response.
       } while (revision !== this.revision);
       this.rows.set(rows);
+      this.fetched.set(true);
       this.failure.set(null);
     } catch (error) {
       console.error(error);
@@ -77,7 +81,7 @@ export class Collection<T extends { id: string }> {
     }
   }
 
-  /** For collections that have no server side. */
+  /** For changes that have no server side. */
   protected writeLocal<R>(device: () => R, apply: (rows: T[], value: R) => T[], changedId?: string): Promise<void> {
     return this.write(() => Promise.reject(new Error('This data is kept on this device.')), device, apply, changedId);
   }
@@ -138,6 +142,7 @@ export class Collection<T extends { id: string }> {
     try {
       const stored = readFromStorage<T>(this.key, this.scope.accountId);
       this.unreadable = false;
+      this.fetched.set(true);
       this.failure.set(null);
       return stored;
     } catch (error) {
@@ -147,7 +152,7 @@ export class Collection<T extends { id: string }> {
     }
   }
 
-  private assertCurrent(): void {
+  protected assertCurrent(): void {
     if (!this.scope.ready || !this.scope.isCurrent()) throw new Error('The session changed.');
   }
 }

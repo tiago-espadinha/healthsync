@@ -5,6 +5,7 @@ import { Clock } from '../data/clock';
 import { byTime, routineWeek, routinesOn } from '../data/routines';
 import { Topic } from '../home/topic';
 import { clockTime, readingText } from '../readings/format';
+import { Unread } from '../shell/unread';
 import { RoutineForm, type Draft } from './routine-form';
 import { repeatText, routineName } from './routine-text';
 import { RoutineWeek } from './routine-week';
@@ -13,7 +14,7 @@ import { RoutineWeek } from './routine-week';
 @Component({
   selector: 'hs-routines',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RoutineForm, RoutineWeek, Topic],
+  imports: [RouterLink, RoutineForm, RoutineWeek, Topic, Unread],
   templateUrl: './routines.html',
   styleUrl: './routines.css',
 })
@@ -28,6 +29,7 @@ export class Routines {
   private readonly unknown = computed(() => {
     if (this.routines.error()) return 'Your routines could not be shown.';
     if (this.records.error()) return 'Your readings could not be shown, so neither can what is due.';
+    if (this.routines.loading()) return 'Loading your routines…';
     return this.records.loading() ? 'Loading your readings…' : undefined;
   });
 
@@ -56,7 +58,9 @@ export class Routines {
     return this.today().length === 0 ? 'Nothing due today.' : undefined;
   });
 
-  protected readonly unused = computed(() => !this.routines.error() && this.routines.items().length === 0);
+  protected readonly unused = computed(
+    () => !this.routines.error() && !this.routines.loading() && this.routines.items().length === 0,
+  );
 
   protected readonly week = computed(() => routineWeek(this.routines.items(), this.records.items(), this.clock.today()));
   protected readonly weekEmpty = computed(

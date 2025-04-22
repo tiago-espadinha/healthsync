@@ -7,6 +7,7 @@ import { DATA_API } from '../data/account-data';
 import { AUTH_CLIENT } from '../data/auth';
 import type { DataApi } from '../data/collections';
 import { deferred, fakeAuth } from '../data/fake-auth';
+import { emptyAccount } from '../data/fake-data';
 
 const KEY = 'healthsync_medications';
 /** A Saturday. */
@@ -24,9 +25,7 @@ let page: HTMLElement;
 
 function fakeApi() {
   return {
-    fetchHealthRecords: vi.fn(async () => []),
-    fetchAppointments: vi.fn(async () => []),
-    fetchMedications: vi.fn(async (): Promise<unknown[]> => []),
+    ...emptyAccount(),
     createMedication: vi.fn(async (_user: string, name: string, time: string, dosage?: string): Promise<unknown> => pill('created', time, { name, dosage })),
     updateMedication: vi.fn(async (id: string, change: object): Promise<unknown> => pill(id, '08:00', change)),
     updateMedicationTaken: vi.fn(async (): Promise<void> => undefined),

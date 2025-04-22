@@ -68,7 +68,7 @@ function typedSymptom(entry?: Entry) {
 
         @switch (type()) {
           @case ('symptom') {
-            <hs-field label="Symptom" hint="Saved on this device." [error]="errors().category ?? ''">
+            <hs-field label="Symptom" [hint]="session().symptoms.onServer ? '' : 'Saved on this device.'" [error]="errors().category ?? ''">
               <select hsControl #category name="category" required (change)="changeCategory(category.value)">
                 <option value="" [selected]="symptom().category === ''">Choose one</option>
                 @for (option of categories; track option) {

@@ -7,7 +7,8 @@ import { routes } from '../app.routes';
 import { DATA_API } from '../data/account-data';
 import { AUTH_CLIENT } from '../data/auth';
 import type { DataApi } from '../data/collections';
-import { fakeAuth } from '../data/fake-auth';
+import { deferred, fakeAuth } from '../data/fake-auth';
+import { emptyAccount } from '../data/fake-data';
 
 const MADE = new Date(2026, 0, 26, 7).toISOString();
 const doctor = (id: string, change = {}) => ({
@@ -21,9 +22,7 @@ let fixture: ComponentFixture<App>;
 let page: HTMLElement;
 
 const fakeApi = () => ({
-  fetchHealthRecords: vi.fn(async () => []),
-  fetchAppointments: vi.fn(async () => []),
-  fetchMedications: vi.fn(async (): Promise<unknown[]> => []),
+  ...emptyAccount(),
 });
 
 async function settle() {
@@ -63,6 +62,7 @@ async function press(name: string) {
 
 const text = (selector: string) => page.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
 const card = () => text('[aria-labelledby="emergency-card"]');
+const checkups = () => text('[aria-labelledby="checkups"]');
 const doctors = () => text('[aria-labelledby="doctors"]');
 const field = (name: string) => page.querySelector<HTMLInputElement>(`form [name="${name}"]`)!;
 
@@ -83,6 +83,35 @@ afterEach(() => {
   page.remove();
   TestBed.resetTestingModule();
   vi.restoreAllMocks();
+});
+
+describe('the lists of an account', () => {
+  const lists = [
+    ['fetchContacts', 'Doctors', 'doctors', doctors, 'No doctor added yet', { id: 'd', name: 'Dr Synthetic', specialty: 'General', phone: '000' }],
+    ['fetchCheckups', 'Checkups', 'checkups', checkups, 'No checkup added yet', { id: 'c', name: 'Synthetic', everyMonths: 6 }],
+    ['fetchEmergencyCard', 'Emergency card', 'emergency-card', card, 'Not added', { id: 'card', allergies: 'Synthetic' }],
+  ] as const;
+
+  it.each(lists)('of %s are never called empty while they load or after a failure', async (fetch, label, heading, block, none, row) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const pending = deferred<unknown[]>();
+    api[fetch].mockReturnValueOnce(pending.promise).mockResolvedValue([row]);
+    await open(fake.asClient);
+    fake.emit('a');
+    await settle();
+    expect(block()).toContain('Loading…');
+    expect(block()).not.toContain(none);
+
+    pending.reject(new Error('offline'));
+    await settle();
+    expect(block()).toContain(`${label}: Could not load your data.`);
+    expect(block()).not.toContain(none);
+
+    await press(`Retry ${label}`);
+    expect(block()).toContain('Synthetic');
+    expect(block()).not.toContain('in this browser');
+    expect(document.activeElement?.id).toBe(heading);
+  });
 });
 
 describe('emergency card', () => {
@@ -124,7 +153,7 @@ describe('emergency card', () => {
     expect(card()).toContain('Medication Could not be loaded. See Meds.');
     expect(card()).not.toContain('None added');
     expect(button('Print card').getAttribute('aria-disabled')).toBe('true');
-    expect(card()).toContain('kept in this browser only');
+    expect(card()).toContain('Saved with your account.');
   });
 
   it('drops a half-typed card when the account changes', async () => {
@@ -265,8 +294,6 @@ describe('checkups', () => {
     id: 'a', doctorName: 'Dr Rivera', type: 'general', date: '2090-03-10', time: '09:00', status: 'scheduled',
     recurrence: 'none', createdAt: MADE, updatedAt: MADE,
   };
-  const checkups = () => text('[aria-labelledby="checkups"]');
-
   it('puts what is overdue first and offers to book what is not booked', async () => {
     store('appointments', [booking]);
     store('checkups', [checkup('d', 'Dentist', { appointmentId: 'a' }), checkup('f', 'Flu vaccine', { lastDone: '2020-10-09' })]);
@@ -310,7 +337,7 @@ describe('checkups', () => {
   it('does not call a booked checkup overdue while appointments cannot be loaded', async () => {
     api.fetchAppointments.mockRejectedValue(new Error('offline'));
     const row = checkup('d', 'Dentist', { appointmentId: 'a', lastDone: '2020-01-01' });
-    localStorage.setItem(`${STORAGE_KEYS.checkups}:account:a`, JSON.stringify([row]));
+    api.fetchCheckups.mockResolvedValue([row]);
     await open(fake.asClient);
     fake.emit('a');
     await settle();

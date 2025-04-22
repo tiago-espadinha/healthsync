@@ -7,7 +7,8 @@ import { routes } from '../app.routes';
 import { DATA_API } from '../data/account-data';
 import { AUTH_CLIENT } from '../data/auth';
 import type { DataApi } from '../data/collections';
-import { fakeAuth } from '../data/fake-auth';
+import { deferred, fakeAuth } from '../data/fake-auth';
+import { emptyAccount } from '../data/fake-data';
 
 /** A Wednesday. */
 const NOW = new Date(2026, 0, 28, 12, 0);
@@ -26,9 +27,7 @@ let fixture: ComponentFixture<App>;
 let page: HTMLElement;
 
 const fakeApi = () => ({
-  fetchHealthRecords: vi.fn(async (): Promise<unknown[]> => []),
-  fetchAppointments: vi.fn(async () => []),
-  fetchMedications: vi.fn(async () => []),
+  ...emptyAccount(),
 });
 
 async function settle() {
@@ -82,7 +81,7 @@ const today = () => text('[aria-labelledby="routines-today"]');
 const due = () => text('hs-topic.due');
 const week = () => text('hs-routine-week');
 const list = () => text('[aria-labelledby="your-routines"]');
-const homeDue = () => text('[aria-labelledby="routines-due"]');
+const homeDue = () => text('[aria-label="Routines due"]');
 const logLinks = () => [...page.querySelectorAll<HTMLAnchorElement>('a[aria-label^="Log reading"]')];
 const squares = () => [...page.querySelectorAll('hs-routine-week [role="img"] span')].map((day) => day.className);
 const select = (name: string) => page.querySelector<HTMLSelectElement>(`form [name="${name}"]`)!;
@@ -218,17 +217,60 @@ describe('Home', () => {
   });
 
   it('names nothing as due while the readings of an account are unknown', async () => {
-    localStorage.setItem(`${STORAGE_KEYS.routines}:account:a`, JSON.stringify([routine('weight')]));
+    api.fetchRoutines.mockResolvedValue([routine('weight')]);
     api.fetchHealthRecords.mockRejectedValue(new Error('offline'));
     await openSignedIn();
     expect(today()).toContain('Your readings could not be shown');
     expect(due()).toContain('Due today: Could not load your data.');
     expect(logLinks()).toEqual([]);
     expect(squares()).toEqual([]);
-    expect(list()).toContain('Routines are kept in this browser only, not with your account.');
+    expect(list()).not.toContain('in this browser');
 
     await go('/');
     expect(homeDue()).toBeUndefined();
+  });
+});
+
+describe('the routines of an account', () => {
+  it('are not called missing while they load, and can be retried', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const pending = deferred<unknown[]>();
+    api.fetchRoutines.mockReturnValueOnce(pending.promise).mockResolvedValue([routine('weight')]);
+    await openSignedIn();
+    expect(today()).toContain('Loading your routines…');
+    expect(list()).toContain('Loading…');
+    expect(page.textContent).not.toMatch(/No routine added yet|Nothing yet|once you add a routine/);
+
+    pending.reject(new Error('offline'));
+    await settle();
+    expect(today()).toContain('Your routines could not be shown.');
+    expect(page.textContent).not.toMatch(/No routine added yet|Nothing yet|once you add a routine/);
+
+    await press('Retry Your routines');
+    expect(list()).toContain('Weight');
+    expect(document.activeElement?.id).toBe('your-routines');
+  });
+
+  it('can be retried on Home, which keeps the block and the focus when none is due', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    api.fetchRoutines.mockRejectedValueOnce(new Error('offline'));
+    await openSignedIn();
+    await go('/');
+    expect(homeDue()).toContain('Routines due: Could not load your data.');
+
+    await press('Retry Routines due');
+    expect(homeDue()).toContain('Nothing due now.');
+    expect(document.activeElement?.textContent).toBe('Routines due');
+  });
+
+  it('are not called done on Home while the readings are unknown', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    api.fetchRoutines.mockRejectedValueOnce(new Error('offline')).mockResolvedValue([routine('weight')]);
+    api.fetchHealthRecords.mockRejectedValue(new Error('offline'));
+    await openSignedIn();
+    await go('/');
+    await press('Retry Routines due');
+    expect(homeDue()).toContain('Your readings are needed to show what is due.');
   });
 });
 
@@ -310,9 +352,10 @@ describe('editing', () => {
   });
 
   it('drops the draft with the account', async () => {
-    localStorage.setItem(`${STORAGE_KEYS.routines}:account:a`, JSON.stringify([routine('weight')]));
+    api.fetchRoutines.mockResolvedValue([routine('weight')]);
     await openSignedIn();
     await press('Edit Weight');
+    api.fetchRoutines.mockResolvedValue([]);
     fake.emit('b');
     await settle();
     expect(text('[aria-labelledby="routine"] h2')).toBe('New routine');

@@ -7,6 +7,7 @@ import { DATA_API } from '../data/account-data';
 import { AUTH_CLIENT } from '../data/auth';
 import type { DataApi } from '../data/collections';
 import { deferred, fakeAuth } from '../data/fake-auth';
+import { emptyAccount } from '../data/fake-data';
 
 const NOW = new Date(2026, 2, 10, 23, 59);
 
@@ -26,9 +27,7 @@ let page: HTMLElement;
 
 function fakeApi() {
   return {
-    fetchHealthRecords: vi.fn(async (): Promise<unknown[]> => []),
-    fetchAppointments: vi.fn(async (): Promise<unknown[]> => []),
-    fetchMedications: vi.fn(async (): Promise<unknown[]> => []),
+    ...emptyAccount(),
     updateMedicationTaken: vi.fn(async (): Promise<void> => undefined),
   };
 }

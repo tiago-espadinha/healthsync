@@ -5,6 +5,7 @@ import { AccountData } from '../data/account-data';
 import { Clock } from '../data/clock';
 import { addDays } from '../data/days';
 import { Topic } from '../home/topic';
+import { Unread } from '../shell/unread';
 import { chartOf } from './chart';
 import { LinesUp } from './lines-up';
 import { TargetList } from './targets';
@@ -22,7 +23,7 @@ const METRICS: readonly { readonly id: RoutineMetric; readonly label: string; re
 @Component({
   selector: 'hs-trends',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, LinesUp, TargetList, Topic, TrendChart],
+  imports: [RouterLink, LinesUp, TargetList, Topic, TrendChart, Unread],
   templateUrl: './trends.html',
   styleUrl: './trends.css',
 })
@@ -43,9 +44,11 @@ export class Trends {
       week: pressureWeek(this.records.items(), target, this.clock.today()),
       target: this.session.targets.error()
         ? 'Your target could not be read'
-        : target
-          ? `Your target is ${targetText(target)}`
-          : 'No target set',
+        : this.session.targets.loading()
+          ? 'Loading your target…'
+          : target
+            ? `Your target is ${targetText(target)}`
+            : 'No target set',
     };
   });
 
@@ -72,15 +75,22 @@ export class Trends {
 
   /** Entries that add marks to the chart, when they could not be read. */
   protected readonly missing = computed(() =>
-    [this.session.symptoms.error() && 'symptoms', this.session.visits.error() && 'medication changes'].filter(Boolean).join(' and '),
+    [
+      { label: 'Symptoms', source: this.session.symptoms },
+      { label: 'Medication changes', source: this.session.visits },
+    ].filter(({ source }) => source.error()),
   );
 
   protected readonly finding = computed(() =>
     linesUp(this.session.symptoms.items(), this.records.items(), this.change(), this.clock.today()),
   );
   protected readonly findingUnknown = computed(() => {
-    const missing = this.missing();
-    return missing ? `Your ${missing} could not be shown, so nothing can be compared.` : undefined;
+    if (this.missing().length > 0) {
+      const names = this.missing().map(({ label }) => label.toLowerCase());
+      return `Your ${names.join(' and ')} could not be shown, so nothing can be compared.`;
+    }
+    const loading = this.session.symptoms.loading() || this.session.visits.loading();
+    return loading ? 'Loading your entries…' : undefined;
   });
 
   protected readonly words = computed(() =>

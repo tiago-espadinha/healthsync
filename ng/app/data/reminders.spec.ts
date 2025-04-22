@@ -5,6 +5,7 @@ import { AccountData, DATA_API } from './account-data';
 import { AUTH_CLIENT, Auth } from './auth';
 import type { DataApi } from './collections';
 import { deferred, fakeAuth } from './fake-auth';
+import { emptyAccount } from './fake-data';
 import { Reminders, reminderKind } from './reminders';
 
 const notify = vi.fn();
@@ -21,17 +22,12 @@ let fake: ReturnType<typeof fakeAuth>;
 let fetchMedications: ReturnType<typeof vi.fn<() => Promise<unknown[]>>>;
 
 function setUp() {
-  const none = async () => [];
   TestBed.configureTestingModule({
     providers: [
       { provide: AUTH_CLIENT, useValue: fake.asClient },
       {
         provide: DATA_API,
-        useValue: {
-          fetchHealthRecords: none,
-          fetchAppointments: none,
-          fetchMedications,
-        } as unknown as DataApi,
+        useValue: { ...emptyAccount(), fetchMedications } as unknown as DataApi,
       },
     ],
   });

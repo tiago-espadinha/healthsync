@@ -62,7 +62,7 @@ export interface DoctorContact {
   updatedAt: string;
 }
 
-/** What someone helping in a hurry needs to know. Kept in this browser only, like symptoms. */
+/** What someone helping in a hurry needs to know. */
 export interface EmergencyCard {
   /** There is one card per person. */
   id: 'card';
@@ -85,7 +85,7 @@ export interface SymptomEntry {
   updatedAt: string;
 }
 
-/** A checkup that comes round. Kept in this browser only, like symptoms. */
+/** A checkup that comes round. */
 export interface Checkup {
   id: string;
   name: string;
@@ -98,7 +98,7 @@ export interface Checkup {
   updatedAt: string;
 }
 
-/** What belongs to one visit. Kept in this browser only, like symptoms. */
+/** What belongs to one visit. */
 export interface VisitNotes {
   id: string;
   appointmentId: string;
@@ -118,7 +118,7 @@ export type RoutineMetric = Exclude<MetricType, 'steps'>;
 
 export type RoutineRepeat = 'daily' | 'weekdays' | 'weekly';
 
-/** A reading to log regularly. Kept in this browser only, like symptoms. */
+/** A reading to log regularly. */
 export interface Routine {
   id: string;
   metric: RoutineMetric;
@@ -133,7 +133,7 @@ export interface Routine {
   updatedAt: string;
 }
 
-/** What the person aims for, one per metric. Kept in this browser only, like symptoms. */
+/** What the person aims for, one per metric. */
 export interface Target {
   id: RoutineMetric;
   /** Lowest value inside the target: weight, heart rate and hours of sleep. */

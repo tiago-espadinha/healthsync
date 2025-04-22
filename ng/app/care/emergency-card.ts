@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import type { EmergencyCard } from '../../../src/types';
 import { AccountData } from '../data/account-data';
 import { laterFocus } from '../shell/focus';
+import { Unread } from '../shell/unread';
 import { CardForm } from './card-form';
 
 /** What the form was opened with; a new object makes a new form. */
@@ -13,21 +14,17 @@ interface Draft {
 @Component({
   selector: 'hs-emergency-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CardForm],
+  imports: [CardForm, Unread],
   template: `
     <section class="block block-inverse print-sheet" aria-labelledby="emergency-card">
       <div>
         <h2 id="emergency-card" class="block-label" tabindex="-1">Emergency card</h2>
         <p class="meta no-print">
-          @if (cards.onServer || medications.onServer) {
-            The card is kept in this browser only, not with your account.
-          } @else {
-            Saved in this browser.
-          }
+          {{ cards.onServer ? 'Saved with your account.' : 'Saved in this browser.' }}
         </p>
       </div>
-      @if (cards.error(); as error) {
-        <p class="notice" role="alert">{{ error }}</p>
+      @if (cards.error() || cards.loading()) {
+        <hs-unread label="Emergency card" [source]="cards" (loaded)="focus('emergency-card')" />
       } @else {
         @if (empty()) {
           <p class="no-print">Add what someone should know in an emergency.</p>
@@ -144,8 +141,8 @@ interface Draft {
 export class EmergencyCardBlock {
   private readonly session = inject(AccountData).session();
   protected readonly cards = this.session.emergencyCard;
-  protected readonly medications = this.session.medications;
-  private readonly focus = laterFocus();
+  private readonly medications = this.session.medications;
+  protected readonly focus = laterFocus();
 
   /** A card without the medications would read as taking none. */
   protected readonly unready = computed(() => this.medications.loading() || this.medications.error() !== null);

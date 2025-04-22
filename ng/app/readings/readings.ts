@@ -12,6 +12,7 @@ import { Router } from '@angular/router';
 import { AccountData } from '../data/account-data';
 import { Clock } from '../data/clock';
 import { dateOf } from '../data/days';
+import type { Source } from '../shell/unread';
 import { entriesOf, matching, type Entry, type EntryType } from './entries';
 import { EntryForm, type Draft } from './entry-form';
 import { EntryList } from './entry-list';
@@ -46,17 +47,23 @@ const PAGE = 20;
       </div>
     </div>
 
-    @if (records.error(); as error) {
-      <div class="notice" role="alert">
-        <p>Readings: {{ error }}</p>
-        @if (records.onServer) {
-          <!-- Not disabled while loading, which would lose the focus. -->
-          <button type="button" [attr.aria-disabled]="records.loading() || null" (click)="retry()">Retry</button>
-        }
-      </div>
-    }
-    @if (symptoms.error(); as error) {
-      <p class="notice" role="alert">Symptoms: {{ error }}</p>
+    @for (part of parts; track part.label) {
+      @if (part.source.error(); as error) {
+        <div class="notice" role="alert">
+          <p>{{ part.label }}: {{ error }}</p>
+          @if (part.source.onServer) {
+            <!-- Not disabled while loading, which would lose the focus. -->
+            <button
+              type="button"
+              [attr.aria-label]="'Retry ' + part.label"
+              [attr.aria-disabled]="part.source.loading() || null"
+              (click)="retry(part.source)"
+            >
+              Retry
+            </button>
+          }
+        </div>
+      }
     }
 
     <div class="columns">
@@ -71,18 +78,20 @@ const PAGE = 20;
             (edit)="startEdit($event)"
             (deleted)="afterDelete($event)"
           />
-          @if (shown().length === 0) {
-            <p class="none">Nothing matches. Clear the search or pick another metric.</p>
+          @if (shown().length === 0 && !loading()) {
+            <p class="none">
+              {{ failed() ? 'There are no entries to show.' : 'Nothing matches. Clear the search or pick another metric.' }}
+            </p>
           }
-        } @else if (!records.loading() && !records.error() && !symptoms.error()) {
-          <p class="none">No entries yet. Log your first reading to see it here.</p>
-        } @else if (!records.loading()) {
-          <p class="none">There are no entries to show.</p>
+        } @else if (!loading()) {
+          <p class="none">
+            {{ failed() ? 'There are no entries to show.' : 'No entries yet. Log your first reading to see it here.' }}
+          </p>
         }
         @if (found().length > shown().length) {
           <button type="button" class="more" (click)="showMore()">Show more</button>
         }
-        <p class="meta" role="status">{{ records.loading() ? 'Loading your readings…' : listStatus() }}</p>
+        <p class="meta" role="status">{{ loading() ? 'Loading your entries…' : listStatus() }}</p>
       </section>
 
       @if (types.length > 0) {
@@ -215,8 +224,14 @@ const PAGE = 20;
 })
 export class Readings {
   protected readonly session = inject(AccountData).session();
-  protected readonly records = this.session.healthRecords;
-  protected readonly symptoms = this.session.symptoms;
+  private readonly records = this.session.healthRecords;
+  private readonly symptoms = this.session.symptoms;
+  protected readonly parts = [
+    { label: 'Readings', source: this.records },
+    { label: 'Symptoms', source: this.symptoms },
+  ];
+  protected readonly loading = computed(() => this.parts.some(({ source }) => source.loading()));
+  protected readonly failed = computed(() => this.parts.some(({ source }) => source.error()));
   private readonly clock = inject(Clock);
   private readonly injector = inject(Injector);
 
@@ -302,10 +317,10 @@ export class Readings {
     this.deleted.set('');
   }
 
-  protected async retry(): Promise<void> {
-    if (this.records.loading()) return;
-    await this.records.load();
-    if (!this.records.error()) this.focus('entries');
+  protected async retry(source: Source): Promise<void> {
+    if (source.loading()) return;
+    await source.load();
+    if (!source.error()) this.focus('entries');
   }
 
   /**

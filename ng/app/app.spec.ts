@@ -8,6 +8,7 @@ import { AUTH_CLIENT } from './data/auth';
 import { DATA_API } from './data/account-data';
 import type { DataApi } from './data/collections';
 import { fakeAuth } from './data/fake-auth';
+import { emptyAccount } from './data/fake-data';
 
 const medication = { id: 'm1', name: 'Synthetic', time: '08:00', takenToday: false };
 
@@ -17,8 +18,7 @@ const reading = (value: number) => ({ id: `r${value}`, type: 'heart_rate', value
 let serverReadings: unknown[] = [];
 
 async function open(path = '/', client: unknown = null) {
-  const none = async () => [];
-  const api = { fetchHealthRecords: async () => serverReadings, fetchAppointments: none, fetchMedications: none };
+  const api = { ...emptyAccount(), fetchHealthRecords: async () => serverReadings };
   TestBed.configureTestingModule({
     providers: [
       provideRouter(routes),

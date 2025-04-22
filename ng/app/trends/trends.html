@@ -16,7 +16,7 @@
   </hs-topic>
 
   <hs-topic class="block chart" [label]="shown().title + ', last 30 days'" [source]="records">
-    <div aside class="toggle" role="group" aria-label="Metric">
+    <div aside #toggle class="toggle" role="group" tabindex="-1" aria-label="Metric">
       @for (option of metrics; track option.id) {
         <button type="button" [attr.aria-pressed]="option.id === metric()" (click)="metric.set(option.id)">{{ option.label }}</button>
       }
@@ -27,8 +27,8 @@
       <p>No {{ shown().none }} logged in the last 30 days.</p>
       <a class="pill" routerLink="/track" fragment="log" [state]="{ metric: metric() }">Log {{ shown().none }}</a>
     }
-    @if (missing(); as missing) {
-      <p class="notice" role="alert">Your {{ missing }} could not be shown on the chart.</p>
+    @for (marks of missing(); track marks.label) {
+      <hs-unread [label]="marks.label" [source]="marks.source" (loaded)="toggle.focus()" />
     }
   </hs-topic>
 </div>
@@ -52,6 +52,6 @@
   </hs-topic>
 
   <hs-topic class="block block-subtle targets" label="Your targets" [source]="records">
-    <hs-targets [targets]="session.targets" [records]="records.items()" [today]="clock.today()" [onServer]="records.onServer" />
+    <hs-targets [targets]="session.targets" [records]="records.items()" [today]="clock.today()" />
   </hs-topic>
 </div>

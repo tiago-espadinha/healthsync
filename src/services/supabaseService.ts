@@ -598,13 +598,13 @@ export type VisitChange = Partial<Pick<VisitNotes, 'said' | 'medicationChanges' 
 
 /**
  * Saves the notes for one day of an appointment, and creates them when there are none.
- * With `movedId`, the notes of that id are the ones, and move to `day`.
+ * Notes already known are named by `knownId`, and move to `day`: another device may have moved them.
  */
 export async function saveVisit(
   userId: string,
   { appointmentId, day }: Pick<VisitNotes, 'appointmentId' | 'day'>,
   change: VisitChange,
-  movedId?: string,
+  knownId?: string,
 ): Promise<VisitNotes> {
   if (!supabase) throw new Error('Supabase not configured');
   const columns = {
@@ -614,8 +614,8 @@ export async function saveVisit(
     follow_up_id: sent(change, 'followUpId'),
   };
   const visits = supabase.from('visits');
-  const query = movedId
-    ? visits.update(columns).eq('id', movedId)
+  const query = knownId
+    ? visits.update(columns).eq('id', knownId)
     : visits.upsert({ user_id: userId, appointment_id: appointmentId, ...columns }, { onConflict: 'appointment_id,day' });
   const { data, error } = await query
     .select(VISIT_COLUMNS)

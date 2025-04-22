@@ -110,14 +110,18 @@ export class AfterVisit {
     return this.session().appointments.items().find((item) => item.id === id && item.status !== 'cancelled');
   });
 
-  /** Read once: a change from another tab must not replace what is being typed. */
-  protected readonly opened = computed(() =>
-    untracked(() => ({
+  /**
+   * Read once: a change from another tab must not replace what is being typed. Not before the
+   * notes have loaded, as this form exists, though hidden, while they do.
+   */
+  protected readonly opened = computed(() => {
+    this.session().visits.loaded();
+    return untracked(() => ({
       said: this.notes()?.said ?? '',
       medicationChanges: this.notes()?.medicationChanges ?? '',
       followUp: this.followUp()?.date ?? '',
-    })),
-  );
+    }));
+  });
   private readonly values = linkedSignal(() => this.opened());
   /** Only what differs from this is saved. */
   private readonly saved = linkedSignal(() => this.opened());
@@ -176,7 +180,7 @@ export class AfterVisit {
     this.status.set(this.values() === submitted ? done : `${done} What you changed since is not saved yet.`);
   }
 
-  /** First, because it stays in this browser and works without a connection. */
+  /** First, so that a follow-up that cannot be booked does not hold it back. */
   private async saveText(): Promise<void> {
     const said = this.values().said.trim();
     const medicationChanges = this.values().medicationChanges.trim();

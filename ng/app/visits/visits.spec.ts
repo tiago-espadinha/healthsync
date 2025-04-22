@@ -7,6 +7,7 @@ import { DATA_API } from '../data/account-data';
 import { AUTH_CLIENT } from '../data/auth';
 import type { DataApi } from '../data/collections';
 import { fakeAuth } from '../data/fake-auth';
+import { emptyAccount } from '../data/fake-data';
 
 /** A Saturday. */
 const NOW = new Date(2026, 0, 31, 12, 0);
@@ -122,10 +123,9 @@ beforeEach(() => {
   localStorage.clear();
   fake = fakeAuth();
   api = {
-    fetchHealthRecords: vi.fn(async () => []),
-    fetchAppointments: vi.fn(async () => []),
-    fetchMedications: vi.fn(async () => []),
+    ...emptyAccount(),
     createAppointment: vi.fn(async () => booking('created', '2026-03-01')),
+    saveVisit: vi.fn(async (_user: string, key: object, change: object) => ({ id: 'n', ...key, questions: [], ...change })),
   };
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -254,11 +254,11 @@ describe('since the last visit', () => {
     expect(text('.range')).toBe('12 May 2025 to 10 Jan');
   });
 
-  it('tells an account what is missing or kept in this browser', async () => {
+  it('tells an account what is not available, but not that its notes stay in this browser', async () => {
     api.fetchAppointments.mockResolvedValue([next]);
     await openSignedIn();
     expect(tile('Doses')).toContain('Not available with an account yet.');
-    expect(text('hs-questions')).toContain('kept in this browser, not in your account');
+    expect(main()).not.toContain('in this browser');
   });
 });
 
@@ -296,6 +296,19 @@ describe('questions', () => {
     await ask('Lost?');
     expect(control('question').value).toBe('Lost?');
     expect(alert()).toContain('Could not save the question.');
+  });
+
+  it('names a question that failed late, and keeps the one being typed', async () => {
+    let refuse: (error: Error) => void = () => undefined;
+    api.fetchAppointments.mockResolvedValue([next]);
+    api.saveVisit.mockReturnValueOnce(new Promise((_, fail) => { refuse = fail; }));
+    await openSignedIn();
+    await ask('First?');
+    await type('question', 'Second');
+    refuse(new Error('offline'));
+    await settle();
+    expect(control('question').value).toBe('Second');
+    expect(alert()).toContain('Could not save this question: First?');
   });
 });
 
@@ -405,6 +418,18 @@ describe('after the visit', () => {
     expect(status()).toBe('Visit notes saved.');
   });
 
+  it('of an account can be written only once its notes have loaded', async () => {
+    api.fetchAppointments.mockResolvedValue([next]);
+    api.fetchVisits.mockRejectedValueOnce(new Error('offline'));
+    await openSignedIn();
+    expect(main()).toContain('Questions to ask: Could not load your data.');
+    expect(control('said')).toBeNull();
+
+    api.fetchVisits.mockResolvedValue([{ id: 'n', appointmentId: next.id, day: next.date, questions: [], said: 'Rest' }]);
+    await press('Retry After the visit');
+    expect(control('said').value).toBe('Rest');
+  });
+
   it('keeps the notes when an account cannot book the follow-up', async () => {
     api.fetchAppointments.mockResolvedValue([next]);
     api.createAppointment.mockRejectedValue(new Error('offline'));
@@ -414,7 +439,7 @@ describe('after the visit', () => {
     await save();
     expect(alert()).toContain('Your notes are saved, but the follow-up date is not.');
     expect(control('followUp').value).toBe('2026-03-10');
-    expect(localStorage.getItem(Object.keys(localStorage).find((key) => key.startsWith('healthsync_visits'))!)).toContain('Rest more');
+    expect(api.saveVisit.mock.calls.map(([, , change]) => change)).toEqual([{ said: 'Rest more' }]);
   });
 
   it.each([
