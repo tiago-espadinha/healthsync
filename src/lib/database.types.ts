@@ -1,3 +1,17 @@
+/** Columns every table fills in by itself, and those that may be left out. */
+type Table<
+  Row extends { created_at: string; updated_at: string },
+  Optional extends keyof Row = never,
+  Relationships extends unknown[] = [],
+> = {
+  Row: Row;
+  Insert: Omit<Row, Optional | 'created_at' | 'updated_at'> & Partial<Pick<Row, Optional | 'created_at' | 'updated_at'>>;
+  Update: Partial<Row>;
+  Relationships: Relationships;
+};
+
+type RoutineMetric = 'weight' | 'blood_pressure' | 'sleep' | 'heart_rate';
+
 export interface Database {
   public: {
     Views: Record<never, never>;
@@ -111,6 +125,120 @@ export interface Database {
           updated_at?: string;
         };
       };
+      symptoms: Table<
+        {
+          id: string;
+          user_id: string;
+          name: string;
+          severity: 'mild' | 'moderate' | 'severe';
+          notes: string | null;
+          recorded_at: string;
+          created_at: string;
+          updated_at: string;
+        },
+        'id' | 'notes' | 'recorded_at'
+      >;
+      doctor_contacts: Table<
+        {
+          id: string;
+          user_id: string;
+          name: string;
+          specialty: string;
+          phone: string;
+          email: string | null;
+          address: string | null;
+          notes: string | null;
+          created_at: string;
+          updated_at: string;
+        },
+        'id' | 'email' | 'address' | 'notes'
+      >;
+      routines: Table<
+        {
+          id: string;
+          user_id: string;
+          metric: RoutineMetric;
+          repeat: 'daily' | 'weekdays' | 'weekly';
+          weekday: number | null;
+          time: string;
+          scheduled_from: string | null;
+          created_at: string;
+          updated_at: string;
+        },
+        'id' | 'weekday' | 'scheduled_from'
+      >;
+      targets: Table<
+        {
+          user_id: string;
+          metric: RoutineMetric;
+          min: number | null;
+          max: number | null;
+          secondary_max: number | null;
+          created_at: string;
+          updated_at: string;
+        },
+        'min' | 'max' | 'secondary_max'
+      >;
+      emergency_card: Table<
+        {
+          user_id: string;
+          conditions: string | null;
+          allergies: string | null;
+          blood_type: string | null;
+          call_name: string | null;
+          call_phone: string | null;
+          created_at: string;
+          updated_at: string;
+        },
+        'conditions' | 'allergies' | 'blood_type' | 'call_name' | 'call_phone'
+      >;
+      checkups: Table<
+        {
+          id: string;
+          user_id: string;
+          name: string;
+          every_months: number;
+          last_done: string | null;
+          appointment_id: string | null;
+          created_at: string;
+          updated_at: string;
+        },
+        'id' | 'last_done' | 'appointment_id'
+      >;
+      visits: Table<
+        {
+          id: string;
+          user_id: string;
+          appointment_id: string;
+          day: string;
+          said: string | null;
+          medication_changes: string | null;
+          follow_up_id: string | null;
+          created_at: string;
+          updated_at: string;
+        },
+        'id' | 'said' | 'medication_changes' | 'follow_up_id'
+      >;
+      visit_questions: Table<
+        {
+          id: string;
+          user_id: string;
+          visit_id: string;
+          text: string;
+          created_at: string;
+          updated_at: string;
+        },
+        'id',
+        [
+          {
+            foreignKeyName: 'visit_questions_visit_id_user_id_fkey';
+            columns: ['visit_id', 'user_id'];
+            isOneToOne: false;
+            referencedRelation: 'visits';
+            referencedColumns: ['id', 'user_id'];
+          },
+        ]
+      >;
     };
   };
 }

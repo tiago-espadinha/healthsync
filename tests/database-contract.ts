@@ -12,3 +12,29 @@ client.from('unknown_table');
 client.from('health_records').insert({ type: 'weight', value: 70, unit: 'kg' });
 // @ts-expect-error Recurrence must match the database constraint.
 client.from('appointments').update({ recurrence: 'daily' });
+
+const user_id = 'fixture';
+client.from('symptoms').insert({ user_id, name: 'Headache', severity: 'mild' });
+client.from('doctor_contacts').insert({ user_id, name: 'Fixture', specialty: 'Dentist', phone: '1' });
+client.from('routines').insert({ user_id, metric: 'weight', repeat: 'daily', time: '08:00' });
+client.from('targets').upsert({ user_id, metric: 'weight', max: 80 }, { onConflict: 'user_id,metric' });
+client.from('emergency_card').upsert({ user_id, allergies: null });
+client.from('checkups').insert({ user_id, name: 'Dentist', every_months: 6 });
+client.from('visits').upsert({ user_id, appointment_id: 'a1', day: '2026-01-01' }, { onConflict: 'appointment_id,day' });
+client.from('visit_questions').insert({ user_id, visit_id: 'v1', text: 'Fixture' });
+// @ts-expect-error Severity must match the database constraint.
+client.from('symptoms').insert({ user_id, name: 'Headache', severity: 'extreme' });
+// @ts-expect-error A contact needs a phone number.
+client.from('doctor_contacts').insert({ user_id, name: 'Fixture', specialty: 'Dentist' });
+// @ts-expect-error There is no routine for steps.
+client.from('routines').insert({ user_id, metric: 'steps', repeat: 'daily', time: '08:00' });
+// @ts-expect-error A target belongs to a metric.
+client.from('targets').upsert({ user_id, max: 80 });
+// @ts-expect-error The card belongs to a person.
+client.from('emergency_card').upsert({ allergies: null });
+// @ts-expect-error A checkup needs its interval.
+client.from('checkups').insert({ user_id, name: 'Dentist' });
+// @ts-expect-error Notes belong to one day of an appointment.
+client.from('visits').insert({ user_id, appointment_id: 'a1' });
+// @ts-expect-error A question belongs to a visit.
+client.from('visit_questions').insert({ user_id, text: 'Fixture' });
