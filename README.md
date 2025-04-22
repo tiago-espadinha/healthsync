@@ -87,10 +87,13 @@ The built application can also be inspected with `npm run preview`.
 ## Account and browser-local data
 
 Switching accounts resets visible data and forms. Guest records stay guest-only and are
-not imported into accounts. Symptoms, doctor contacts, routines,
-visit notes, targets, checkups and the emergency card (conditions, allergies, a contact's
-phone number) are stored in the browser, separately per account, and are not synchronized to
-Supabase. Local storage is not encrypted.
+not imported into accounts, and local storage is not encrypted.
+
+With an account, everything is stored in Supabase, including the emergency card (conditions,
+allergies, a contact's phone number). Pill counts and the days doses were taken are not
+available with an account yet. What an earlier version kept in the browser for an account stays
+there but is no longer shown. An existing Supabase project needs the files in
+`supabase/migrations/` applied first.
 
 ## Documentation
 
