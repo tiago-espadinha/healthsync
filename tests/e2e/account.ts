@@ -9,7 +9,7 @@ export type Tables = Map<string, Row[]>;
 
 /**
  * Answers a request to one table and remembers what it changed. Knows only what the app sends:
- * `eq` and `gt` filters, one row per write, and the questions inside a visit.
+ * `eq`, `gt` and `in` filters, one row or a list per write, and the questions inside a visit.
  * A deletion leaves the rows of other tables alone, unlike in the database.
  */
 function answerRest(request: Request, tables: Tables): { rows: Row[]; count: number } {
@@ -17,20 +17,29 @@ function answerRest(request: Request, tables: Tables): { rows: Row[]; count: num
   const table = url.pathname.split('/').at(-1)!;
   const rows = tables.get(table) ?? [];
   const filters = [...url.searchParams].flatMap(([column, value]) => {
-    const [, operator, operand] = /^(eq|gt)\.(.*)$/.exec(value) ?? [];
-    return operator ? [(row: Row) => (operator === 'eq' ? String(row[column]) === operand : String(row[column]) > operand)] : [];
+    const [, operator, operand] = /^(eq|gt|in)\.(.*)$/.exec(value) ?? [];
+    if (!operator) return [];
+    const listed = operand.replace(/^\(|\)$/g, '').split(',').map((item) => item.replace(/^"|"$/g, ''));
+    return [(row: Row) => {
+      const stored = String(row[column]);
+      return operator === 'gt' ? stored > operand : operator === 'in' ? listed.includes(stored) : stored === operand;
+    }];
   });
   const matches = (row: Row) => filters.every((filter) => filter(row));
   const now = new Date().toISOString();
   let found = rows.filter(matches);
 
   if (request.method() === 'POST') {
-    const sent = request.postDataJSON() as Row;
-    const conflict = url.searchParams.get('on_conflict')?.split(',');
-    const old = conflict && rows.find((row) => conflict.every((column) => row[column] === sent[column]));
-    if (!old) rows.push({ id: crypto.randomUUID(), created_at: now, recorded_at: now, updated_at: now, ...sent });
-    else Object.assign(old, sent, { updated_at: now });
-    found = [old ?? rows.at(-1)!];
+    const prefer = request.headers()['prefer'] ?? '';
+    // An upsert that names no columns goes by the id.
+    const conflict = url.searchParams.get('on_conflict')?.split(',') ?? (prefer.includes('resolution=') ? ['id'] : undefined);
+    found = ([request.postDataJSON()].flat() as Row[]).flatMap((sent) => {
+      const old = conflict && rows.find((row) => conflict.every((column) => row[column] === sent[column]));
+      if (!old) rows.push({ id: crypto.randomUUID(), created_at: now, recorded_at: now, updated_at: now, ...sent });
+      else if (prefer.includes('resolution=ignore-duplicates')) return [];
+      else Object.assign(old, sent, { updated_at: now });
+      return [old ?? rows.at(-1)!];
+    });
   } else if (request.method() === 'PATCH') {
     for (const row of found) Object.assign(row, request.postDataJSON(), { updated_at: now });
   }
