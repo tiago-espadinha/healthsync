@@ -7,7 +7,8 @@ import { routes } from '../app.routes';
 import { DATA_API } from '../data/account-data';
 import { AUTH_CLIENT } from '../data/auth';
 import type { DataApi } from '../data/collections';
-import { fakeAuth } from '../data/fake-auth';
+import { deferred, fakeAuth } from '../data/fake-auth';
+import { emptyAccount } from '../data/fake-data';
 import { checkTarget } from './target-form';
 
 /** A Wednesday. */
@@ -29,9 +30,7 @@ let fixture: ComponentFixture<App>;
 let page: HTMLElement;
 
 const fakeApi = () => ({
-  fetchHealthRecords: vi.fn(async (): Promise<unknown[]> => []),
-  fetchAppointments: vi.fn(async () => []),
-  fetchMedications: vi.fn(async () => []),
+  ...emptyAccount(),
 });
 
 async function settle() {
@@ -200,13 +199,41 @@ describe('Trends', () => {
     expect(chart()).toBeUndefined();
   });
 
-  it('drops an unsaved target and the guest wording when an account signs in', async () => {
+  it('says for an account what is still loading, and offers a retry for each part that failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const entries = [deferred<unknown[]>(), deferred<unknown[]>(), deferred<unknown[]>()];
+    api.fetchSymptoms.mockReturnValueOnce(entries[0].promise);
+    api.fetchVisits.mockReturnValueOnce(entries[1].promise);
+    api.fetchTargets.mockReturnValueOnce(entries[2].promise);
+    api.fetchHealthRecords.mockResolvedValue(READINGS);
+    await open(fake.asClient);
+    fake.emit('a');
+    await settle();
+    expect(linesUp()).toBe('Loading your entries…');
+    expect(targets()).toContain('Loading…');
+    expect(week()).toContain('Loading your target…');
+
+    for (const { reject } of entries) reject(new Error('offline'));
+    await settle();
+    expect(linesUp()).toBe('Your symptoms and medication changes could not be shown, so nothing can be compared.');
+    expect(targets()).not.toContain('no target');
+
+    await press('Retry Symptoms');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Metric');
+    await press('Retry Medication changes');
+    expect(linesUp()).toContain('Nothing yet.');
+    await press('Retry Your targets');
+    expect(targets()).toContain('Blood pressure, no target');
+    expect(document.activeElement?.id).toMatch(/^target-/);
+    expect(page.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('drops an unsaved target when an account signs in', async () => {
     await open(fake.asClient);
     fake.emit('a');
     await settle();
     await press('Set weight target');
     await type('first', '70');
-    expect(targets()).toContain('not with your account');
     fake.emit('b');
     await settle();
     expect(page.querySelector('hs-target-form')).toBeNull();

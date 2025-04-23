@@ -1,5 +1,15 @@
 import type * as api from '../../../src/services/supabaseService';
 import type {
+  CardDetails,
+  CheckupChange,
+  CheckupDetails,
+  ContactDetails,
+  RoutineChange,
+  SymptomChange,
+  TargetValues,
+  VisitChange,
+} from '../../../src/services/supabaseService';
+import type {
   Appointment,
   Checkup,
   DoctorContact,
@@ -14,11 +24,14 @@ import type {
   SymptomEntry,
   SymptomSeverity,
   VisitNotes,
+  VisitQuestion,
 } from '../../../src/types';
 import { Collection, type Scope } from './collection';
+import { dayOf } from './days';
 import { doseDay, isTaken, withEdit, withRefill, withTaken, type MedicationEdit } from './doses';
 
 export type DataApi = typeof api;
+export type { CardDetails, CheckupDetails, ContactDetails, TargetValues, VisitChange };
 
 const UNITS: Record<MetricType, string> = {
   weight: 'kg',
@@ -32,7 +45,6 @@ function stamped<T extends object>(data: T) {
   const now = new Date().toISOString();
   return { ...data, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
 }
-import { dayOf } from './days';
 
 const nothing = () => undefined;
 
@@ -170,73 +182,81 @@ export class Medications extends Collection<Medication> {
   }
 }
 
-type SymptomChange = Pick<SymptomEntry, 'name' | 'severity' | 'notes'> & { recordedAt?: string };
-
 export class Symptoms extends Collection<SymptomEntry> {
-  constructor(session: Scope) {
-    super(session, 'symptoms');
+  constructor(private readonly session: Scope, private readonly api: DataApi, server: boolean) {
+    super(session, 'symptoms', server ? () => api.fetchSymptoms() : undefined);
   }
 
   /** Without `recordedAt` the symptom is dated when it is saved. */
   add(name: string, severity: SymptomSeverity, notes?: string, recordedAt?: string): Promise<void> {
-    return this.writeLocal(
+    return this.write<SymptomEntry>(
+      () => this.api.createSymptom(this.session.accountId!, { name, severity, notes, recordedAt }),
       () => stamped({ name, severity, notes, recordedAt: recordedAt ?? new Date().toISOString() }),
-      (rows, entry) => newestFirst([entry, ...rows]),
+      (rows, entry) => newestFirst([entry, ...others(rows, entry)]),
     );
   }
 
   /** Leave `recordedAt` out when the time was not changed. */
   update(id: string, change: SymptomChange): Promise<void> {
-    return this.writeLocal(nothing, (rows) => newestFirst(changed<SymptomEntry>(id, change)(rows)), id);
-  }
-
-  remove(id: string): Promise<void> {
-    return this.writeLocal(nothing, without(id));
-  }
-}
-
-export type RoutineDetails = Pick<Routine, 'metric' | 'repeat' | 'weekday' | 'time'>;
-
-export class Routines extends Collection<Routine> {
-  constructor(session: Scope) {
-    super(session, 'routines');
-  }
-
-  add(details: RoutineDetails): Promise<void> {
-    return this.writeLocal(
-      () => stamped(details),
-      (rows, routine) => [...rows, routine],
-    );
-  }
-
-  update(id: string, details: RoutineDetails): Promise<void> {
-    return this.writeLocal(
-      nothing,
-      (rows: Routine[]) => {
-        const old = rows.find((row) => row.id === id);
-        const moved =
-          old && (old.metric !== details.metric || old.repeat !== details.repeat || old.weekday !== details.weekday);
-        return changed<Routine>(id, moved ? { ...details, scheduledFrom: dayOf(new Date()) } : details)(rows);
-      },
+    return this.write<Partial<SymptomEntry>>(
+      () => this.api.updateSymptom(id, change),
+      () => change,
+      (rows, saved) => newestFirst(changed<SymptomEntry>(id, saved)(rows)),
       id,
     );
   }
 
   remove(id: string): Promise<void> {
-    return this.writeLocal(nothing, without(id));
+    return this.write(() => this.api.deleteSymptom(id), nothing, without(id));
   }
 }
 
-export type TargetValues = Pick<Target, 'min' | 'max' | 'secondaryMax'>;
+export type RoutineDetails = Pick<Routine, 'metric' | 'repeat' | 'weekday' | 'time'>;
+
+/** A change of the metric or the days starts the routine again from today. */
+function rescheduled(rows: readonly Routine[], id: string, details: RoutineDetails): RoutineChange {
+  const old = rows.find((row) => row.id === id);
+  const moved =
+    old && (old.metric !== details.metric || old.repeat !== details.repeat || old.weekday !== details.weekday);
+  return moved ? { ...details, scheduledFrom: dayOf(new Date()) } : details;
+}
+
+export class Routines extends Collection<Routine> {
+  constructor(private readonly session: Scope, private readonly api: DataApi, server: boolean) {
+    super(session, 'routines', server ? () => api.fetchRoutines() : undefined);
+  }
+
+  add(details: RoutineDetails): Promise<void> {
+    return this.write<Routine>(
+      () => this.api.createRoutine(this.session.accountId!, details),
+      () => stamped(details),
+      (rows, routine) => [...others(rows, routine), routine],
+    );
+  }
+
+  update(id: string, details: RoutineDetails): Promise<void> {
+    return this.write<Partial<Routine>>(
+      () => this.api.updateRoutine(id, rescheduled(this.items(), id, details)),
+      () => details,
+      (rows, saved) => changed<Routine>(id, this.onServer ? saved : rescheduled(rows, id, details))(rows),
+      id,
+    );
+  }
+
+  remove(id: string): Promise<void> {
+    return this.write(() => this.api.deleteRoutine(id), nothing, without(id));
+  }
+}
 
 export class Targets extends Collection<Target> {
-  constructor(session: Scope) {
-    super(session, 'targets');
+  constructor(private readonly session: Scope, private readonly api: DataApi, server: boolean) {
+    super(session, 'targets', server ? () => api.fetchTargets() : undefined);
   }
 
   /** Adds the target of a metric, or replaces it. */
   set(metric: RoutineMetric, values: TargetValues): Promise<void> {
-    return this.writeLocal(
+    return this.write<Target>(
+      () => this.api.saveTarget(this.session.accountId!, metric, values),
       () => ({ ...stamped(values), id: metric }),
       // A change keeps the day the target was first set.
       (rows, target) => [...others(rows, target), { ...target, createdAt: rows.find((row) => row.id === metric)?.createdAt ?? target.createdAt }],
@@ -244,79 +264,86 @@ export class Targets extends Collection<Target> {
   }
 
   remove(metric: RoutineMetric): Promise<void> {
-    return this.writeLocal(nothing, without(metric));
+    return this.write(() => this.api.deleteTarget(this.session.accountId!, metric), nothing, without(metric));
   }
 }
 
-export type CardDetails = Partial<Omit<EmergencyCard, 'id' | 'createdAt' | 'updatedAt'>>;
-
 export class EmergencyCards extends Collection<EmergencyCard> {
-  constructor(session: Scope) {
-    super(session, 'emergencyCard');
+  constructor(private readonly session: Scope, private readonly api: DataApi, server: boolean) {
+    super(session, 'emergencyCard', server ? () => api.fetchEmergencyCard() : undefined);
   }
 
   /** Leave out what was not changed, so that it does not undo a change from another tab. */
   set(change: CardDetails): Promise<void> {
-    return this.writeLocal(
-      () => stamped({}),
-      (rows, added) => [{ ...added, ...rows[0], ...change, id: 'card', updatedAt: added.updatedAt }],
+    return this.write<Partial<EmergencyCard>>(
+      () => this.api.saveEmergencyCard(this.session.accountId!, change),
+      () => ({ ...change, updatedAt: new Date().toISOString() }),
+      (rows, saved) => [{ ...stamped({}), ...rows[0], ...saved, id: 'card' }],
     );
   }
 }
 
-export type CheckupDetails = Pick<Checkup, 'name' | 'everyMonths' | 'lastDone'>;
-
 export class Checkups extends Collection<Checkup> {
-  constructor(session: Scope) {
-    super(session, 'checkups');
+  constructor(private readonly session: Scope, private readonly api: DataApi, server: boolean) {
+    super(session, 'checkups', server ? () => api.fetchCheckups() : undefined);
   }
 
   add(details: CheckupDetails): Promise<void> {
-    return this.writeLocal(
+    return this.write<Checkup>(
+      () => this.api.createCheckup(this.session.accountId!, details),
       () => stamped(details),
-      (rows, checkup) => [...rows, checkup],
+      (rows, checkup) => [...others(rows, checkup), checkup],
     );
   }
 
-  update(id: string, change: Partial<CheckupDetails>): Promise<void> {
-    return this.writeLocal(nothing, changed<Checkup>(id, change), id);
+  update(id: string, change: CheckupChange): Promise<void> {
+    return this.write<Partial<Checkup>>(
+      () => this.api.updateCheckup(id, change),
+      () => change,
+      (rows, saved) => changed<Checkup>(id, saved)(rows),
+      id,
+    );
   }
 
   /** Records the appointment booked for the next one. */
   link(id: string, appointmentId: string): Promise<void> {
-    return this.writeLocal(nothing, changed<Checkup>(id, { appointmentId }), id);
+    return this.update(id, { appointmentId });
   }
 
   /** The booking that led to this one no longer counts. */
   markDone(id: string, day: string): Promise<void> {
-    return this.writeLocal(nothing, changed<Checkup>(id, { lastDone: day, appointmentId: undefined }), id);
+    return this.update(id, { lastDone: day, appointmentId: undefined });
   }
 
   remove(id: string): Promise<void> {
-    return this.writeLocal(nothing, without(id));
+    return this.write(() => this.api.deleteCheckup(id), nothing, without(id));
   }
 }
 
-export type ContactDetails = Omit<DoctorContact, 'id' | 'createdAt' | 'updatedAt'>;
-
 export class Contacts extends Collection<DoctorContact> {
-  constructor(session: Scope) {
-    super(session, 'doctorContacts');
+  constructor(private readonly session: Scope, private readonly api: DataApi, server: boolean) {
+    super(session, 'doctorContacts', server ? () => api.fetchContacts() : undefined);
   }
 
   add(details: ContactDetails): Promise<void> {
-    return this.writeLocal(
+    return this.write<DoctorContact>(
+      () => this.api.createContact(this.session.accountId!, details),
       () => stamped(details),
-      (rows, contact) => [...rows, contact],
+      (rows, contact) => [...others(rows, contact), contact],
     );
   }
 
-  update(id: string, details: Partial<ContactDetails>): Promise<void> {
-    return this.writeLocal(nothing, changed<DoctorContact>(id, details), id);
+  update(id: string, details: ContactDetails): Promise<void> {
+    return this.write<Partial<DoctorContact>>(
+      () => this.api.updateContact(id, details),
+      () => details,
+      (rows, saved) => changed<DoctorContact>(id, saved)(rows),
+      id,
+    );
   }
 
   remove(id: string): Promise<void> {
-    return this.writeLocal(nothing, without(id));
+    return this.write(() => this.api.deleteContact(id), nothing, without(id));
   }
 }
 
@@ -325,8 +352,6 @@ interface VisitKey {
   readonly appointment: Pick<Appointment, 'id' | 'recurrence'>;
   readonly day: string;
 }
-
-export type VisitChange = Partial<Pick<VisitNotes, 'said' | 'medicationChanges' | 'followUpId'>>;
 
 /** Each date of a repeating appointment has its own notes. Those of a single one follow it to another day. */
 export function notesOf(rows: readonly VisitNotes[], { appointment, day }: VisitKey): VisitNotes | undefined {
@@ -337,41 +362,68 @@ export function notesOf(rows: readonly VisitNotes[], { appointment, day }: Visit
   return own.sort((a, b) => b.day.localeCompare(a.day))[0];
 }
 
+const emptyNotes = ({ appointment, day }: VisitKey): VisitNotes =>
+  stamped({ appointmentId: appointment.id, day, questions: [] });
+
+/** Changes the notes already here, because `saved` may be older than another change to them. */
+function withNotes(
+  rows: VisitNotes[],
+  visit: VisitKey,
+  saved: VisitNotes,
+  change: (notes: VisitNotes) => Partial<VisitNotes>,
+): VisitNotes[] {
+  const notes = notesOf(rows, visit) ?? saved;
+  const next = { ...notes, ...change(notes), day: visit.day, updatedAt: saved.updatedAt };
+  return [...others(rows, next), next];
+}
+
 export class Visits extends Collection<VisitNotes> {
-  constructor(session: Scope) {
-    super(session, 'visits');
+  constructor(private readonly session: Scope, private readonly api: DataApi, server: boolean) {
+    super(session, 'visits', server ? () => api.fetchVisits() : undefined);
   }
 
   addQuestion(visit: VisitKey, text: string): Promise<void> {
-    const question = { id: crypto.randomUUID(), text };
-    return this.change(visit, ({ questions }) => ({ questions: [...questions, question] }));
+    return this.write<{ notes: VisitNotes; question: VisitQuestion }>(
+      async () => {
+        const notes = await this.save(visit, {});
+        this.assertCurrent();
+        return { notes, question: await this.api.createVisitQuestion(this.session.accountId!, notes.id, text) };
+      },
+      () => ({ notes: emptyNotes(visit), question: { id: crypto.randomUUID(), text } }),
+      (rows, { notes, question }) =>
+        withNotes(rows, visit, notes, ({ questions }) => ({ questions: [...others(questions, question), question] })),
+    );
   }
 
-  removeQuestion(visit: VisitKey, id: string): Promise<void> {
-    return this.change(visit, ({ questions }) => ({ questions: questions.filter((question) => question.id !== id) }));
+  removeQuestion(id: string): Promise<void> {
+    return this.write(
+      () => this.api.deleteVisitQuestion(id),
+      nothing,
+      (rows) => rows.map((row) => ({ ...row, questions: without<VisitQuestion>(id)(row.questions) })),
+    );
   }
 
   /** Leave out what was not changed, so that it does not undo a change from another tab. */
   update(visit: VisitKey, change: VisitChange): Promise<void> {
-    return this.change(visit, () => change);
+    return this.write<VisitNotes>(
+      () => this.save(visit, change),
+      () => emptyNotes(visit),
+      (rows, notes) => withNotes(rows, visit, notes, () => change),
+    );
   }
 
-  /** Deletes the notes for every date of an appointment. */
+  /** Drops the notes for every date of a deleted appointment. The server has deleted its own with it. */
   async removeAppointment(id: string): Promise<void> {
     if (!this.items().some((row) => row.appointmentId === id)) return;
-    await this.writeLocal(nothing, (rows) => rows.filter((row) => row.appointmentId !== id));
+    await this.write(() => Promise.resolve(), nothing, (rows) => rows.filter((row) => row.appointmentId !== id));
   }
 
   /** The first change to a visit creates its row. */
-  private change(visit: VisitKey, change: (notes: VisitNotes) => Partial<VisitNotes>): Promise<void> {
+  private async save(visit: VisitKey, change: VisitChange): Promise<VisitNotes> {
+    // Without the rows, notes that should follow a moved appointment would be left behind.
+    if (!this.loaded()) throw new Error('The visit notes have not loaded.');
     const { appointment, day } = visit;
-    return this.writeLocal(
-      () => stamped({ appointmentId: appointment.id, day, questions: [] }),
-      (rows, added) => {
-        const notes = notesOf(rows, visit) ?? added;
-        const saved = { ...notes, ...change(notes), day, updatedAt: added.updatedAt };
-        return [...others(rows, saved), saved];
-      },
-    );
+    const knownId = notesOf(this.items(), visit)?.id;
+    return this.api.saveVisit(this.session.accountId!, { appointmentId: appointment.id, day }, change, knownId);
   }
 }

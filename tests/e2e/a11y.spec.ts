@@ -295,6 +295,30 @@ for (const theme of ['light', 'dark'] as const) {
     expect(found).toEqual([]);
   });
 
+  for (const [path, screen, retries] of [['/care', 'Care', 3], ['/routines', 'Routines', 1], ['/trends', 'Trends', 3]] as const) {
+    test(`axe reports no violations while ${screen} loads for an account, and when that fails, in ${theme} mode`, async ({ page }, testInfo) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await stubAccount(page);
+      let answer = () => {};
+      const waiting = new Promise<void>((done) => { answer = done; });
+      const synced = /\/rest\/v1\/(symptoms|doctor_contacts|visits|routines|targets|emergency_card|checkups)\b/;
+      await page.route(synced, async (route) => {
+        await waiting;
+        // A status that the client does not try again by itself.
+        await route.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: { message: 'refused' } });
+      });
+
+      await signIn(page);
+      await page.goto(`${ACCOUNTS_URL}${path}`);
+      await expect(page.getByText('Loading…').first()).toBeVisible();
+      const found = await checkWidths(page, testInfo, screen, 'loading', theme);
+      answer();
+      await expect(page.getByRole('button', { name: /^Retry/ })).toHaveCount(retries);
+      found.push(...(await checkWidths(page, testInfo, screen, 'not-loaded', theme)));
+      expect(found).toEqual([]);
+    });
+  }
+
   test(`axe reports no violations in the states of Visits for an account in ${theme} mode`, async ({ page }, testInfo) => {
     await page.emulateMedia({ colorScheme: theme });
     await page.clock.setFixedTime(new Date('2025-01-15T10:00:00'));
@@ -324,7 +348,7 @@ for (const theme of ['light', 'dark'] as const) {
     failing = false;
     await page.getByRole('button', { name: /^Retry/ }).click();
     await expect(page.getByText('Not available with an account yet.')).toBeVisible();
-    await expect(page.getByText('kept in this browser, not in your account')).toBeVisible();
+    await expect(page.getByText('kept in this browser')).toHaveCount(0);
     await check('account');
     expect(found).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AccountData } from '../data/account-data';
 import { Clock } from '../data/clock';
@@ -128,9 +128,8 @@ const COMING_UP = 3;
 
       <hs-doses [session]="session" />
 
-      @if (due().length > 0) {
-        <section class="block routines" aria-labelledby="routines-due">
-          <h2 id="routines-due" class="block-label">Routines due</h2>
+      @if (due().length > 0 || routinesFailed()) {
+        <hs-topic class="block routines" role="region" aria-label="Routines due" label="Routines due" [source]="routines">
           <ul class="rows">
             @for (item of due(); track item.id) {
               <li>
@@ -147,10 +146,12 @@ const COMING_UP = 3;
                   >Log reading</a
                 >
               </li>
+            } @empty {
+              <li>{{ recordsKnown() ? 'Nothing due now.' : 'Your readings are needed to show what is due.' }}</li>
             }
           </ul>
           <a class="calendar" routerLink="/routines">Open routines</a>
-        </section>
+        </hs-topic>
       }
 
       <hs-topic class="block block-subtle coming" label="Coming up" [source]="appointments" [bars]="[54, 54, 54, 44]">
@@ -179,6 +180,7 @@ export class Home {
   protected readonly session = inject(AccountData).session();
   protected readonly records = this.session.healthRecords;
   protected readonly appointments = this.session.appointments;
+  protected readonly routines = this.session.routines;
   private readonly clock = inject(Clock);
   private readonly thisYear = computed(() => dateOf(this.clock.today()).getFullYear());
 
@@ -224,10 +226,16 @@ export class Home {
     };
   });
 
+  /** Stays true after a retry, or the block and the focus in it could be gone with the button. */
+  protected readonly routinesFailed = linkedSignal<boolean, boolean>({
+    source: () => this.routines.error() !== null,
+    computation: (failed, previous) => failed || (previous?.value ?? false),
+  });
+  protected readonly recordsKnown = computed(() => !this.records.loading() && !this.records.error());
   /** Nothing while the readings load or have failed: they may already hold what looks due. */
   protected readonly due = computed(() => {
-    if (this.records.loading() || this.records.error()) return [];
-    return routinesOn(this.session.routines.items(), this.records.items(), this.clock.today())
+    if (!this.recordsKnown()) return [];
+    return routinesOn(this.routines.items(), this.records.items(), this.clock.today())
       .filter(({ reading }) => !reading)
       .map(({ routine: { id, metric, time } }) => ({ id, metric, time, name: LABELS[metric] }));
   });

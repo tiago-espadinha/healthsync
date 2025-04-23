@@ -1,5 +1,20 @@
 import type { Database } from '../lib/database.types';
-import type { HealthRecord, Appointment, Medication, MetricType } from '../types';
+import type {
+  Appointment,
+  Checkup,
+  DoctorContact,
+  EmergencyCard,
+  HealthRecord,
+  Medication,
+  MetricType,
+  Routine,
+  SymptomEntry,
+  Target,
+  VisitNotes,
+  VisitQuestion,
+} from '../types';
+
+type Row<Name extends keyof Database['public']['Tables']> = Database['public']['Tables'][Name]['Row'];
 
 // Mappers (DB row -> app type)
 export function mapHealthRecord(row: Database['public']['Tables']['health_records']['Row']): HealthRecord {
@@ -38,5 +53,98 @@ export function mapMedication(row: Database['public']['Tables']['medications']['
     takenToday: row.taken_today as boolean,
     createdAt: row.created_at as string,
     updatedAt: row.updated_at as string,
+  };
+}
+
+const optionalNumber = (value: number | null) => (value === null ? undefined : Number(value));
+
+export function mapSymptom(row: Row<'symptoms'>): SymptomEntry {
+  return {
+    id: row.id,
+    name: row.name,
+    severity: row.severity,
+    notes: row.notes ?? undefined,
+    recordedAt: row.recorded_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function mapContact(row: Row<'doctor_contacts'>): DoctorContact {
+  return {
+    id: row.id,
+    name: row.name,
+    specialty: row.specialty,
+    phone: row.phone,
+    email: row.email ?? undefined,
+    address: row.address ?? undefined,
+    notes: row.notes ?? undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function mapRoutine(row: Row<'routines'>): Routine {
+  return {
+    id: row.id,
+    metric: row.metric,
+    repeat: row.repeat,
+    weekday: row.weekday ?? undefined,
+    // The database answers with seconds.
+    time: row.time.slice(0, 5),
+    scheduledFrom: row.scheduled_from ?? undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function mapTarget(row: Row<'targets'>): Target {
+  return {
+    id: row.metric,
+    min: optionalNumber(row.min),
+    max: optionalNumber(row.max),
+    secondaryMax: optionalNumber(row.secondary_max),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function mapEmergencyCard(row: Row<'emergency_card'>): EmergencyCard {
+  return {
+    id: 'card',
+    conditions: row.conditions ?? undefined,
+    allergies: row.allergies ?? undefined,
+    bloodType: row.blood_type ?? undefined,
+    callName: row.call_name ?? undefined,
+    callPhone: row.call_phone ?? undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function mapCheckup(row: Row<'checkups'>): Checkup {
+  return {
+    id: row.id,
+    name: row.name,
+    everyMonths: row.every_months,
+    lastDone: row.last_done ?? undefined,
+    appointmentId: row.appointment_id ?? undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+/** Keeps the order of the questions, which the query sets. */
+export function mapVisit(row: Row<'visits'> & { visit_questions: VisitQuestion[] }): VisitNotes {
+  return {
+    id: row.id,
+    appointmentId: row.appointment_id,
+    day: row.day,
+    questions: row.visit_questions.map(({ id, text }) => ({ id, text })),
+    said: row.said ?? undefined,
+    medicationChanges: row.medication_changes ?? undefined,
+    followUpId: row.follow_up_id ?? undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }

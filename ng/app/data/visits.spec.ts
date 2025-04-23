@@ -6,11 +6,26 @@ import { AccountData, DATA_API } from './account-data';
 import { AUTH_CLIENT } from './auth';
 import { notesOf, type DataApi } from './collections';
 import { deferred, fakeAuth } from './fake-auth';
+import { emptyAccount } from './fake-data';
 
 const visit = (id: string, day: string, recurrence: RecurrencePattern = 'none') => ({ appointment: { id, recurrence }, day });
 const created = { id: 'created', doctorName: 'Dr. Example', type: 'general', date: '2026-03-01', time: '09:00:00' };
 
-let api: Record<'fetchHealthRecords' | 'fetchAppointments' | 'fetchMedications' | 'createAppointment' | 'deleteAppointment', ReturnType<typeof vi.fn>>;
+const notes = (id: string, day: string, change: Partial<VisitNotes> = {}) => ({ id, appointmentId: 'a', day, questions: [], ...change });
+
+const fakeApi = () => ({
+  ...emptyAccount(),
+  createAppointment: vi.fn(async () => created),
+  deleteAppointment: vi.fn(async (): Promise<void> => undefined),
+  saveVisit: vi.fn(
+    async (_user: string, { day }: { day: string }, change: Partial<VisitNotes>, knownId?: string): Promise<unknown> =>
+      notes(knownId ?? 'saved', day, change),
+  ),
+  createVisitQuestion: vi.fn(async (_user: string, _visit: string, text: string): Promise<unknown> => ({ id: `id of ${text}`, text })),
+  deleteVisitQuestion: vi.fn(async (): Promise<void> => undefined),
+});
+
+let api: ReturnType<typeof fakeApi>;
 let fake: ReturnType<typeof fakeAuth>;
 
 async function settle() {
@@ -31,18 +46,12 @@ async function open(accountId?: string) {
   return data.session();
 }
 
-const stored = (key = STORAGE_KEYS.visits as string) => JSON.parse(localStorage.getItem(key) ?? '[]') as VisitNotes[];
+const stored = () => JSON.parse(localStorage.getItem(STORAGE_KEYS.visits) ?? '[]') as VisitNotes[];
 
 beforeEach(() => {
   localStorage.clear();
   fake = fakeAuth();
-  api = {
-    fetchHealthRecords: vi.fn(async () => []),
-    fetchAppointments: vi.fn(async () => []),
-    fetchMedications: vi.fn(async () => []),
-    createAppointment: vi.fn(async () => created),
-    deleteAppointment: vi.fn(async () => undefined),
-  };
+  api = fakeApi();
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -53,7 +62,7 @@ it('keeps questions and notes together in one row for a visit', async () => {
   await visits.addQuestion(first, 'Same');
   await visits.addQuestion(first, 'Same');
   await visits.update(first, { said: 'Rest' });
-  await visits.removeQuestion(first, visits.items()[0].questions[0].id);
+  await visits.removeQuestion(visits.items()[0].questions[0].id);
 
   expect(stored()).toMatchObject([{ appointmentId: 'a', day: '2026-01-31', said: 'Rest', questions: [{ text: 'Same' }] }]);
   expect(stored()).toEqual(visits.items());
@@ -96,6 +105,106 @@ it('adds to what another tab saved, without undoing it', async () => {
   expect(stored()).toMatchObject([{ said: 'Rest', medicationChanges: 'None', questions: [{ text: 'First' }, { text: 'Theirs' }] }]);
 });
 
+describe('the notes of an account', () => {
+  const day = visit('a', '2026-01-31');
+
+  it('are created with the first question, and its next one joins them', async () => {
+    const { visits } = await open('A');
+
+    await visits.addQuestion(day, 'First');
+    await visits.addQuestion(day, 'Second');
+
+    expect(api.saveVisit).toHaveBeenCalledWith('A', { appointmentId: 'a', day: '2026-01-31' }, {}, undefined);
+    expect(api.createVisitQuestion.mock.calls).toEqual([['A', 'saved', 'First'], ['A', 'saved', 'Second']]);
+    expect(visits.items()).toMatchObject([{ id: 'saved', questions: [{ text: 'First' }, { text: 'Second' }] }]);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('are named when known, as another device may have moved them, and follow a single appointment', async () => {
+    api.fetchVisits.mockResolvedValue([notes('n', '2026-01-31', { questions: [{ id: 'q', text: 'Why?' }] })]);
+    const { visits } = await open('A');
+
+    await visits.update(day, { said: 'Rest' });
+    await visits.update(visit('a', '2026-02-10'), { medicationChanges: 'None' });
+
+    expect(api.saveVisit.mock.calls.map(([, { day }, change, knownId]) => [day, change, knownId])).toEqual([
+      ['2026-01-31', { said: 'Rest' }, 'n'],
+      ['2026-02-10', { medicationChanges: 'None' }, 'n'],
+    ]);
+    expect(visits.items()).toMatchObject([
+      { id: 'n', day: '2026-02-10', said: 'Rest', medicationChanges: 'None', questions: [{ text: 'Why?' }] },
+    ]);
+  });
+
+  it('keep a question and a note saved while an earlier save was not answered', async () => {
+    api.fetchVisits.mockResolvedValue([notes('n', '2026-01-31')]);
+    const pending = deferred<unknown>();
+    api.saveVisit.mockReturnValueOnce(pending.promise);
+    const { visits } = await open('A');
+    const first = visits.update(day, { said: 'Rest' });
+    await visits.addQuestion(day, 'Why?');
+    await visits.update(day, { medicationChanges: 'None' });
+
+    pending.resolve(notes('n', '2026-01-31', { said: 'Rest' }));
+    await first;
+
+    expect(visits.items()).toMatchObject([{ said: 'Rest', medicationChanges: 'None', questions: [{ text: 'Why?' }] }]);
+  });
+
+  it('get no question once another session has begun', async () => {
+    const pending = deferred<unknown>();
+    api.saveVisit.mockReturnValueOnce(pending.promise);
+    const { visits } = await open('A');
+    const adding = visits.addQuestion(day, 'Why?');
+    fake.emit(null);
+    fake.emit('A');
+    pending.resolve(notes('n', '2026-01-31'));
+
+    await expect(adding).rejects.toThrow('session changed');
+    expect(api.createVisitQuestion).not.toHaveBeenCalled();
+  });
+
+  it('lose only the question that was removed', async () => {
+    const questions = [{ id: 'q1', text: 'First' }, { id: 'q2', text: 'Second' }];
+    api.fetchVisits.mockResolvedValue([notes('n', '2026-01-31', { questions })]);
+    const { visits } = await open('A');
+
+    await visits.removeQuestion('q1');
+
+    expect(api.deleteVisitQuestion.mock.calls).toEqual([['q1']]);
+    expect(api.saveVisit).not.toHaveBeenCalled();
+    expect(visits.items()[0].questions).toEqual([questions[1]]);
+  });
+
+  it('stay as they are when the server refuses', async () => {
+    api.fetchVisits.mockResolvedValue([notes('n', '2026-01-31', { questions: [{ id: 'q', text: 'Why?' }] })]);
+    const { visits } = await open('A');
+    const before = visits.items();
+    api.createVisitQuestion.mockRejectedValue(new Error('denied'));
+    api.deleteVisitQuestion.mockRejectedValue(new Error('denied'));
+    await expect(visits.addQuestion(day, 'Next')).rejects.toThrow('denied');
+    await expect(visits.removeQuestion('q')).rejects.toThrow('denied');
+    api.saveVisit.mockRejectedValue(new Error('denied'));
+    await expect(visits.update(day, { said: 'Rest' })).rejects.toThrow('denied');
+
+    expect(visits.items()).toBe(before);
+  });
+
+  it('cannot be changed before they have loaded', async () => {
+    api.fetchVisits.mockRejectedValueOnce(new Error('offline'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { visits } = await open('A');
+    expect(visits.loaded()).toBe(false);
+
+    await expect(visits.update(day, { said: 'Rest' })).rejects.toThrow('not loaded');
+    expect(api.saveVisit).not.toHaveBeenCalled();
+
+    await visits.load();
+    await visits.update(day, { said: 'Rest' });
+    expect(visits.items()).toMatchObject([{ said: 'Rest' }]);
+  });
+});
+
 describe('a new appointment', () => {
   it('is returned with its stored id for a guest', async () => {
     const { appointments } = await open();
@@ -124,22 +233,21 @@ describe('deleting an appointment', () => {
   });
 
   it('keeps the notes until the server has deleted it', async () => {
+    api.fetchVisits.mockResolvedValue([notes('n', '2026-01-31')]);
     const session = await open('A');
-    await session.visits.update(visit('a', '2026-01-31'), { said: 'Rest' });
-    const key = `${STORAGE_KEYS.visits}:account:A`;
-    const pending = deferred<undefined>();
+    const pending = deferred<void>();
     api.deleteAppointment.mockReturnValueOnce(pending.promise);
     const deleting = session.deleteAppointment('a');
     await settle();
-    expect(stored(key)).toHaveLength(1);
+    expect(session.visits.items()).toHaveLength(1);
     pending.resolve(undefined);
     await deleting;
-    expect(stored(key)).toEqual([]);
+    expect(session.visits.items()).toEqual([]);
   });
 
   it('keeps the notes when the server refuses', async () => {
+    api.fetchVisits.mockResolvedValue([notes('n', '2026-01-31')]);
     const session = await open('A');
-    await session.visits.update(visit('a', '2026-01-31'), { said: 'Rest' });
     api.deleteAppointment.mockRejectedValue(new Error('offline'));
 
     await expect(session.deleteAppointment('a')).rejects.toThrow('offline');

@@ -7,6 +7,7 @@ import { DATA_API } from '../data/account-data';
 import { AUTH_CLIENT } from '../data/auth';
 import type { DataApi } from '../data/collections';
 import { deferred, fakeAuth } from '../data/fake-auth';
+import { emptyAccount } from '../data/fake-data';
 
 const KEY = 'healthsync_health_records';
 const SYMPTOMS = 'healthsync_symptoms';
@@ -23,14 +24,13 @@ let page: HTMLElement;
 
 function fakeApi() {
   return {
-    fetchHealthRecords: vi.fn(async (): Promise<unknown[]> => []),
-    fetchAppointments: vi.fn(async () => []),
-    fetchMedications: vi.fn(async () => []),
+    ...emptyAccount(),
     createHealthRecord: vi.fn(
       async (_user: string, type: string, value: number, unit: string, secondaryValue?: number, recordedAt = new Date().toISOString()): Promise<unknown> =>
         reading('created', { type, value, unit, secondaryValue, recordedAt }),
     ),
     updateHealthRecord: vi.fn(async (id: string, change: object): Promise<unknown> => reading(id, change)),
+    createSymptom: vi.fn(async (_user: string, details: object): Promise<unknown> => ({ id: 'symptom', recordedAt: new Date().toISOString(), ...details })),
     deleteHealthRecord: vi.fn(async (): Promise<void> => undefined),
   };
 }
@@ -500,8 +500,8 @@ describe('editing', () => {
 });
 
 describe('symptoms', () => {
-  it('saves a symptom of its own name with severity and notes, on this device', async () => {
-    await openSignedIn();
+  it('saves a symptom of its own name with severity and notes, on the device of a guest', async () => {
+    await openAsGuest();
     await select('symptom');
     expect(form().textContent).toContain('Saved on this device.');
     await submit();
@@ -515,8 +515,19 @@ describe('symptoms', () => {
     await submit();
     expect(status()).toBe('Symptom saved.');
     expect(rows()).toEqual(['Hiccups']);
-    expect(stored(`${SYMPTOMS}:account:a`)[0]).toMatchObject({ name: 'Hiccups', severity: 'severe', notes: 'After lunch' });
-    expect(api.createHealthRecord).not.toHaveBeenCalled();
+    expect(stored(SYMPTOMS)[0]).toMatchObject({ name: 'Hiccups', severity: 'severe', notes: 'After lunch' });
+  });
+
+  it('saves a symptom with an account, and says nothing of this device', async () => {
+    await openSignedIn();
+    await select('symptom');
+    expect(form().textContent).not.toContain('on this device');
+    await select('Cough', 'category');
+    await submit();
+    expect(status()).toBe('Symptom saved.');
+    expect(api.createSymptom).toHaveBeenCalledWith('a', expect.objectContaining({ name: 'Cough', severity: 'mild' }));
+    expect(rows()).toEqual(['Cough']);
+    expect(localStorage.getItem(SYMPTOMS)).toBeNull();
 
     await signIn('b');
     expect(rows()).toEqual([]);
@@ -536,14 +547,35 @@ describe('symptoms', () => {
     expect(rows()).toEqual(['72 bpm']);
   });
 
-  it('shows server readings when the symptoms are unreadable', async () => {
-    localStorage.setItem(`${SYMPTOMS}:account:a`, '{broken');
-    api.fetchHealthRecords.mockResolvedValue([reading('r1')]);
+  it('shows the readings of an account when its symptoms cannot be loaded, with a retry', async () => {
+    const pending = deferred<unknown[]>();
+    api.fetchSymptoms.mockReturnValueOnce(pending.promise);
     await openSignedIn();
-    expect(rows()).toEqual(['72 bpm']);
-    expect(alert()?.textContent).toContain('Symptoms:');
-    expect([...input('type').querySelectorAll('option')].map((option) => option.value)).not.toContain('symptom');
+    expect(listStatus()).toContain('Loading your entries');
+    expect(page.textContent).not.toContain('No entries yet');
+    pending.reject(new Error('offline'));
+    await settle();
+    expect(page.textContent).not.toContain('No entries yet');
+    expect(alert()?.textContent).toContain('Symptoms: Could not load');
+
+    api.fetchSymptoms.mockResolvedValue([{ ...reading('s'), name: 'Cough', severity: 'mild', type: undefined }]);
+    await press('Retry Symptoms');
+    expect(rows()).toEqual(['Cough']);
+    expect(document.activeElement?.id).toBe('entries');
   });
+});
+
+it('does not say that no symptom matches while they are unknown', async () => {
+  const pending = deferred<unknown[]>();
+  api.fetchHealthRecords.mockResolvedValue([reading('r1')]);
+  api.fetchSymptoms.mockReturnValueOnce(pending.promise);
+  await openSignedIn();
+  await press('Symptoms');
+  expect(page.textContent).not.toContain('Nothing matches');
+  pending.reject(new Error('offline'));
+  await settle();
+  expect(page.textContent).not.toContain('Nothing matches');
+  expect(page.textContent).toContain('There are no entries to show.');
 });
 
 describe('signed-in readings', () => {
@@ -575,14 +607,14 @@ describe('signed-in readings', () => {
     const pending = deferred<unknown[]>();
     api.fetchHealthRecords.mockReturnValueOnce(pending.promise);
     await openSignedIn();
-    expect(listStatus()).toContain('Loading your readings');
+    expect(listStatus()).toContain('Loading your entries');
     pending.reject(new Error('offline'));
     await settle();
     expect(alert()?.textContent).toContain('Could not load');
     expect(page.textContent).not.toContain('No entries yet');
 
     api.fetchHealthRecords.mockResolvedValueOnce([reading('r1')]);
-    await press('Retry');
+    await press('Retry Readings');
     expect(document.activeElement?.id).toBe('entries');
     expect(alert()).toBeNull();
     expect(rows()).toHaveLength(1);
@@ -596,12 +628,12 @@ describe('signed-in readings', () => {
     await fill('72');
     await submit();
     expect(rows()).toHaveLength(1);
-    expect(listStatus()).toContain('Loading your readings');
+    expect(listStatus()).toContain('Loading your entries');
 
     pending.resolve([]);
     await settle();
     expect(rows()).toHaveLength(2);
-    expect(listStatus()).not.toContain('Loading your readings');
+    expect(listStatus()).not.toContain('Loading your entries');
   });
 });
 

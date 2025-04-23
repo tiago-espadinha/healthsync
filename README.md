@@ -60,8 +60,9 @@ A passing axe scan is not a full accessibility audit.
 `typecheck` checks application code and compile-only Supabase query contracts,
 including expected rejection of unknown tables, invalid inserts and recurrence values.
 `test` additionally runs the Angular unit tests, database mapping, service and
-lint-toolchain regressions using synthetic fixtures. None of these checks prove live
-authentication, RLS isolation or deployment readiness.
+lint-toolchain regressions using synthetic fixtures, and `test:database`, which runs the
+SQL files and row level security on a local Postgres (PGlite). None of these checks prove
+live authentication, a real Supabase project or deployment readiness.
 
 Each screen's code and the PDF library load on demand.
 
@@ -71,10 +72,9 @@ Use variable names from .env.example: VITE_SUPABASE_URL and VITE_SUPABASE_ANON_K
 Keep actual local values out of Git. Configure only the browser-safe project key.
 
 For a fresh test database, review supabase/schema.sql before applying it. For an
-existing schema, review and apply
-supabase/migrations/202501080001_add_appointment_recurrence.sql before using connected
-appointment creation. It adds a recurrence column/default and permitted-value check.
-Applying it to a live database is a manual step. Regenerate database types
+existing schema, review and apply the files in supabase/migrations/ that it lacks, in the
+order of their names, before using the app with it. They need Postgres 15 or later.
+Applying them to a live database is a manual step. Regenerate database types
 from the actual schema after deployment or future schema changes.
 
 ## Development troubleshooting
@@ -87,10 +87,13 @@ The built application can also be inspected with `npm run preview`.
 ## Account and browser-local data
 
 Switching accounts resets visible data and forms. Guest records stay guest-only and are
-not imported into accounts. Symptoms, doctor contacts, routines,
-visit notes, targets, checkups and the emergency card (conditions, allergies, a contact's
-phone number) are stored in the browser, separately per account, and are not synchronized to
-Supabase. Local storage is not encrypted.
+not imported into accounts, and local storage is not encrypted.
+
+With an account, everything is stored in Supabase, including the emergency card (conditions,
+allergies, a contact's phone number). Pill counts and the days doses were taken are not
+available with an account yet. What an earlier version kept in the browser for an account stays
+there but is no longer shown. An existing Supabase project needs the files in
+`supabase/migrations/` applied first.
 
 ## Documentation
 

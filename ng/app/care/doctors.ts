@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import type { DoctorContact } from '../../../src/types';
 import { AccountData } from '../data/account-data';
 import { laterFocus } from '../shell/focus';
+import { Unread } from '../shell/unread';
 import { DoctorForm } from './doctor-form';
 
 /** What the form is for: a new doctor, or a change to `doctor`. */
@@ -13,12 +14,12 @@ interface Draft {
 @Component({
   selector: 'hs-doctors',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DoctorForm],
+  imports: [DoctorForm, Unread],
   template: `
     <section class="block" aria-labelledby="doctors">
       <h2 id="doctors" class="block-label" tabindex="-1">Doctors</h2>
-      @if (contacts.error(); as error) {
-        <p class="notice" role="alert">{{ error }}</p>
+      @if (contacts.error() || contacts.loading()) {
+        <hs-unread label="Doctors" [source]="contacts" (loaded)="focus('doctors')" />
       } @else {
         <ul class="rows">
           @for (doctor of list(); track doctor.id) {
@@ -76,9 +77,6 @@ interface Draft {
         </ul>
         @if (failed(); as message) {
           <p class="notice" role="alert">{{ message }}</p>
-        }
-        @if (session.accountId) {
-          <p class="meta">Doctors are kept in this browser only, not with your account.</p>
         }
         <p class="status" role="status">{{ status() }}</p>
         <button type="button" id="new-doctor" class="pill-action" (click)="open({})">New doctor</button>
@@ -147,9 +145,9 @@ interface Draft {
   `,
 })
 export class Doctors {
-  protected readonly session = inject(AccountData).session();
+  private readonly session = inject(AccountData).session();
   protected readonly contacts = this.session.contacts;
-  private readonly focus = laterFocus();
+  protected readonly focus = laterFocus();
 
   protected readonly list = computed(() => [...this.contacts.items()].sort((a, b) => a.name.localeCompare(b.name)));
 

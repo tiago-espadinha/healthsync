@@ -6,6 +6,7 @@ import { Clock } from '../data/clock';
 import { dateOf } from '../data/days';
 import { dateText, dayText } from '../readings/format';
 import { laterFocus } from '../shell/focus';
+import { Unread } from '../shell/unread';
 import { byUrgency, checkupStatus, doneDay, intervalText, type CheckupStatus } from './checkup';
 import { CheckupForm } from './checkup-form';
 
@@ -26,12 +27,12 @@ function statusText(status: CheckupStatus, thisYear: number): string {
 @Component({
   selector: 'hs-checkups',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CheckupForm, RouterLink],
+  imports: [CheckupForm, RouterLink, Unread],
   template: `
     <section class="block" aria-labelledby="checkups">
       <h2 id="checkups" class="block-label" tabindex="-1">Checkups that come round</h2>
-      @if (checkups.error(); as error) {
-        <p class="notice" role="alert">{{ error }}</p>
+      @if (checkups.error() || checkups.loading()) {
+        <hs-unread label="Checkups" [source]="checkups" (loaded)="focus('checkups')" />
       } @else {
         @if (appointments.error()) {
           <p class="meta">Appointments could not be loaded, so bookings may be missing here.</p>
@@ -108,9 +109,6 @@ function statusText(status: CheckupStatus, thisYear: number): string {
         @if (failed(); as message) {
           <p class="notice" role="alert">{{ message }}</p>
         }
-        @if (session.accountId) {
-          <p class="meta">Checkups are kept in this browser only, not with your account.</p>
-        }
         <p class="status" role="status">{{ status() }}</p>
         <button type="button" id="new-checkup" class="pill-action" (click)="open({})">New checkup</button>
       }
@@ -175,11 +173,11 @@ function statusText(status: CheckupStatus, thisYear: number): string {
   `,
 })
 export class Checkups {
-  protected readonly session = inject(AccountData).session();
+  private readonly session = inject(AccountData).session();
   protected readonly checkups = this.session.checkups;
   protected readonly appointments = this.session.appointments;
   private readonly clock = inject(Clock);
-  private readonly focus = laterFocus();
+  protected readonly focus = laterFocus();
 
   /** Whether the bookings can be looked up. */
   protected readonly known = computed(() => !this.appointments.loading() && !this.appointments.error());

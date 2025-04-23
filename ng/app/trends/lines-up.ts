@@ -76,7 +76,7 @@ export class LinesUp {
 
   protected readonly visitsKnown = computed(() => {
     const { appointments, visits } = this.session();
-    return !appointments.error() && !appointments.loading() && !visits.error();
+    return ![appointments, visits].some((source) => source.error() || source.loading());
   });
   protected readonly visit = computed(() => nextVisit(this.session().appointments.items(), this.now()));
   protected readonly doctor = computed(() => {

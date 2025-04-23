@@ -7,6 +7,7 @@ import { DATA_API } from '../data/account-data';
 import { AUTH_CLIENT } from '../data/auth';
 import type { DataApi } from '../data/collections';
 import { authResult, deferred, fakeAuth } from '../data/fake-auth';
+import { emptyAccount } from '../data/fake-data';
 
 const EMAIL = 'a@example.test';
 
@@ -29,8 +30,7 @@ async function settle() {
 }
 
 async function open(client: unknown = fake.asClient, path = '/sign-in') {
-  const none = async () => [];
-  const api = { fetchHealthRecords: async () => serverRecords, fetchAppointments: none, fetchMedications: none };
+  const api = { ...emptyAccount(), fetchHealthRecords: async () => serverRecords };
   TestBed.configureTestingModule({
     providers: [
       provideRouter(routes),

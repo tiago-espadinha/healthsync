@@ -35,13 +35,13 @@ export class AccountSession implements Scope {
     this.healthRecords = new HealthRecords(this, api, server);
     this.appointments = new Appointments(this, api, server);
     this.medications = new Medications(this, api, server);
-    this.symptoms = new Symptoms(this);
-    this.contacts = new Contacts(this);
-    this.visits = new Visits(this);
-    this.routines = new Routines(this);
-    this.targets = new Targets(this);
-    this.emergencyCard = new EmergencyCards(this);
-    this.checkups = new Checkups(this);
+    this.symptoms = new Symptoms(this, api, server);
+    this.contacts = new Contacts(this, api, server);
+    this.visits = new Visits(this, api, server);
+    this.routines = new Routines(this, api, server);
+    this.targets = new Targets(this, api, server);
+    this.emergencyCard = new EmergencyCards(this, api, server);
+    this.checkups = new Checkups(this, api, server);
   }
 
   isCurrent(): boolean {
@@ -49,9 +49,7 @@ export class AccountSession implements Scope {
   }
 
   load(): void {
-    void this.healthRecords.load();
-    void this.appointments.load();
-    void this.medications.load();
+    for (const collection of this.collections()) void collection.load();
   }
 
   /** Deletes an appointment on every date, with the notes for its visits. */
@@ -67,9 +65,12 @@ export class AccountSession implements Scope {
 
   /** Follows a change another tab made to local storage. */
   refresh(changedKey: string | null): void {
+    for (const collection of this.collections()) collection.refresh(changedKey);
+  }
+
+  private collections() {
     const { healthRecords, appointments, medications, symptoms, contacts, visits, routines, targets, emergencyCard, checkups } = this;
-    const all = [healthRecords, appointments, medications, symptoms, contacts, visits, routines, targets, emergencyCard, checkups];
-    for (const collection of all) collection.refresh(changedKey);
+    return [healthRecords, appointments, medications, symptoms, contacts, visits, routines, targets, emergencyCard, checkups];
   }
 }
 

@@ -3,6 +3,7 @@ import type { HealthRecord, RoutineMetric } from '../../../src/types';
 import type { Targets } from '../data/collections';
 import { ROUTINE_METRICS } from '../data/routines';
 import { LABELS } from '../readings/format';
+import { Unread } from '../shell/unread';
 import { TargetForm } from './target-form';
 import { targetNote, targetText } from './trend';
 
@@ -10,10 +11,10 @@ import { targetNote, targetText } from './trend';
 @Component({
   selector: 'hs-targets',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TargetForm],
+  imports: [TargetForm, Unread],
   template: `
-    @if (targets().error(); as error) {
-      <p class="notice" role="alert">{{ error }}</p>
+    @if (targets().error() || targets().loading()) {
+      <hs-unread label="Your targets" [source]="targets()" (loaded)="focus('target-' + rows()[0].metric)" />
     } @else {
       <ul class="rows">
         @for (row of rows(); track row.metric) {
@@ -54,9 +55,6 @@ import { targetNote, targetText } from './trend';
     @if (records().length === 0) {
       <p class="meta">Log readings to compare them with a target.</p>
     }
-    @if (onServer()) {
-      <p class="meta">Targets are kept in this browser only, not with your account.</p>
-    }
   `,
   styles: `
     :host {
@@ -84,7 +82,6 @@ export class TargetList {
   readonly targets = input.required<Targets>();
   readonly records = input.required<readonly HealthRecord[]>();
   readonly today = input.required<string>();
-  readonly onServer = input(false);
 
   protected readonly rows = computed(() =>
     ROUTINE_METRICS.map((metric) => {
@@ -115,6 +112,10 @@ export class TargetList {
   protected close(metric: RoutineMetric, message?: string): void {
     this.editing.set(null);
     this.status.set(message ? [{ text: message }] : []);
-    afterNextRender({ write: () => document.getElementById(`target-${metric}`)?.focus() }, { injector: this.injector });
+    this.focus(`target-${metric}`);
+  }
+
+  protected focus(id: string): void {
+    afterNextRender({ write: () => document.getElementById(id)?.focus() }, { injector: this.injector });
   }
 }

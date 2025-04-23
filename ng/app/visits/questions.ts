@@ -49,9 +49,6 @@ import type { Visit } from './visit';
       <p class="notice" role="alert">{{ failed() }}</p>
     }
     <p class="meta" role="status">{{ count() }}</p>
-    @if (session().accountId) {
-      <p class="meta">Questions and visit notes are kept in this browser, not in your account.</p>
-    }
   `,
   styles: `
     :host {
@@ -130,8 +127,10 @@ export class Questions {
       await this.session().visits.addQuestion(this.visit(), text);
     } catch (error) {
       console.error(error);
-      input.value = text;
-      this.failed.set('Could not save the question. Try again.');
+      // The next question may be half typed by now.
+      const isFree = input.value === '';
+      if (isFree) input.value = text;
+      this.failed.set(isFree ? 'Could not save the question. Try again.' : `Could not save this question: ${text}`);
     }
   }
 
@@ -141,7 +140,7 @@ export class Questions {
     const index = this.questions().findIndex((question) => question.id === id);
     this.failed.set('');
     try {
-      await this.session().visits.removeQuestion(this.visit(), id);
+      await this.session().visits.removeQuestion(id);
     } catch (error) {
       console.error(error);
       this.failed.set('Could not remove the question. Try again.');

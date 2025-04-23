@@ -76,8 +76,8 @@
 
   <section class="block block-subtle" aria-labelledby="your-routines">
     <h2 id="your-routines" class="block-label" tabindex="-1">Your routines</h2>
-    @if (routines.error(); as error) {
-      <p class="notice" role="alert">{{ error }}</p>
+    @if (routines.error() || routines.loading()) {
+      <hs-unread label="Your routines" [source]="routines" (loaded)="focus('your-routines')" />
     } @else {
       <ul class="rows">
         @for (routine of list(); track routine.id) {
@@ -130,8 +130,5 @@
         <span>{{ message.text }}</span>
       }
     </p>
-    @if (records.onServer) {
-      <p class="meta">Routines are kept in this browser only, not with your account.</p>
-    }
   </section>
 </div>

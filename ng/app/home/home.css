@@ -236,11 +236,6 @@ polyline {
     flex-basis: 100%;
   }
 
-  /* The same size as the headings of the blocks around it. */
-  .routines h2 {
-    font-size: var(--text-body);
-  }
-
   /* Next appointment and sleep share a row, except on the narrowest screens. */
   .row > .tall:not(.weight) {
     flex: 1 1 150px;

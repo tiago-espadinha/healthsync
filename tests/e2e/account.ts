@@ -1,15 +1,55 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
 import { ACCOUNTS_URL, SUPABASE_URL } from './app.ts';
 
 export const ACCOUNT = { email: 'person@example.test', password: 'correct-password' };
 
-/** Answers for the Supabase project that `ACCOUNTS_URL` is built with. Every table is empty. */
-export async function stubAccount(page: Page) {
+type Row = Record<string, unknown>;
+/** The rows of each table, which two devices can share. */
+export type Tables = Map<string, Row[]>;
+
+/**
+ * Answers a request to one table and remembers what it changed. Knows only what the app sends:
+ * `eq` and `gt` filters, one row per write, and the questions inside a visit.
+ * A deletion leaves the rows of other tables alone, unlike in the database.
+ */
+function answerRest(request: Request, tables: Tables): { rows: Row[]; count: number } {
+  const url = new URL(request.url());
+  const table = url.pathname.split('/').at(-1)!;
+  const rows = tables.get(table) ?? [];
+  const filters = [...url.searchParams].flatMap(([column, value]) => {
+    const [, operator, operand] = /^(eq|gt)\.(.*)$/.exec(value) ?? [];
+    return operator ? [(row: Row) => (operator === 'eq' ? String(row[column]) === operand : String(row[column]) > operand)] : [];
+  });
+  const matches = (row: Row) => filters.every((filter) => filter(row));
+  const now = new Date().toISOString();
+  let found = rows.filter(matches);
+
+  if (request.method() === 'POST') {
+    const sent = request.postDataJSON() as Row;
+    const conflict = url.searchParams.get('on_conflict')?.split(',');
+    const old = conflict && rows.find((row) => conflict.every((column) => row[column] === sent[column]));
+    if (!old) rows.push({ id: crypto.randomUUID(), created_at: now, recorded_at: now, updated_at: now, ...sent });
+    else Object.assign(old, sent, { updated_at: now });
+    found = [old ?? rows.at(-1)!];
+  } else if (request.method() === 'PATCH') {
+    for (const row of found) Object.assign(row, request.postDataJSON(), { updated_at: now });
+  }
+  tables.set(table, request.method() === 'DELETE' ? rows.filter((row) => !matches(row)) : rows);
+
+  if (table === 'visits') {
+    const questions = tables.get('visit_questions') ?? [];
+    found = found.map((row) => ({ ...row, visit_questions: questions.filter(({ visit_id }) => visit_id === row.id) }));
+  }
+  return { rows: found.toSorted((a, b) => String(a.id).localeCompare(String(b.id))), count: found.length };
+}
+
+/** Answers for the Supabase project that `ACCOUNTS_URL` is built with. Every table starts empty, unless `tables` is given. */
+export async function stubAccount(page: Page, tables: Tables = new Map()) {
   const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', email: ACCOUNT.email };
   await page.route(`${SUPABASE_URL}/**`, async (route) => {
     const request = route.request();
     const { pathname } = new URL(request.url());
-    const answer = (status: number, json: unknown) =>
+    const answer = (status: number, json: unknown, count = 0) =>
       route.fulfill({
         status,
         json,
@@ -18,10 +58,15 @@ export async function stubAccount(page: Page) {
           'access-control-allow-headers': request.headers()['access-control-request-headers'] ?? '*',
           'access-control-allow-methods': '*',
           'access-control-expose-headers': 'content-range',
-          'content-range': '*/0',
+          'content-range': `*/${count}`,
         },
       });
-    if (request.method() === 'OPTIONS' || pathname.startsWith('/rest/')) return answer(200, []);
+    if (request.method() === 'OPTIONS') return answer(200, []);
+    if (pathname.startsWith('/rest/')) {
+      const { rows, count } = answerRest(request, tables);
+      const single = request.headers()['accept']?.includes('vnd.pgrst.object');
+      return answer(200, single ? rows[0] : rows, count);
+    }
     if (pathname === '/auth/v1/signup') return answer(200, user);
     if (pathname === '/auth/v1/logout') return answer(200, {});
     if (pathname !== '/auth/v1/token') return answer(404, {});

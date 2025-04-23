@@ -29,16 +29,17 @@ One class per collection in `ng/app/data/collections.ts` chooses where its data 
 | Data | Guest | Signed in |
 | --- | --- | --- |
 | Health records, appointments, medications | `localStorage` | Supabase |
-| Symptoms, doctor contacts | `localStorage` | `localStorage`, keyed by account |
-| Routines, visit notes, targets, checkups, emergency card | `localStorage` | `localStorage`, keyed by account |
+| Symptoms, doctor contacts, visit notes, routines, targets, checkups, emergency card | `localStorage` | Supabase |
+| Medication stock and the days doses were taken | `localStorage` | Not available yet |
 
 - Browser storage is not encrypted.
-- Guest records are not imported into an account.
+- Guest records are not imported into an account. Neither is what an earlier version kept in
+  this browser for an account: it stays there, unchanged, but is not shown.
 - Rows from Supabase are not written to browser storage. `src/services/databaseMappers.ts`
   turns them into the app types in `src/types.ts`.
-- Readings load in as many requests as the server's row limit needs. If one fails, the whole
-  load fails and none of its readings are shown. Appointments and medications load in one
-  request.
+- Readings, symptoms and visit notes load in as many requests as the server's row limit needs.
+  If one fails, the whole load fails and none of those rows are shown. The other lists load in
+  one request each.
 - Theme and reminder preferences are stored per browser, not per account.
 
 ## Data services
@@ -113,8 +114,8 @@ Several tabs can be open at once:
   when the time was changed. Rows cannot be edited or deleted while the form saves.
 - Deleting asks for confirmation in the row. A failed delete keeps the entry, and a
   successful one is announced and moves focus to the list.
-- Symptoms stay on the device, also for an account. Readings and symptoms fail apart: the
-  form offers only the types that can be saved, and is hidden when there are none.
+- Readings and symptoms fail apart, each with its own retry. For a guest the form offers only
+  the types that can be saved, and is hidden when there are none.
 
 ## Plan
 
@@ -150,8 +151,9 @@ Several tabs can be open at once:
   appointment, past dates too, and Plan links to it. `ng/app/visits/visit.ts` decides both.
 - The page looks back to the latest earlier visit to the same doctor name that was not
   cancelled, or 3 months without one. A past visit looks back from its own start.
-- Questions and notes belong to one date of an appointment. They stay in the browser, also
-  for an account, and are deleted with the appointment.
+- Questions and notes belong to one date of an appointment, and are deleted with it.
+- The notes of a single appointment follow it to another day. An account can therefore change
+  notes only once they have loaded, or it could start a second row for the same visit.
 - A follow-up date books an appointment in Plan, and changing the date moves it. The notes are
   saved first, so they survive a failed booking.
 - The PDF holds the readings, symptoms, current medication and questions, but not the notes
@@ -167,7 +169,8 @@ Several tabs can be open at once:
 - One reading clears one routine of its metric for that day, whatever its time.
 - The week runs from Monday to Sunday. Days before a routine was made, or before its metric
   or days last changed, are not counted as missed.
-- Home shows the routines still due, and nothing while the readings load or have failed.
+- Home shows the routines still due, and nothing while the readings load or have failed. When
+  the routines themselves could not be read, it says so.
 
 ## Sign-in
 
@@ -189,14 +192,16 @@ Several tabs can be open at once:
 
 `supabase/schema.sql` creates the tables for a new project;
 `supabase/migrations/` holds changes for an existing one. Both are applied by hand.
+It ends with the statements of the later migrations. Tables refer to an appointment or a visit
+together with its owner, because a foreign key alone skips row level security.
 `src/lib/database.types.ts` types the queries, and compile-only contract tests in
 `tests/` check them.
 
 ## Trust boundaries
 
 - **Authorization** is row level security: every table limits reads and writes to
-  `auth.uid() = user_id`. The client's own checks are not a security control. No test
-  runs these policies against a database.
+  `auth.uid() = user_id`. The client's own checks are not a security control. `npm run test:database`
+  runs the SQL files and these policies on a local Postgres (PGlite), not on a Supabase project.
 - **Configuration:** only the browser-safe anon key belongs in the client. Missing or
   malformed settings in `src/lib/supabase.ts` disable sign-in and leave guest mode working.
 - **Input:** the forms check their values, and the database constrains types,
@@ -219,4 +224,4 @@ The build gets them from `scripts/ng.mjs`, which reads them the way Vite does.
 `npm test` covers the screens, routes and data services, database mapping, the Supabase service and the lint toolchain.
 Playwright covers guest journeys, axe scans, themes and layout in a guest-only build, and signing in against an invented server. The
 [README](../README.md#checks) lists the commands and their limits. Live authentication,
-row level security and deployment are not tested.
+a real Supabase project and deployment are not tested.

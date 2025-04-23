@@ -1,11 +1,12 @@
 import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import { STORAGE_KEYS } from '../../../src/services/storage';
 import { AccountData, DATA_API } from './account-data';
 import { AUTH_CLIENT } from './auth';
 import type { DataApi } from './collections';
 import { deferred, fakeAuth } from './fake-auth';
+import { emptyAccount } from './fake-data';
 
 const flush = () => new Promise((done) => setTimeout(done));
 
@@ -20,20 +21,32 @@ const item = (id: string) => ({
   status: 'scheduled',
   takenToday: true,
   recordedAt: '2026-01-01T12:00:00Z',
+  appointmentId: 'x',
+  day: '2026-01-01',
+  questions: [{ id: 'q', text: 'Why?' }],
 });
+
+const SAVES = [
+  'createSymptom', 'updateSymptom', 'deleteSymptom',
+  'createContact', 'updateContact', 'deleteContact',
+  'createRoutine', 'updateRoutine', 'deleteRoutine',
+  'createCheckup', 'updateCheckup', 'deleteCheckup',
+  'saveTarget', 'deleteTarget', 'saveEmergencyCard',
+  'saveVisit', 'createVisitQuestion', 'deleteVisitQuestion',
+] as const;
+type Saves = Record<(typeof SAVES)[number], Mock<(...args: unknown[]) => Promise<unknown>>>;
 
 function fakeApi() {
   return {
-    fetchHealthRecords: vi.fn(async (): Promise<unknown[]> => []),
+    ...emptyAccount(),
+    ...(Object.fromEntries(SAVES.map((name) => [name, vi.fn(async () => item('saved'))])) as Saves),
     createHealthRecord: vi.fn(async (): Promise<unknown> => item('created')),
     updateHealthRecord: vi.fn(async (): Promise<unknown> => item('updated')),
     deleteHealthRecord: vi.fn(async (): Promise<void> => undefined),
-    fetchAppointments: vi.fn(async (): Promise<unknown[]> => []),
     createAppointment: vi.fn(async (): Promise<unknown> => item('created')),
     updateAppointment: vi.fn(async (): Promise<unknown> => item('updated')),
     updateAppointmentStatus: vi.fn(async (): Promise<void> => undefined),
     deleteAppointment: vi.fn(async (): Promise<void> => undefined),
-    fetchMedications: vi.fn(async (): Promise<unknown[]> => []),
     createMedication: vi.fn(async (): Promise<unknown> => item('created')),
     updateMedicationTaken: vi.fn(async (): Promise<void> => undefined),
     updateMedication: vi.fn(async (): Promise<unknown> => item('updated')),
@@ -74,6 +87,13 @@ beforeEach(() => {
   api = fakeApi();
 });
 
+const contact = { name: 'Synthetic contact', specialty: 'General', phone: '000' };
+const visit = { appointment: { id: 'x', recurrence: 'none' }, day: '2026-01-01' } as const;
+const routine = { metric: 'weight', repeat: 'daily', time: '08:00' } as const;
+const checkup = { name: 'Synthetic checkup', everyMonths: 6 };
+
+const keyOf = (name: keyof typeof STORAGE_KEYS | 'contacts') => STORAGE_KEYS[name === 'contacts' ? 'doctorContacts' : name];
+
 const resources = [
   {
     name: 'healthRecords',
@@ -93,13 +113,55 @@ const resources = [
     create: 'createMedication',
     add: (data: AccountData) => data.session().medications.add('Synthetic medication', '12:00'),
   },
+  {
+    name: 'symptoms',
+    fetch: 'fetchSymptoms',
+    create: 'createSymptom',
+    add: (data: AccountData) => data.session().symptoms.add('Synthetic symptom', 'mild'),
+  },
+  {
+    name: 'contacts',
+    fetch: 'fetchContacts',
+    create: 'createContact',
+    add: (data: AccountData) => data.session().contacts.add(contact),
+  },
+  {
+    name: 'visits',
+    fetch: 'fetchVisits',
+    create: 'saveVisit',
+    add: (data: AccountData) => data.session().visits.update(visit, { said: 'Rest' }),
+  },
+  {
+    name: 'routines',
+    fetch: 'fetchRoutines',
+    create: 'createRoutine',
+    add: (data: AccountData) => data.session().routines.add(routine),
+  },
+  {
+    name: 'targets',
+    fetch: 'fetchTargets',
+    create: 'saveTarget',
+    add: (data: AccountData) => data.session().targets.set('weight', { min: 60 }),
+  },
+  {
+    name: 'emergencyCard',
+    fetch: 'fetchEmergencyCard',
+    create: 'saveEmergencyCard',
+    add: (data: AccountData) => data.session().emergencyCard.set({ allergies: 'Penicillin' }),
+  },
+  {
+    name: 'checkups',
+    fetch: 'fetchCheckups',
+    create: 'createCheckup',
+    add: (data: AccountData) => data.session().checkups.add(checkup),
+  },
 ] as const;
 
 describe.each(resources)('$name isolation', ({ name, fetch, create, add }) => {
   const rows = (data: AccountData) => ids(data.session()[name].items());
 
   it('never returns guest or prior-account rows after a change of account', async () => {
-    seed(STORAGE_KEYS[name], 'guest');
+    seed(keyOf(name), 'guest');
     const data = setUp();
     await signIn(null);
     expect(rows(data)).toEqual(['guest']);
@@ -122,8 +184,8 @@ describe.each(resources)('$name isolation', ({ name, fetch, create, add }) => {
   });
 
   it('restores guest rows on sign-out without storing account rows', async () => {
-    seed(STORAGE_KEYS[name], 'guest');
-    const stored = localStorage.getItem(STORAGE_KEYS[name]);
+    seed(keyOf(name), 'guest');
+    const stored = localStorage.getItem(keyOf(name));
     api[fetch].mockResolvedValue([item('A')]);
     const data = setUp();
     await signIn('A');
@@ -131,7 +193,7 @@ describe.each(resources)('$name isolation', ({ name, fetch, create, add }) => {
     await signIn(null);
 
     expect(rows(data)).toEqual(['guest']);
-    expect(localStorage.getItem(STORAGE_KEYS[name])).toBe(stored);
+    expect(localStorage.getItem(keyOf(name))).toBe(stored);
     expect(localStorage.length).toBe(1);
   });
 
@@ -182,47 +244,6 @@ it('exposes and fetches nothing while auth is loading', async () => {
   expect(ids(JSON.parse(localStorage.getItem(STORAGE_KEYS.medications)!))).toEqual(['guest']);
 });
 
-const localResources = [
-  { name: 'symptoms', add: (data: AccountData) => data.session().symptoms.add('Synthetic symptom', 'mild') },
-  {
-    name: 'contacts',
-    add: (data: AccountData) =>
-      data.session().contacts.add({ name: 'Synthetic contact', specialty: 'General', phone: '000' }),
-  },
-  {
-    name: 'visits',
-    add: (data: AccountData) =>
-      data.session().visits.addQuestion({ appointment: { id: 'x', recurrence: 'none' }, day: '2026-01-01' }, 'Synthetic question'),
-  },
-] as const;
-
-describe.each(localResources)('$name isolation', ({ name, add }) => {
-  it('keeps local rows apart for guest and each account, across a restart', async () => {
-    let data = setUp();
-    const rows = () => ids(data.session()[name].items());
-    await signIn(null);
-    await add(data);
-    const [guestId] = rows();
-
-    await signIn('A');
-    expect(rows()).toEqual([]);
-    await add(data);
-    const [aId] = rows();
-    await signIn('B');
-    expect(rows()).toEqual([]);
-    await signIn('A');
-    expect(rows()).toEqual([aId]);
-
-    TestBed.resetTestingModule();
-    fake = fakeAuth();
-    data = setUp();
-    await signIn('A');
-    expect(rows()).toEqual([aId]);
-    await signIn(null);
-    expect(rows()).toEqual([guestId]);
-  });
-});
-
 const moved = { doctorName: 'Dr Synthetic', type: 'dental', date: '2026-02-01', time: '09:30', recurrence: 'monthly' } as const;
 
 const mutations = [
@@ -234,27 +255,38 @@ const mutations = [
   { api: 'deleteMedication', run: (s: Session) => () => s.medications.remove('shared') },
   { api: 'updateMedicationTaken', run: (s: Session) => () => s.medications.setTaken('shared', false) },
   { api: 'updateMedication', run: (s: Session) => () => s.medications.update('shared', { name: 'New', time: '09:00' }) },
+  { api: 'updateSymptom', run: (s: Session) => () => s.symptoms.update('shared', { name: 'Fever', severity: 'mild' }) },
+  { api: 'deleteSymptom', run: (s: Session) => () => s.symptoms.remove('shared') },
+  { api: 'updateContact', run: (s: Session) => () => s.contacts.update('shared', contact) },
+  { api: 'deleteContact', run: (s: Session) => () => s.contacts.remove('shared') },
+  { api: 'updateRoutine', run: (s: Session) => () => s.routines.update('shared', routine) },
+  { api: 'deleteRoutine', run: (s: Session) => () => s.routines.remove('shared') },
+  { api: 'updateCheckup', run: (s: Session) => () => s.checkups.markDone('shared', '2026-02-01') },
+  { api: 'deleteCheckup', run: (s: Session) => () => s.checkups.remove('shared') },
+  { api: 'deleteTarget', run: (s: Session) => () => s.targets.remove('weight') },
+  { api: 'createVisitQuestion', run: (s: Session) => () => s.visits.addQuestion(visit, 'Synthetic question') },
+  { api: 'deleteVisitQuestion', run: (s: Session) => () => s.visits.removeQuestion('q') },
 ] as const;
 
 type Session = ReturnType<AccountData['session']>;
 
 describe.each(mutations)('$api', ({ api: name, run }) => {
   it.each([['B'], ['A']])('when late, or retried from an old session, cannot change account %s', async (next) => {
-    for (const fetch of [api.fetchHealthRecords, api.fetchAppointments, api.fetchMedications]) {
-      fetch.mockResolvedValue([item('shared')]);
-    }
+    for (const { fetch } of resources) api[fetch].mockResolvedValue([item('shared')]);
     const pending = deferred<unknown>();
     api[name].mockReturnValue(pending.promise as Promise<void>);
     const data = setUp();
     await signIn('A');
     const retained = run(data.session());
     const running = retained();
+    // A question is sent after its visit is saved.
+    await flush();
 
     await signIn(null);
     await signIn(next);
     const session = data.session();
     const snapshot = () =>
-      structuredClone([session.healthRecords.items(), session.appointments.items(), session.medications.items()]);
+      structuredClone(resources.map(({ name }) => session[name].items()));
     const expected = snapshot();
     pending.resolve(item('shared'));
     await expect(running).rejects.toThrow('session changed');
@@ -287,15 +319,16 @@ describe('device storage', () => {
     expect({ ...localStorage }).toEqual(before);
   });
 
-  it("loads a signed-in user's local symptoms and contacts under their own key", async () => {
+  it('neither shows nor changes what an account left on this device', async () => {
     seed('healthsync_symptoms:account:user%2F1', 'symptom');
-    seed('healthsync_doctor_contacts:account:user%2F1', 'contact');
+    const before = { ...localStorage };
     const data = setUp();
-
     await signIn('user/1');
 
-    expect(ids(data.session().symptoms.items())).toEqual(['symptom']);
-    expect(ids(data.session().contacts.items())).toEqual(['contact']);
+    expect(data.session().symptoms.items()).toEqual([]);
+    await data.session().symptoms.add('Fever', 'mild');
+
+    expect({ ...localStorage }).toEqual(before);
   });
 
   it.each(['{bad', '{}', 'null'])('keeps unreadable data (%s) and reports it', async (raw) => {
@@ -398,7 +431,7 @@ describe('two tabs', () => {
     ['medications', (s: Session) => s.medications.setTaken('gone', true)],
     ['medications', (s: Session) => s.medications.update('gone', { name: 'New', time: '09:00' })],
     ['symptoms', (s: Session) => s.symptoms.update('gone', { name: 'Fever', severity: 'mild', notes: undefined })],
-    ['doctorContacts', (s: Session) => s.contacts.update('gone', { phone: '1' })],
+    ['doctorContacts', (s: Session) => s.contacts.update('gone', contact)],
   ] as const)('rejects an edit in %s of a row the other deleted, and does not bring it back', async (key, edit) => {
     seed(STORAGE_KEYS[key], 'gone', 'kept');
     const [first] = openTwo({ guestOnly: true });
@@ -440,27 +473,27 @@ describe('two tabs', () => {
     expect(ids(medications.items())).toEqual(['repaired']);
   });
 
-  it('follows only the rows of the current account that are kept on the device', async () => {
-    const own = `${STORAGE_KEYS.symptoms}:account:A`;
-    api.fetchMedications.mockResolvedValue([item('server')]);
+  it('follows the rows of a guest only, not those of an account', async () => {
+    api.fetchSymptoms.mockResolvedValue([item('server')]);
     const [first] = openTwo();
     seed(STORAGE_KEYS.symptoms, 'guest');
     announce(STORAGE_KEYS.symptoms);
+    // Not known yet who it is.
     expect(first.session().symptoms.items()).toEqual([]);
 
     await signIn('A');
-    const { medications, symptoms } = first.session();
-    seed(own, 'own');
-    seed(STORAGE_KEYS.medications, 'guest');
+    seed(`${STORAGE_KEYS.symptoms}:account:A`, 'old');
     announce(STORAGE_KEYS.symptoms);
-    announce(`${STORAGE_KEYS.symptoms}:account:B`);
-    announce(own, sessionStorage);
-    expect(symptoms.items()).toEqual([]);
+    announce(`${STORAGE_KEYS.symptoms}:account:A`);
+    announce(null);
+    expect(ids(first.session().symptoms.items())).toEqual(['server']);
 
-    announce(own);
-    announce(STORAGE_KEYS.medications);
-    expect(ids(symptoms.items())).toEqual(['own']);
-    expect(ids(medications.items())).toEqual(['server']);
+    await signIn(null);
+    seed(STORAGE_KEYS.symptoms, 'changed');
+    announce(STORAGE_KEYS.symptoms, sessionStorage);
+    expect(ids(first.session().symptoms.items())).toEqual(['guest']);
+    announce(STORAGE_KEYS.symptoms);
+    expect(ids(first.session().symptoms.items())).toEqual(['changed']);
   });
 
   it('empties every list when storage is cleared', () => {
@@ -529,6 +562,89 @@ describe('server collections', () => {
     await settle();
 
     expect(ids(medications.items())).toEqual(['old', 'created']);
+  });
+});
+
+/** One edit and one deletion for each list, with what they send. */
+const accountChanges = [
+  ['symptoms', 'fetchSymptoms', 'updateSymptom', ['a', { name: 'Fever', severity: 'mild' }], (s: Session) => s.symptoms.update('a', { name: 'Fever', severity: 'mild' }), 'deleteSymptom', ['a'], (s: Session) => s.symptoms.remove('a')],
+  ['contacts', 'fetchContacts', 'updateContact', ['a', contact], (s: Session) => s.contacts.update('a', contact), 'deleteContact', ['a'], (s: Session) => s.contacts.remove('a')],
+  ['routines', 'fetchRoutines', 'updateRoutine', ['a', expect.objectContaining(routine)], (s: Session) => s.routines.update('a', routine), 'deleteRoutine', ['a'], (s: Session) => s.routines.remove('a')],
+  ['checkups', 'fetchCheckups', 'updateCheckup', ['a', { lastDone: '2026-02-01', appointmentId: undefined }], (s: Session) => s.checkups.markDone('a', '2026-02-01'), 'deleteCheckup', ['a'], (s: Session) => s.checkups.remove('a')],
+] as const;
+
+describe.each(accountChanges)('%s of an account', (name, fetch, edit, edited, runEdit, remove, removed, runRemove) => {
+  it('sends an edit and a deletion, and shows what the server stored', async () => {
+    api[fetch].mockResolvedValue([item('a'), item('b')]);
+    api[edit].mockResolvedValue({ ...item('a'), name: 'Stored' });
+    const data = setUp();
+    await signIn('A');
+    const session = data.session();
+
+    await runEdit(session);
+    expect(api[edit].mock.calls).toEqual([edited]);
+    expect(session[name].items()).toMatchObject([{ id: 'a', name: 'Stored' }, { id: 'b', name: 'Synthetic' }]);
+
+    await runRemove(session);
+    expect(api[remove].mock.calls).toEqual([removed]);
+    expect(ids(session[name].items())).toEqual(['b']);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('changes nothing when the server refuses', async () => {
+    api[fetch].mockResolvedValue([item('a')]);
+    api[edit].mockRejectedValue(new Error('denied'));
+    api[remove].mockRejectedValue(new Error('denied'));
+    const data = setUp();
+    await signIn('A');
+    const session = data.session();
+    const before = session[name].items();
+
+    await expect(runEdit(session)).rejects.toThrow('denied');
+    await expect(runRemove(session)).rejects.toThrow('denied');
+
+    expect(session[name].items()).toBe(before);
+    expect(localStorage.length).toBe(0);
+  });
+});
+
+describe('the target and the card of an account', () => {
+  it('replace the one there is, with what the server stored', async () => {
+    api.fetchTargets.mockResolvedValue([{ id: 'weight', min: 50 }]);
+    api.saveTarget.mockResolvedValue({ id: 'weight', min: 60 });
+    api.fetchEmergencyCard.mockResolvedValue([{ id: 'card', allergies: 'Old' }]);
+    api.saveEmergencyCard.mockResolvedValue({ id: 'card', allergies: undefined, conditions: 'Asthma' });
+    const data = setUp();
+    await signIn('A');
+    const { targets, emergencyCard } = data.session();
+
+    await targets.set('weight', { min: 60 });
+    await emergencyCard.set({ allergies: undefined });
+
+    expect(api.saveTarget.mock.calls).toEqual([['A', 'weight', { min: 60 }]]);
+    expect(targets.items()).toEqual([{ id: 'weight', min: 60 }]);
+    expect(api.saveEmergencyCard.mock.calls).toEqual([['A', { allergies: undefined }]]);
+    expect(emergencyCard.items()).toMatchObject([{ id: 'card', allergies: undefined, conditions: 'Asthma' }]);
+
+    await targets.remove('weight');
+    expect(api.deleteTarget.mock.calls).toEqual([['A', 'weight']]);
+    expect(targets.items()).toEqual([]);
+  });
+
+  it('stay as they are when the server refuses', async () => {
+    api.fetchTargets.mockResolvedValue([{ id: 'weight', min: 50 }]);
+    api.fetchEmergencyCard.mockResolvedValue([{ id: 'card', allergies: 'Old' }]);
+    for (const save of ['saveTarget', 'deleteTarget', 'saveEmergencyCard'] as const) api[save].mockRejectedValue(new Error('denied'));
+    const data = setUp();
+    await signIn('A');
+    const { targets, emergencyCard } = data.session();
+
+    await expect(targets.set('weight', { min: 60 })).rejects.toThrow('denied');
+    await expect(targets.remove('weight')).rejects.toThrow('denied');
+    await expect(emergencyCard.set({ allergies: 'New' })).rejects.toThrow('denied');
+
+    expect(targets.items()).toEqual([{ id: 'weight', min: 50 }]);
+    expect(emergencyCard.items()).toEqual([{ id: 'card', allergies: 'Old' }]);
   });
 });
 
@@ -719,17 +835,22 @@ describe('medication edits and ticks', () => {
 });
 
 describe('routines', () => {
-  const details = { metric: 'weight', repeat: 'daily', time: '08:00' } as const;
+  afterEach(() => vi.useRealTimers());
 
-  it('keeps those of each account apart in this browser', async () => {
-    const data = setUp();
-    await signIn('a');
-    await data.session().routines.add(details);
-    expect(localStorage.getItem(`${STORAGE_KEYS.routines}:account:a`)).toContain('weight');
-    expect(localStorage.getItem(STORAGE_KEYS.routines)).toBeNull();
+  it('start again from today when the days change, but not when the time does', async () => {
+    // Already the next day in UTC, as these tests run on New York time.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 0, 10, 23, 30) });
+    api.fetchRoutines.mockResolvedValue([{ ...routine, id: 'r' }]);
+    api.updateRoutine.mockImplementation(async (id, change) => ({ ...(change as object), id }));
+    const account = setUp();
+    await signIn('A');
+    const { routines } = account.session();
 
-    await signIn('b');
-    expect(data.session().routines.items()).toEqual([]);
+    await routines.update('r', { ...routine, time: '09:00' });
+    expect(api.updateRoutine).toHaveBeenLastCalledWith('r', { ...routine, time: '09:00' });
+    await routines.update('r', { ...routine, repeat: 'weekdays' });
+
+    expect(api.updateRoutine).toHaveBeenLastCalledWith('r', { ...routine, repeat: 'weekdays', scheduledFrom: '2026-01-10' });
   });
 
   it('leaves unreadable data alone', async () => {
@@ -737,7 +858,7 @@ describe('routines', () => {
     const data = setUp({ guestOnly: true });
     await settle();
     expect(data.session().routines.canSave).toBe(false);
-    await expect(data.session().routines.add(details)).rejects.toThrow();
+    await expect(data.session().routines.add(routine)).rejects.toThrow();
     expect(localStorage.getItem(STORAGE_KEYS.routines)).toBe('{broken');
   });
 });
@@ -754,15 +875,5 @@ describe('emergency card', () => {
 
     expect(stored()).toEqual([expect.objectContaining({ id: 'card', allergies: 'Penicillin', createdAt: made.createdAt })]);
     expect(stored()[0]).not.toHaveProperty('conditions');
-  });
-
-  it('keeps the card of each account apart from the guest one', async () => {
-    const data = setUp();
-    await signIn(null);
-    await data.session().emergencyCard.set({ allergies: 'Guest only' });
-
-    await signIn('a');
-
-    expect(data.session().emergencyCard.items()).toEqual([]);
   });
 });
