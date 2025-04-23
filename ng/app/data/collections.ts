@@ -1,3 +1,4 @@
+import type { importDeviceRows } from '../../../src/services/importService';
 import type * as api from '../../../src/services/supabaseService';
 import type {
   CardDetails,
@@ -30,7 +31,7 @@ import { Collection, DeletedElsewhereError, type Scope } from './collection';
 import { dayOf } from './days';
 import { doseDay, takenDays, withEdit, withRefill, withTaken, type MedicationEdit } from './doses';
 
-export type DataApi = typeof api;
+export type DataApi = typeof api & { importDeviceRows: typeof importDeviceRows };
 export type { CardDetails, CheckupDetails, ContactDetails, TargetValues, VisitChange };
 
 const UNITS: Record<MetricType, string> = {

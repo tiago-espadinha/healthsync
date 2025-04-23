@@ -1,12 +1,14 @@
 import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, untracked } from '@angular/core';
+import { importDeviceRows } from '../../../src/services/importService';
 import * as supabaseService from '../../../src/services/supabaseService';
 import { Auth, type Identity } from './auth';
 import type { Scope } from './collection';
 import { Appointments, Checkups, Contacts, EmergencyCards, HealthRecords, Medications, Routines, Symptoms, Targets, Visits, type DataApi } from './collections';
+import { DeviceImport } from './device-import';
 
 export const DATA_API = new InjectionToken<DataApi>('DATA_API', {
   providedIn: 'root',
-  factory: () => supabaseService,
+  factory: () => ({ ...supabaseService, importDeviceRows }),
 });
 
 /** Everything one identity can see. A change of identity replaces the whole object. */
@@ -23,6 +25,8 @@ export class AccountSession implements Scope {
   readonly targets: Targets;
   readonly emergencyCard: EmergencyCards;
   readonly checkups: Checkups;
+  /** Only for an account; a guest's entries have nowhere to go. */
+  readonly deviceImport?: DeviceImport;
 
   constructor(
     readonly identity: Identity,
@@ -42,6 +46,7 @@ export class AccountSession implements Scope {
     this.targets = new Targets(this, api, server);
     this.emergencyCard = new EmergencyCards(this, api, server);
     this.checkups = new Checkups(this, api, server);
+    if (this.accountId !== undefined) this.deviceImport = new DeviceImport(this, this.accountId, api, () => this.load());
   }
 
   isCurrent(): boolean {
@@ -66,6 +71,7 @@ export class AccountSession implements Scope {
   /** Follows a change another tab made to local storage. */
   refresh(changedKey: string | null): void {
     for (const collection of this.collections()) collection.refresh(changedKey);
+    this.deviceImport?.refresh();
   }
 
   private collections() {
