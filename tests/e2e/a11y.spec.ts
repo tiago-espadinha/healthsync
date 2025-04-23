@@ -178,7 +178,7 @@ for (const theme of ['light', 'dark'] as const) {
     const stamp = { created_at: '2025-01-10T08:00:00Z', updated_at: '2025-01-15T08:05:00Z' };
     const rows = [
       { id: 'm1', name: 'Vitamin D', dosage: '1000 IU', time: '08:00:00', taken_today: true, pill_count: 9, full_count: 60, ...stamp },
-      { id: 'm2', name: 'Magnesium', dosage: null, time: '21:00:00', taken_today: false, ...stamp },
+      { id: 'm2', name: 'Magnesium', dosage: null, time: '21:00:00', taken_today: false, pill_count: null, full_count: null, ...stamp },
     ];
     await page.route(/\/rest\/v1\/(medications|rpc)\b/, async (route) => {
       await waiting;
@@ -348,7 +348,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: /^Retry (Since|The)/ }).click();
     // The doses are in the same block, with their own retry.
     await check('doses-not-loaded');
-    await page.getByRole('button', { name: 'Retry Medications' }).click();
+    await page.getByRole('button', { name: 'Retry Doses' }).click();
     await expect(page.getByText('None recorded.')).toBeVisible();
     await expect(page.getByText('kept in this browser')).toHaveCount(0);
     await check('account');

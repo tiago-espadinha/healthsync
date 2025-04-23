@@ -46,9 +46,14 @@ function answerRest(request: Request, tables: Tables): { rows: Row[]; count: num
 /** Changes a medication like the two functions of the database, without the ticks from before `dose_days`. */
 function answerFunction(name: string, sent: Row, tables: Tables): Row {
   const medication = tables.get('medications')!.find(({ id }) => id === sent.medication)!;
-  if (name === 'edit_medication') return Object.assign(medication, sent.changes);
-
   const days = tables.get('dose_days') ?? [];
+  if (name === 'edit_medication') {
+    const changes = sent.changes as Row;
+    // A new count already includes the earlier ticks.
+    if ('pill_count' in changes) for (const day of days) if (day.medication_id === medication.id) day.pill = false;
+    return Object.assign(medication, changes);
+  }
+
   const isDose = (row: Row) => row.medication_id === medication.id && row.day === sent.dose_day;
   const old = days.find(isDose);
   const count = medication.pill_count as number | null;

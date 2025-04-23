@@ -269,9 +269,22 @@ describe('since the last visit', () => {
     expect(tile('Weight')).toBe('Weight None logged.');
 
     api.fetchMedications.mockResolvedValue([{ id: 'm', name: 'Magnesium', time: '08:00', takenDays, ...STAMP }]);
-    await press('Retry Medications');
+    await press('Retry Doses');
     expect(tile('Doses')).toBe('Doses taken 50% 1 missed.');
     expect(document.activeElement?.textContent).toBe('The last 3 months');
+  });
+
+  it('leaves the focus where someone is typing when a retry ends', async () => {
+    const retry = deferred<unknown[]>();
+    api.fetchAppointments.mockResolvedValue([next]);
+    api.fetchMedications.mockRejectedValueOnce(new Error('offline')).mockReturnValueOnce(retry.promise);
+    await openSignedIn();
+    await press('Retry Doses');
+    control('question').focus();
+    retry.resolve([]);
+    await settle();
+    expect(tile('Doses')).toBe('Doses taken None recorded.');
+    expect(document.activeElement).toBe(control('question'));
   });
 });
 

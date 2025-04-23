@@ -67,7 +67,7 @@ function sleepTile(sleep: Stats['sleep']): Tile {
         <li class="block-yellow">
           <p class="label">Doses taken</p>
           @if (session().medications.error() || session().medications.loading()) {
-            <hs-unread label="Medications" [source]="session().medications" (loaded)="topic.focus()" />
+            <hs-unread label="Doses" [source]="session().medications" (loaded)="topic.focus()" />
           } @else {
             @if (doses(); as doses) {
               <p class="value">{{ doses.percent }}%</p>

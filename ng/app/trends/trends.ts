@@ -96,6 +96,12 @@ export class Trends {
 
   protected readonly dosesUnread = computed(() => this.medications.loading() || this.medications.error() !== null);
   protected readonly words = computed(() =>
-    plainWords(this.records.items(), this.session.targets.items(), this.medications.items(), this.clock.now()),
+    plainWords(
+      this.records.items(),
+      this.session.targets.items(),
+      // One added after a failed load is there without the others.
+      this.dosesUnread() ? [] : this.medications.items(),
+      this.clock.now(),
+    ),
   );
 }

@@ -40,8 +40,9 @@ export class Topic {
   readonly bars = input<readonly number[]>([]);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
-  /** For content that was read again, whose Retry is gone. */
+  /** For content that was read again, whose Retry is gone. Does nothing when the visitor has gone on to type somewhere. */
   focus(): void {
+    if (document.activeElement?.matches('input, select, textarea')) return;
     this.heading().nativeElement.focus();
   }
 }

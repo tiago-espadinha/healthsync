@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 import { STORAGE_KEYS } from '../../../src/services/storage';
 import { App } from '../app';
 import { routes } from '../app.routes';
-import { DATA_API } from '../data/account-data';
+import { AccountData, DATA_API } from '../data/account-data';
 import { AUTH_CLIENT } from '../data/auth';
 import type { DataApi } from '../data/collections';
 import { deferred, fakeAuth } from '../data/fake-auth';
@@ -31,6 +31,7 @@ let page: HTMLElement;
 
 const fakeApi = () => ({
   ...emptyAccount(),
+  createMedication: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 });
 
 async function settle() {
@@ -241,6 +242,10 @@ describe('Trends', () => {
     pending.reject(new Error('offline'));
     await settle();
     expect(words()).toContain('Medications: Could not load your data.');
+    api.createMedication.mockResolvedValue({ id: 'new', name: 'Iron', time: '08:00', ...stamp });
+    await TestBed.inject(AccountData).session().medications.add('Iron', '08:00');
+    await settle();
+    expect(words()).not.toContain('missed');
     expect(words()).not.toContain('Nothing logged');
 
     api.fetchMedications.mockResolvedValue([{ id: 'm', name: 'Magnesium', time: '08:00', createdAt: at(20), updatedAt: at(20) }]);
