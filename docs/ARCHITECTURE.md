@@ -33,14 +33,32 @@ One class per collection in `ng/app/data/collections.ts` chooses where its data 
 | Medication stock and the days doses were taken | `localStorage` | Supabase |
 
 - Browser storage is not encrypted.
-- Guest records are not imported into an account. Neither is what an earlier version kept in
-  this browser for an account: it stays there, unchanged, but is not shown.
+- Guest records, and what an earlier version kept in this browser for an account, are shown to
+  that account only after it [imports](#import) them.
 - Rows from Supabase are not written to browser storage. `src/services/databaseMappers.ts`
   turns them into the app types in `src/types.ts`.
 - Readings, symptoms, visit notes and the days doses were taken load in as many requests as the server's row limit needs.
   If one fails, the whole load fails and none of those rows are shown. The other lists load in
   one request each.
 - Theme and reminder preferences are stored per browser, not per account.
+
+## Import
+
+`ng/app/data/device-import.ts` moves what this browser holds for guests and for the account itself
+to the account, when the visitor accepts the offer on Home. `src/services/importService.ts` sends it.
+
+- An id in the account is a hash of the account, the owner on the device and the id there, so
+  another attempt finds the rows of the one before. A row changed on the device since then
+  replaces its copy, unless that was changed later in the account. An entry deleted in the account
+  between two attempts comes back.
+- The account's targets, and the fields filled in on its card and visit notes, win. Of two
+  sources on the device, what was kept for the account goes first.
+- A link to an appointment that no longer exists is dropped, and so are notes for one.
+- The upload is many requests, not one transaction. The browser's copy is removed only when all
+  of them succeeded, the account is still the same and no other tab changed an entry meanwhile.
+  Otherwise all of it stays, and Home offers another try, also after a reload.
+- Unreadable data stops the import before anything is sent.
+- "Not now" lasts until the app is opened again or the account changes.
 
 ## Data services
 
@@ -189,8 +207,7 @@ Several tabs can be open at once:
   turned off in Supabase, a known address is refused openly.
 - `Auth` turns outages and unexpected failures into plain messages. Other messages, such as
   a wrong password, come from Supabase unchanged.
-- Without Supabase settings the page explains that and offers guest entry. Guest entries
-  are not moved to an account.
+- Without Supabase settings the page explains that and offers guest entry.
 - Browser tests use a separate build with an invented Supabase address and answer its
   requests themselves. Nothing here has run against a real project yet.
 
@@ -228,6 +245,6 @@ The build gets them from `scripts/ng.mjs`, which reads them the way Vite does.
 ## Testing
 
 `npm test` covers the screens, routes and data services, database mapping, the Supabase service and the lint toolchain.
-Playwright covers guest journeys, axe scans, themes and layout in a guest-only build, and signing in against an invented server. The
+Playwright covers guest journeys, axe scans, themes and layout in a guest-only build, and signing in and importing against an invented server. The
 [README](../README.md#checks) lists the commands and their limits. Live authentication,
 a real Supabase project and deployment are not tested.
