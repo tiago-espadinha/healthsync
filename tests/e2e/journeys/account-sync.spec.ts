@@ -25,7 +25,7 @@ async function send(page: Page, form: string, values: Record<string, string>) {
 
 /** Everything in browser storage except the session and the choices of this device. */
 const kept = (page: Page) =>
-  page.evaluate(() => Object.keys({ ...localStorage, ...sessionStorage }).filter((key) => /account:|symptom|contact|visit|routine|target|card|checkup/.test(key)));
+  page.evaluate(() => Object.keys({ ...localStorage, ...sessionStorage }).filter((key) => /account:|symptom|contact|visit|routine|target|card|checkup|medication/.test(key)));
 
 test('what an account adds is on its other device, and not in the browser', async ({ page, browser }) => {
   const tables: Tables = new Map([['appointments', [appointment]]]);
@@ -80,6 +80,49 @@ test('what an account adds is on its other device, and not in the browser', asyn
   await expect(main).toContainText('Is the dose right?');
   await expect(other.locator('hs-after-visit [name="said"]')).toHaveValue('Rest');
   await other.context().close();
+});
+
+test('the pills and the doses taken follow the account', async ({ page, browser }) => {
+  const tables: Tables = new Map();
+  await start(page, tables);
+  await page.goto(`${ACCOUNTS_URL}/meds`);
+  await page.getByRole('button', { name: 'New medication' }).click();
+  await send(page, 'hs-medication-form', { name: 'Iron', time: '08:00', pillCount: '12' });
+  await expect(page.getByText('Medication added.')).toBeVisible();
+  await page.locator('hs-doses').getByRole('checkbox').check();
+  const schedule = page.getByRole('region', { name: 'Schedule and stock' });
+  await expect(schedule).toContainText('11 left');
+
+  const other = await (await browser.newContext()).newPage();
+  await start(other, tables);
+  await other.goto(`${ACCOUNTS_URL}/meds`);
+  const week = other.getByRole('region', { name: 'This week' });
+  await expect(week.getByRole('img')).toHaveAttribute('aria-label', /^Iron: taken/);
+  const box = other.locator('hs-doses').getByRole('checkbox');
+  await expect(box).toBeChecked();
+  await box.uncheck();
+  await expect(other.getByRole('region', { name: 'Schedule and stock' })).toContainText('12 left');
+  await box.check();
+  await expect(other.getByRole('region', { name: 'Schedule and stock' })).toContainText('11 left');
+
+  await other.goto(`${ACCOUNTS_URL}/care`);
+  await other.getByRole('button', { name: 'Mark as refilled' }).click();
+  await send(other, 'hs-refill-form', { count: '60' });
+  await expect(other.getByText('Iron refilled.')).toBeVisible();
+  await other.context().close();
+
+  await page.reload();
+  await expect(schedule).toContainText('60 left');
+  await expect(page.locator('hs-doses').getByRole('checkbox')).toBeChecked();
+  expect(await kept(page)).toEqual([]);
+
+  await page.route(`${SUPABASE_URL}/rest/v1/rpc/*`, (route) =>
+    // A status that the client does not try again by itself.
+    route.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*' }, json: { message: 'refused' } }));
+  await page.locator('hs-doses').getByRole('checkbox').click();
+  await expect(page.locator('hs-doses').getByRole('alert')).toContainText('Could not save Iron');
+  await expect(page.locator('hs-doses').getByRole('checkbox')).toBeChecked();
+  await expect(schedule).toContainText('60 left');
 });
 
 test('an edit and a deletion last after a reload, and a refused save changes nothing', async ({ page }) => {

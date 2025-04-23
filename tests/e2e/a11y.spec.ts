@@ -177,10 +177,10 @@ for (const theme of ['light', 'dark'] as const) {
     let failing = true;
     const stamp = { created_at: '2025-01-10T08:00:00Z', updated_at: '2025-01-15T08:05:00Z' };
     const rows = [
-      { id: 'm1', name: 'Vitamin D', dosage: '1000 IU', time: '08:00:00', taken_today: true, ...stamp },
+      { id: 'm1', name: 'Vitamin D', dosage: '1000 IU', time: '08:00:00', taken_today: true, pill_count: 9, full_count: 60, ...stamp },
       { id: 'm2', name: 'Magnesium', dosage: null, time: '21:00:00', taken_today: false, ...stamp },
     ];
-    await page.route('**/rest/v1/medications*', async (route) => {
+    await page.route(/\/rest\/v1\/(medications|rpc)\b/, async (route) => {
       await waiting;
       // Long enough for the browser to render the disabled form.
       await new Promise((done) => setTimeout(done, 200));
@@ -192,7 +192,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     await signIn(page);
     await page.goto(`${ACCOUNTS_URL}/meds`);
-    await expect(page.getByText('Loading your medications…')).toHaveCount(2);
+    await expect(page.getByText('Loading your medications…')).toHaveCount(3);
     await check('loading');
 
     answer();
@@ -201,11 +201,10 @@ for (const theme of ['light', 'dark'] as const) {
 
     failing = false;
     await page.getByRole('button', { name: /^Retry/ }).click();
-    await expect(page.getByText('The week is not available with an account yet.')).toBeVisible();
-    await expect(page.getByText('Pill counts are not available with an account yet.')).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: /Refill warning/ })).toBeDisabled();
+    await expect(page.getByRole('img', { name: /^Vitamin D: / })).toBeVisible();
+    await expect(page.getByText('9 left, refill soon')).toBeVisible();
     await page.getByRole('button', { name: /^Edit Vitamin D/ }).click();
-    await expect(page.getByLabel('Pills left, optional')).toHaveCount(0);
+    await expect(page.getByLabel('Pills left, optional')).toHaveValue('9');
     await check('account');
 
     failing = true;
@@ -295,13 +294,13 @@ for (const theme of ['light', 'dark'] as const) {
     expect(found).toEqual([]);
   });
 
-  for (const [path, screen, retries] of [['/care', 'Care', 3], ['/routines', 'Routines', 1], ['/trends', 'Trends', 3]] as const) {
+  for (const [path, screen, retries] of [['/care', 'Care', 4], ['/routines', 'Routines', 1], ['/trends', 'Trends', 4]] as const) {
     test(`axe reports no violations while ${screen} loads for an account, and when that fails, in ${theme} mode`, async ({ page }, testInfo) => {
       await page.emulateMedia({ colorScheme: theme });
       await stubAccount(page);
       let answer = () => {};
       const waiting = new Promise<void>((done) => { answer = done; });
-      const synced = /\/rest\/v1\/(symptoms|doctor_contacts|visits|routines|targets|emergency_card|checkups)\b/;
+      const synced = /\/rest\/v1\/(symptoms|doctor_contacts|visits|routines|targets|emergency_card|checkups|medications)\b/;
       await page.route(synced, async (route) => {
         await waiting;
         // A status that the client does not try again by itself.
@@ -336,18 +335,21 @@ for (const theme of ['light', 'dark'] as const) {
     await page.route('**/rest/v1/appointments*', (route) => route.fulfill({ status: 200, headers, json: [row] }));
     let failing = true;
     // A status that the client does not try again by itself.
-    await page.route('**/rest/v1/health_records*', (route) =>
+    await page.route(/\/rest\/v1\/(health_records|medications)\b/, (route) =>
       failing ? route.fulfill({ status: 400, headers, json: { message: 'refused' } }) : route.fulfill({ status: 200, headers, json: [] }));
 
     await signIn(page);
     await page.goto(`${ACCOUNTS_URL}/visits`);
-    await expect(page.getByRole('button', { name: /^Retry/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Retry/ })).toHaveCount(2);
     await expect(page.getByRole('button', { name: 'Download summary' })).toHaveAttribute('aria-disabled', 'true');
     await check('not-loaded');
 
     failing = false;
-    await page.getByRole('button', { name: /^Retry/ }).click();
-    await expect(page.getByText('Not available with an account yet.')).toBeVisible();
+    await page.getByRole('button', { name: /^Retry (Since|The)/ }).click();
+    // The doses are in the same block, with their own retry.
+    await check('doses-not-loaded');
+    await page.getByRole('button', { name: 'Retry Medications' }).click();
+    await expect(page.getByText('None recorded.')).toBeVisible();
     await expect(page.getByText('kept in this browser')).toHaveCount(0);
     await check('account');
     expect(found).toEqual([]);
