@@ -10,6 +10,8 @@ const SERVER_APPOINTMENT = '00000000-0000-4000-8000-000000000001';
 
 let db;
 let user;
+/** Whether the client still has its session; without one it asks as nobody. */
+let signedIn;
 let requests;
 /** Decides whether the request with that number is refused, or answered with an error after it was carried out. */
 let trouble;
@@ -36,6 +38,11 @@ async function run(tx, { method, url, body, prefer }) {
       `SELECT to_jsonb(found) AS row FROM (SELECT *${questions} FROM ${table} ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}) found`,
       values,
     );
+  }
+
+  if (method === 'DELETE') {
+    const ids = params.get('medication_id').slice(4, -1).split(',');
+    return tx.query(`DELETE FROM ${table} WHERE medication_id = ANY ($1) RETURNING to_jsonb(${table}) AS row`, [ids]);
   }
 
   const rows = [body].flat();
@@ -78,6 +85,10 @@ const supabase = createClient('https://healthsync.test', 'synthetic-key', {
     },
   },
 });
+supabase.auth.getSession = async () =>
+  signedIn
+    ? { data: { session: { access_token: 'synthetic-token', user: { id: user } } }, error: null }
+    : { data: { session: null }, error: new Error('The session could not be renewed.') };
 mock.module('../src/lib/supabase.ts', { exports: { supabase } });
 const { importDeviceRows } = await import('../src/services/importService.ts');
 
@@ -139,6 +150,7 @@ beforeEach(async () => {
   await db.exec('TRUNCATE auth.users CASCADE');
   await db.query('INSERT INTO auth.users VALUES ($1), ($2)', [A, B]);
   user = A;
+  signedIn = true;
   requests = [];
   trouble = () => undefined;
 });
@@ -255,6 +267,41 @@ test('notes imported earlier can have moved to another day in the account', asyn
   await asUser(db, A, (tx) => tx.query(`UPDATE visits SET day = '2025-02-07'`));
   await importDeviceRows(A, 'guest', everything());
   assert.deepEqual((await all('visits')).map(({ day }) => day), ['2025-02-07']);
+});
+
+test('notes of an appointment that moved in the account join the notes shown there', async () => {
+  const visit = (id, appointmentId) => ({
+    id, appointmentId, day: '2025-01-10', said: 'From the device', medicationChanges: 'Less iron', questions: [{ id: `q-${id}`, text: 'Why?' }], ...stamp,
+  });
+  const weekly = '00000000-0000-4000-8000-000000000003';
+  await add('appointments', serverAppointment);
+  await add('appointments', { ...serverAppointment, id: weekly, recurrence: 'weekly' });
+  await add('visits', { appointment_id: SERVER_APPOINTMENT, day: '2025-01-17', said: 'From the account' });
+  await add('visits', { appointment_id: weekly, day: '2025-01-17', said: 'From the account' });
+  await importDeviceRows(A, 'account', { ...none(), visits: [visit('single', SERVER_APPOINTMENT), visit('series', weekly)] });
+
+  const notes = (await all('visits')).map((row) => [row.appointment_id, row.day, row.said, row.medication_changes]).sort();
+  assert.deepEqual(notes, [
+    [SERVER_APPOINTMENT, '2025-01-17', 'From the account', 'Less iron'],
+    [weekly, '2025-01-10', 'From the device', 'Less iron'],
+    [weekly, '2025-01-17', 'From the account', null],
+  ]);
+});
+
+test('a dose unticked on the device after a failed attempt is not taken in the account', async () => {
+  const rows = everything();
+  await importDeviceRows(A, 'guest', rows);
+  rows.medications[0] = { ...rows.medications[0], pillCount: 29, takenDays: [{ day: '2025-01-03', pill: true }], ...later };
+  await importDeviceRows(A, 'guest', rows);
+  assert.deepEqual((await all('dose_days')).map(({ day, pill }) => [day, pill]), [['2025-01-03', true]]);
+  assert.equal((await all('medications')).find(({ name }) => name === 'Iron').pill_count, 29);
+});
+
+test('a lost session is not mistaken for appointments that are gone', async () => {
+  await add('appointments', serverAppointment);
+  signedIn = false;
+  const visits = [{ id: 'v1', appointmentId: SERVER_APPOINTMENT, day: '2025-01-10', questions: [], ...stamp }];
+  await assert.rejects(importDeviceRows(A, 'account', { ...none(), visits }));
 });
 
 test('links to appointments that are gone, or never were ids, do not stop the import', async () => {

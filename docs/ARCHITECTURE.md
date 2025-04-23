@@ -53,7 +53,10 @@ to the account, when the visitor accepts the offer on Home. `src/services/import
   between two attempts comes back.
 - The account's targets, and the fields filled in on its card and visit notes, win. Of two
   sources on the device, what was kept for the account goes first.
-- A link to an appointment that no longer exists is dropped, and so are notes for one.
+- Notes for an appointment that does not repeat join the ones the account shows for it, even on
+  another day, because only one row of them is shown.
+- A link to an appointment that no longer exists is dropped, and so are notes for one. That lookup
+  sends the session's token itself: without a session every appointment would seem to be gone.
 - The upload is many requests, not one transaction. The browser's copy is removed only when all
   of them succeeded, the account is still the same and no other tab changed an entry meanwhile.
   Otherwise all of it stays, and Home offers another try, also after a reload.

@@ -61,28 +61,49 @@ async function addMissing<Name extends keyof Tables>(name: Name, rows: Insert<Na
 }
 
 /**
- * Also replaces rows from an earlier attempt that were changed on the device since. A change in the
- * account is newer than the one it replaced here, so it stays.
+ * Rows of the account by id. The token is sent along because the client goes on without one when it
+ * cannot renew the session, and every row then looks as if it were gone.
  */
-async function addOrRenew<Name extends Dated>(name: Name, rows: (Insert<Name> & { id: string; updated_at: string })[]): Promise<void> {
+async function storedRows(userId: string, name: Dated, columns: string, ids: string[]): Promise<Record<string, string>[]> {
+  const { data: auth, error: noSession } = await supabase!.auth.getSession();
+  if (noSession) throw noSession;
+  if (auth.session?.user.id !== userId) throw new Error('The session changed.');
+  const { data, error } = await table(name)
+    .select(columns)
+    .in('id', ids)
+    .setHeader('Authorization', `Bearer ${auth.session.access_token}`);
+  if (error) throw error;
+  return data as unknown as Record<string, string>[];
+}
+
+type DatedRow = { id: string; user_id: string; updated_at: string };
+
+/**
+ * Also replaces rows from an earlier attempt that were changed on the device since. A change in the
+ * account is newer than the one it replaced here, so it stays. `beforeRenewal` gets the ids to replace.
+ */
+async function addOrRenew<Name extends Dated>(
+  name: Name,
+  rows: (Insert<Name> & DatedRow)[],
+  beforeRenewal?: (ids: string[]) => Promise<void>,
+): Promise<void> {
   const added = await addMissing(name, rows);
   for (const batch of batches(rows.filter(({ id }) => !added.has(id)), IDS)) {
-    const { data, error } = await table(name).select('id, updated_at').in('id', batch.map(({ id }) => id));
-    if (error) throw error;
-    const changedAt = new Map(data.map((row) => [row.id as string, Date.parse(row.updated_at)]));
+    const stored = await storedRows(batch[0].user_id, name, 'id, updated_at', batch.map(({ id }) => id));
+    const changedAt = new Map(stored.map((row) => [row.id, Date.parse(row.updated_at)]));
     const newer = batch.filter(({ id, updated_at }) => Date.parse(updated_at) > (changedAt.get(id) ?? -Infinity));
     if (newer.length === 0) continue;
+    await beforeRenewal?.(newer.map(({ id }) => id));
     const { error: refused } = await table(name).upsert(newer);
     if (refused) throw refused;
   }
 }
 
-async function existingAppointments(ids: string[]): Promise<Set<string>> {
-  const found = new Set<string>();
+/** The repeat of each appointment that exists, by id. */
+async function existingAppointments(userId: string, ids: string[]): Promise<Map<string, string>> {
+  const found = new Map<string, string>();
   for (const batch of batches([...new Set(ids)], IDS)) {
-    const { data, error } = await table('appointments').select('id').in('id', batch);
-    if (error) throw error;
-    for (const { id } of data) found.add(id);
+    for (const { id, recurrence } of await storedRows(userId, 'appointments', 'id, recurrence', batch)) found.set(id, recurrence);
   }
   return found;
 }
@@ -128,6 +149,12 @@ async function importReadings(userId: string, idOf: IdOf, { healthRecords, sympt
   })));
 }
 
+/** Days unticked on the device since an earlier attempt; the import adds the others again. */
+async function forgetDoses(medicationIds: string[]): Promise<void> {
+  const { error } = await table('dose_days').delete().in('medication_id', medicationIds);
+  if (error) throw error;
+}
+
 async function importMedications(userId: string, idOf: IdOf, medications: Medication[]): Promise<void> {
   await addOrRenew('medications', await mapped(medications, async (row) => ({
     ...(await owned(userId, idOf, row)),
@@ -137,7 +164,7 @@ async function importMedications(userId: string, idOf: IdOf, medications: Medica
     taken_today: false,
     pill_count: row.pillCount ?? null,
     full_count: row.fullCount ?? null,
-  })));
+  })), forgetDoses);
   const days = await mapped(medications, async ({ id, takenDays = [] }) => {
     const medication_id = await idOf(id);
     return takenDays.map(({ day, pill }) => ({ user_id: userId, medication_id, day, pill }));
@@ -151,16 +178,38 @@ function missingFrom<T extends object, Field extends keyof T>(account: T | undef
   return Object.fromEntries(missing.map((field) => [field, device[field]])) as Partial<Pick<T, Field>>;
 }
 
+/**
+ * The notes that the account shows for the same visit: those for that day, or else the latest when
+ * the appointment does not repeat, because its notes follow it to another day.
+ */
+function notesFor(stored: VisitNotes[], ownId: string, appointmentId: string, day: string, repeats: boolean): VisitNotes | undefined {
+  const others = stored.filter((row) => row.id !== ownId && row.appointmentId === appointmentId);
+  const sameDay = others.find((row) => row.day === day);
+  if (sameDay || repeats) return sameDay;
+  return others.sort((a, b) => b.day.localeCompare(a.day))[0];
+}
+
+const questionsOf = (userId: string, idOf: IdOf, visit: VisitNotes, visitId: string) =>
+  Promise.all(visit.questions.map(async ({ id, text }, index) => ({
+    id: await idOf(id),
+    user_id: userId,
+    visit_id: visitId,
+    text,
+    // Questions are shown in the order they were made.
+    created_at: new Date(Date.parse(visit.createdAt) + index).toISOString(),
+  })));
+
 /** Answers how many had an appointment. Notes without one are never shown, so they are left out. */
 async function importVisits(
   userId: string,
   idOf: IdOf,
   visits: VisitNotes[],
   linkOf: (appointmentId?: string) => Promise<string | null>,
+  repeats: (appointmentId: string) => boolean,
 ): Promise<number> {
   if (visits.length === 0) return 0;
   const stored = await fetchVisits();
-  const added: (Insert<'visits'> & { id: string; updated_at: string })[] = [];
+  const added: (Insert<'visits'> & DatedRow)[] = [];
   const questions: Insert<'visit_questions'>[] = [];
   let count = 0;
   for (const visit of visits) {
@@ -170,11 +219,10 @@ async function importVisits(
     const base = await owned(userId, idOf, visit);
     const followUpId = (await linkOf(visit.followUpId)) ?? undefined;
     const { day, said, medicationChanges } = visit;
-    // The account may hold notes for that date already, and there is one row for each.
-    const same = stored.find((row) => row.id !== base.id && row.appointmentId === appointmentId && row.day === day);
+    const same = notesFor(stored, base.id, appointmentId, day, repeats(appointmentId));
     if (same) {
       const change = missingFrom(same, { ...visit, followUpId }, ['said', 'medicationChanges', 'followUpId']);
-      if (Object.keys(change).length > 0) await saveVisit(userId, { appointmentId, day }, change, same.id);
+      if (Object.keys(change).length > 0) await saveVisit(userId, { appointmentId, day: same.day }, change, same.id);
     } else {
       added.push({
         ...base,
@@ -185,16 +233,7 @@ async function importVisits(
         follow_up_id: followUpId ?? null,
       });
     }
-    for (const [index, { id, text }] of visit.questions.entries()) {
-      questions.push({
-        id: await idOf(id),
-        user_id: userId,
-        visit_id: same?.id ?? base.id,
-        text,
-        // Questions are shown in the order they were made.
-        created_at: new Date(Date.parse(visit.createdAt) + index).toISOString(),
-      });
-    }
+    questions.push(...(await questionsOf(userId, idOf, visit, same?.id ?? base.id)));
   }
   await addOrRenew('visits', added);
   await addMissing('visit_questions', questions);
@@ -219,7 +258,7 @@ async function importPlans(userId: string, idOf: IdOf, rows: DeviceRows): Promis
   const idThere = async (id: string) => (local.has(id) ? idOf(id) : id);
   const links = [...visits.flatMap((visit) => [visit.appointmentId, visit.followUpId]), ...checkups.map((row) => row.appointmentId)];
   const ids = await mapped(links.filter((id) => id !== undefined), idThere);
-  const there = await existingAppointments(ids.filter((id) => UUID.test(id)));
+  const there = await existingAppointments(userId, ids.filter((id) => UUID.test(id)));
   const linkOf = async (id?: string) => {
     const linked = id === undefined ? undefined : await idThere(id);
     return linked !== undefined && there.has(linked) ? linked : null;
@@ -232,7 +271,7 @@ async function importPlans(userId: string, idOf: IdOf, rows: DeviceRows): Promis
     last_done: row.lastDone ?? null,
     appointment_id: await linkOf(row.appointmentId),
   })));
-  return appointments.length + checkups.length + (await importVisits(userId, idOf, visits, linkOf));
+  return appointments.length + checkups.length + (await importVisits(userId, idOf, visits, linkOf, (id) => there.get(id) !== 'none'));
 }
 
 async function importSettings(userId: string, idOf: IdOf, rows: DeviceRows): Promise<void> {
