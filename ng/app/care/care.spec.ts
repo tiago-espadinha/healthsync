@@ -252,6 +252,17 @@ describe('doctors', () => {
     expect(stored('doctorContacts')[0]).toEqual(expect.objectContaining({ id: 'd', createdAt: MADE }));
   });
 
+  it('saves only the edited field, so that a change from another tab is kept', async () => {
+    store('doctorContacts', [doctor('d')]);
+    await openAsGuest();
+    await press('Edit Dr Rivera');
+    store('doctorContacts', [doctor('d', { notes: 'Bring results' })]);
+
+    await fill({ specialty: 'Surgery' });
+
+    expect(stored('doctorContacts')[0]).toEqual(expect.objectContaining({ specialty: 'Surgery', notes: 'Bring results' }));
+  });
+
   it('deletes only after being asked', async () => {
     store('doctorContacts', [doctor('d')]);
     await openAsGuest();
