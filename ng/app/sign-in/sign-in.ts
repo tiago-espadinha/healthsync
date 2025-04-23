@@ -104,7 +104,7 @@ type Step = 'sign-in' | 'sign-up' | 'check-email';
       </section>
       <section class="block" aria-labelledby="guest">
         <h2 id="guest" class="block-label">No account needed</h2>
-        <p>{{ guestNote }} They are not moved to an account when you sign in.</p>
+        <p>{{ guestNote }} After you sign in, Home offers to move them to your account.</p>
         <button type="button" [attr.aria-disabled]="pending() || null" (click)="continueAsGuest()">
           Continue without account
         </button>

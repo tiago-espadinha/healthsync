@@ -2,9 +2,11 @@
 
 ## Unreleased
 
+- After signing in, Home offers to move entries made in the browser to the account. A failed
+  import keeps them all and can be tried again without adding anything twice.
 - With an account, symptoms, doctors, visit notes, routines, targets, checkups and the emergency
   card are now stored in Supabase and follow you to other devices. What was kept in the browser
-  for an account stays there but is no longer shown.
+  for an account is no longer shown until it is imported.
 - Pill counts, refills, the dose week and the share of doses taken now work with an account.
 - Removed the React app; `npm run dev` and `npm run build` now run the Angular app. Data saved
   in the browser still loads. The general PDF report is replaced by the summary for a visit.

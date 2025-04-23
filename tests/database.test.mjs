@@ -1,32 +1,16 @@
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { before, beforeEach, test } from 'node:test';
-import { PGlite } from '@electric-sql/pglite';
-import { uuid_ossp } from '@electric-sql/pglite/contrib/uuid_ossp';
+import { asUser, database, file } from './local-database.mjs';
 
-// The SQL files on a real Postgres, with the parts of Supabase they rely on stood in for.
-const SUPABASE = `
-  CREATE ROLE anon; CREATE ROLE authenticated;
-  CREATE SCHEMA auth;
-  CREATE TABLE auth.users (id UUID PRIMARY KEY);
-  CREATE FUNCTION auth.uid() RETURNS UUID LANGUAGE sql STABLE
-    AS $$ SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-  GRANT USAGE ON SCHEMA auth TO anon, authenticated;
-`;
+// The SQL files on a real Postgres.
 const A = '00000000-0000-4000-8000-00000000000a';
 const B = '00000000-0000-4000-8000-00000000000b';
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-const file = (path) => readFile(new URL(`../supabase/${path}`, import.meta.url), 'utf8');
 const migrationNames = (await readdir(new URL('../supabase/migrations', import.meta.url))).sort();
 /** Without the comment that says how to apply it. */
 const statements = async (name) => (await file(`migrations/${name}`)).replace(/^(--.*\n)+\n?/, '').trim();
-
-async function database(...scripts) {
-  const db = await PGlite.create({ extensions: { uuid_ossp } });
-  for (const script of [SUPABASE, ...scripts]) await db.exec(script);
-  return db;
-}
 
 /** One row of each table, of user A; the later ones refer to the earlier ones. */
 const ROWS = {
@@ -53,13 +37,7 @@ const insert = (run, table, row) => {
     Object.values(row),
   );
 };
-/** Runs as a request with that person's token, or without one. */
-const as = (user, run) =>
-  db.transaction(async (tx) => {
-    await tx.query(`SELECT set_config('request.jwt.claim.sub', $1, true)`, [user ?? '']);
-    await tx.exec(`SET LOCAL ROLE ${user ? 'authenticated' : 'anon'}`);
-    return run(tx);
-  });
+const as = (user, run) => asUser(db, user, run);
 /** The columns and rules of the tables, and the functions, whatever order they were made in. */
 const shape = async (database) => {
   const { rows } = await database.query(`

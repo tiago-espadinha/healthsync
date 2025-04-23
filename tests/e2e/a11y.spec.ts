@@ -165,6 +165,36 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await checkWidths(page, testInfo, 'Home', 'loading', theme)).toEqual([]);
   });
 
+  test(`axe reports no violations while entries move to an account in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await stubAccount(page);
+    await seedGuestData(page);
+    await signIn(page);
+    const offer = page.locator('hs-device-import');
+    await expect(offer.getByRole('heading')).toHaveText('Move 7 entries to your account?');
+    const found = await checkWidths(page, testInfo, 'Home', 'import', theme);
+
+    const uploads = '**/rest/v1/health_records*';
+    await page.route(uploads, (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*' }, json: { message: 'refused' } })
+        : route.fallback());
+    await offer.getByRole('button', { name: 'Import 7 entries' }).click();
+    await expect(offer.getByRole('alert')).toBeVisible();
+    found.push(...(await checkWidths(page, testInfo, 'Home', 'import-failed', theme)));
+
+    await page.unroute(uploads);
+    await offer.getByRole('button', { name: 'Try again' }).click();
+    await expect(offer.getByRole('status')).toHaveText('7 entries moved to your account.');
+    found.push(...(await checkWidths(page, testInfo, 'Home', 'import-done', theme)));
+
+    await page.addInitScript(() => localStorage.setItem('healthsync_symptoms', '{'));
+    await page.reload();
+    await expect(offer.getByRole('heading')).toHaveText("These entries can't be imported");
+    found.push(...(await checkWidths(page, testInfo, 'Home', 'import-unreadable', theme)));
+    expect(found).toEqual([]);
+  });
+
   test(`axe reports no violations in the states of Meds for an account in ${theme} mode`, async ({ page }, testInfo) => {
     await page.emulateMedia({ colorScheme: theme });
     await page.clock.setFixedTime(new Date('2025-01-15T10:00:00'));
