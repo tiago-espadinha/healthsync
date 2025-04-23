@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, input, viewChild } from '@angular/core';
 import { Unread, type Source } from '../shell/unread';
 
 /** The inside of a block on Home: its label, then the content once `source` could be read. */
@@ -12,7 +12,7 @@ import { Unread, type Source } from '../shell/unread';
       <ng-content select="[aside]" />
     </div>
     @if (source().error() || source().loading()) {
-      <hs-unread [label]="label()" [source]="source()" [bars]="bars()" (loaded)="heading.focus()" />
+      <hs-unread [label]="label()" [source]="source()" [bars]="bars()" (loaded)="focus()" />
     } @else {
       <ng-content />
     }
@@ -38,4 +38,10 @@ export class Topic {
   readonly source = input.required<Source>();
   /** See `Unread`. */
   readonly bars = input<readonly number[]>([]);
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+
+  /** For content that was read again, whose Retry is gone. */
+  focus(): void {
+    this.heading().nativeElement.focus();
+  }
 }

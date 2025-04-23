@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { REFILL_AT } from '../data/doses';
 import { Reminders } from '../data/reminders';
 
@@ -51,17 +51,12 @@ import { Reminders } from '../data/reminders';
           #refill
           type="checkbox"
           name="refill"
-          [attr.aria-describedby]="onServer() ? 'refill-note' : null"
-          [checked]="reminders.refillWarning.on() && !onServer()"
-          [disabled]="onServer()"
+          [checked]="reminders.refillWarning.on()"
           (change)="reminders.refillWarning.set(refill.checked)"
         />
       </label>
     </div>
     <p id="reminder-note" class="meta" role="status">{{ note() }}</p>
-    @if (onServer()) {
-      <p id="refill-note" class="meta">The refill warning is not available with an account yet.</p>
-    }
   `,
   styles: `
     :host {
@@ -108,9 +103,6 @@ import { Reminders } from '../data/reminders';
   `,
 })
 export class ReminderSettings {
-  /** For an account, whose pills are not counted. */
-  readonly onServer = input.required<boolean>();
-
   protected readonly reminders = inject(Reminders);
   protected readonly refillAt = REFILL_AT;
   private readonly asked = signal(false);

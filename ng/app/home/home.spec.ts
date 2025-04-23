@@ -28,7 +28,7 @@ let page: HTMLElement;
 function fakeApi() {
   return {
     ...emptyAccount(),
-    updateMedicationTaken: vi.fn(async (): Promise<void> => undefined),
+    updateMedicationTaken: vi.fn<(...args: string[]) => Promise<unknown>>(async (id) => ({ ...dose(id, '08:00'), takenToday: undefined })),
   };
 }
 
@@ -269,7 +269,7 @@ describe("today's meds", () => {
   });
 
   it('ignores a second press while saving, and resets the box when it fails', async () => {
-    const pending = deferred<void>();
+    const pending = deferred<unknown>();
     api.fetchMedications.mockResolvedValue([dose('Iron', '08:00')]);
     api.updateMedicationTaken.mockReturnValueOnce(pending.promise);
     await openSignedIn();

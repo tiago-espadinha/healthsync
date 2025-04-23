@@ -23,6 +23,7 @@ let page: HTMLElement;
 
 const fakeApi = () => ({
   ...emptyAccount(),
+  updateMedication: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 });
 
 async function settle() {
@@ -87,6 +88,7 @@ afterEach(() => {
 
 describe('the lists of an account', () => {
   const lists = [
+    ['fetchMedications', 'Medications', 'refill', () => text('[aria-labelledby="refill"]'), 'No doses are being counted', { ...medication, name: 'Synthetic', pillCount: 5 }],
     ['fetchContacts', 'Doctors', 'doctors', doctors, 'No doctor added yet', { id: 'd', name: 'Dr Synthetic', specialty: 'General', phone: '000' }],
     ['fetchCheckups', 'Checkups', 'checkups', checkups, 'No checkup added yet', { id: 'c', name: 'Synthetic', everyMonths: 6 }],
     ['fetchEmergencyCard', 'Emergency card', 'emergency-card', card, 'Not added', { id: 'card', allergies: 'Synthetic' }],
@@ -278,13 +280,35 @@ describe('refills', () => {
     expect(page.querySelector('a[href="/meds"].pill')).not.toBeNull();
   });
 
-  it('tells an account that doses are not counted', async () => {
+  it('saves a refill with the account', async () => {
+    api.fetchMedications.mockResolvedValue([counted('a', 'Magnesium', 26), counted('b', 'Lisinopril', 9)]);
+    api.updateMedication.mockResolvedValue({ ...counted('b', 'Lisinopril', 90), fullCount: 90 });
     await open(fake.asClient);
     fake.emit('a');
     await settle();
+    expect(others()).toContain('Magnesium, 10 mg26 doses left');
 
-    expect(refill()).toContain('Refills are not available with an account yet.');
-    expect(others()).toContain('Stock is not counted with an account yet.');
+    await press('Mark as refilled');
+    await fill({ count: '90' });
+    expect(api.updateMedication.mock.calls).toEqual([['b', { pillCount: 90, fullCount: 90 }, undefined]]);
+    expect(refill()).toContain('26Magnesium doses left');
+    expect(refill()).toContain('Lisinopril refilled.');
+    expect(others()).toContain('Lisinopril, 10 mg90 doses left');
+    expect(stored('medications')).toEqual([]);
+  });
+
+  it('never says that nothing else is counted while the list is not there', async () => {
+    const pending = deferred<unknown[]>();
+    api.fetchMedications.mockReturnValueOnce(pending.promise);
+    await open(fake.asClient);
+    fake.emit('a');
+    await settle();
+    expect(others()).toContain('Loading…');
+    expect(others()).not.toContain('No other medication');
+
+    pending.reject(new Error('offline'));
+    await settle();
+    expect(others()).toContain('Your medications could not be shown.');
   });
 });
 

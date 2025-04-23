@@ -18,6 +18,9 @@ const pill = (id: string, time: string, change = {}) => ({
   createdAt: new Date(2026, 0, 31, 7).toISOString(), updatedAt: new Date(2026, 0, 31, 7).toISOString(), ...change,
 });
 
+/** What the server sends for a change: the medication without the days taken. */
+const answer = (id: string, change = {}) => pill(id, '08:00:00', { takenToday: undefined, ...change });
+
 let fake: ReturnType<typeof fakeAuth>;
 let api: ReturnType<typeof fakeApi>;
 let fixture: ComponentFixture<App>;
@@ -28,7 +31,7 @@ function fakeApi() {
     ...emptyAccount(),
     createMedication: vi.fn(async (_user: string, name: string, time: string, dosage?: string): Promise<unknown> => pill('created', time, { name, dosage })),
     updateMedication: vi.fn(async (id: string, change: object): Promise<unknown> => pill(id, '08:00', change)),
-    updateMedicationTaken: vi.fn(async (): Promise<void> => undefined),
+    updateMedicationTaken: vi.fn(async (id: string): Promise<unknown> => answer(id)),
     deleteMedication: vi.fn(async (): Promise<void> => undefined),
   };
 }
@@ -304,29 +307,37 @@ describe('the form', () => {
 });
 
 describe('with an account', () => {
-  it('leaves out the week, the pills and the refill warning', async () => {
-    await openSignedIn(pill('Iron', '08:00:00'));
-    expect(week()).toContain('not available with an account yet');
-    expect(schedule()).toContain('Pill counts are not available with an account yet.');
-    expect(setting('refill').disabled).toBe(true);
+  it('counts the pills, shows the week and warns to refill', async () => {
+    const early = new Date(2026, 0, 28, 7).toISOString();
+    const takenDays = [{ day: '2026-01-29', pill: true }];
+    await openSignedIn(answer('Iron', { pillCount: 11, takenDays, createdAt: early, updatedAt: early }));
+    expect(week()).toContain('1 of 3 doses taken');
+    expect(schedule()).toContain('Daily 08:00, 11 left');
+    expect(setting('refill').disabled).toBe(false);
+
+    api.updateMedicationTaken.mockResolvedValueOnce(answer('Iron', { pillCount: 10, createdAt: early }));
+    await click(boxes()[0]);
+    expect(week()).toContain('2 of 4 doses taken');
+    expect(schedule()).toContain('10 left, refill soon');
+
     await press('New medication');
-    expect(input('pillCount')).toBeNull();
-    await fill({ name: 'Zinc', time: '09:00' });
+    await fill({ name: 'Zinc', time: '09:00', pillCount: '30' });
     await submit();
-    expect(api.createMedication.mock.calls).toEqual([['a', 'Zinc', '09:00', undefined, undefined]]);
+    expect(api.createMedication.mock.calls).toEqual([['a', 'Zinc', '09:00', undefined, 30]]);
     expect(schedule()).toContain('Zinc');
+    expect(localStorage.getItem(KEY)).toBeNull();
   });
 
   it('never saves an edit and a tick at the same time', async () => {
     await openSignedIn(pill('Iron', '08:00:00'));
-    const tick = deferred<void>();
+    const tick = deferred<unknown>();
     api.updateMedicationTaken.mockReturnValueOnce(tick.promise);
     await press('Edit Iron');
     await click(boxes()[0]);
     expect(button('Save changes').getAttribute('aria-disabled')).toBe('true');
     await submit();
     expect(api.updateMedication).not.toHaveBeenCalled();
-    tick.resolve();
+    tick.resolve(answer('Iron'));
     await settle();
 
     const edit = deferred<unknown>();
@@ -336,8 +347,9 @@ describe('with an account', () => {
     await click(boxes()[0]);
     expect(api.updateMedicationTaken).toHaveBeenCalledTimes(1);
     expect(boxes()[0].checked).toBe(true);
-    edit.resolve(pill('Iron', '08:00:00', { takenToday: true, updatedAt: NOW.toISOString() }));
+    edit.resolve(answer('Iron'));
     await settle();
+    expect(boxes()[0].checked).toBe(true);
     expect(boxes()[0].getAttribute('aria-disabled')).toBeNull();
     expect(form()).toBeNull();
   });
@@ -348,7 +360,7 @@ describe('with an account', () => {
     fake.emit('a');
     await settle();
     expect(checklist()).toContain('Could not load your data.');
-    for (const block of [today, schedule]) expect(block()).toContain('Your medications could not be shown.');
+    for (const block of [today, week, schedule]) expect(block()).toContain('Your medications could not be shown.');
     expect(page.querySelector('hs-skeleton')).toBeNull();
     api.fetchMedications.mockResolvedValue([pill('Iron', '08:00')]);
     await press("Retry Today's checklist");
@@ -360,7 +372,7 @@ describe('with an account', () => {
     await open(fake.asClient);
     fake.emit('a');
     await settle();
-    for (const block of [today, schedule]) expect(block()).toContain('Loading your medications…');
+    for (const block of [today, week, schedule]) expect(block()).toContain('Loading your medications…');
     // Doses today, the checklist and the schedule.
     expect(page.querySelectorAll('hs-skeleton[aria-hidden="true"]')).toHaveLength(3);
   });

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { AccountData } from '../data/account-data';
 import { laterFocus } from '../shell/focus';
+import { Unread } from '../shell/unread';
 import { RefillForm } from './refill-form';
 import { careStock } from './stock';
 
@@ -9,14 +10,12 @@ import { careStock } from './stock';
 @Component({
   selector: 'hs-refill',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RefillForm, RouterLink],
+  imports: [RefillForm, RouterLink, Unread],
   template: `
     <section class="block block-yellow" aria-labelledby="refill">
       <h2 id="refill" class="block-label" tabindex="-1">Refill coming up</h2>
-      @if (medications.onServer) {
-        <p>Refills are not available with an account yet.</p>
-      } @else if (medications.error(); as error) {
-        <p class="notice" role="alert">{{ error }}</p>
+      @if (medications.error() || medications.loading()) {
+        <hs-unread label="Medications" [source]="medications" (loaded)="focus('refill')" />
       } @else {
         @if (first(); as next) {
           <p class="stat stat-l">{{ next.left }}</p>
@@ -74,7 +73,7 @@ import { careStock } from './stock';
 export class Refill {
   protected readonly medications = inject(AccountData).session().medications;
   private readonly stock = careStock(this.medications);
-  private readonly focus = laterFocus();
+  protected readonly focus = laterFocus();
 
   protected readonly first = computed(() => this.stock()[0]);
   /** The medication being refilled, which another tab may move from the top meanwhile. */

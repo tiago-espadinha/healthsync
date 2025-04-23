@@ -228,6 +228,27 @@ describe('Trends', () => {
     expect(page.querySelector('[role="alert"]')).toBeNull();
   });
 
+  it('tells an account of missed doses once they are there, with their own retry', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const pending = deferred<unknown[]>();
+    api.fetchMedications.mockReturnValueOnce(pending.promise);
+    await open(fake.asClient);
+    fake.emit('a');
+    await settle();
+    expect(words()).toContain('Loading…');
+    expect(words()).not.toContain('Nothing logged');
+
+    pending.reject(new Error('offline'));
+    await settle();
+    expect(words()).toContain('Medications: Could not load your data.');
+    expect(words()).not.toContain('Nothing logged');
+
+    api.fetchMedications.mockResolvedValue([{ id: 'm', name: 'Magnesium', time: '08:00', createdAt: at(20), updatedAt: at(20) }]);
+    await press('Retry Medications');
+    expect(words()).toContain('missed: ');
+    expect(document.activeElement?.textContent).toBe('This week in plain words');
+  });
+
   it('drops an unsaved target when an account signs in', async () => {
     await open(fake.asClient);
     fake.emit('a');

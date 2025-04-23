@@ -199,7 +199,7 @@ function doseSentence(medications: readonly Medication[], now: Date): string | u
   return `${count} missed: ${named.join(', ')}${more > 0 ? ` and ${more} more` : ''}.`;
 }
 
-/** The last 7 days against the 7 before. Leave `medications` empty when doses are not known. */
+/** The last 7 days against the 7 before. */
 export function plainWords(
   records: readonly HealthRecord[],
   targets: readonly Target[],
