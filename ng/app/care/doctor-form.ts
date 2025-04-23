@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output, signal } from '@angu
 import type { DoctorContact } from '../../../src/types';
 import type { ContactDetails, Contacts } from '../data/collections';
 import { Control, Field } from '../shell/field';
+import { hasDigits } from './phone';
 import { formSaving } from './saving';
 
 type Values = Record<'name' | 'specialty' | 'phone' | 'email' | 'address' | 'notes', string>;
@@ -78,7 +79,7 @@ export class DoctorForm {
     const errors: Partial<Values> = {};
     if (!details.name) errors.name = 'Enter the name.';
     if (!details.specialty) errors.specialty = 'Enter the specialty.';
-    if (!details.phone) errors.phone = 'Enter a phone number.';
+    if (!hasDigits(details.phone)) errors.phone = 'Enter a phone number.';
     if (details.email && !/^[^\s@]+@[^\s@]+$/.test(details.email)) {
       errors.email = 'Enter a full email address, or leave it empty.';
     }

@@ -133,6 +133,17 @@ describe('emergency card', () => {
     expect(stored('emergencyCard')).toEqual([expect.objectContaining({ allergies: 'Penicillin', callName: 'Ana' })]);
   });
 
+  it('refuses a phone number without digits', async () => {
+    await openAsGuest();
+    await press('Edit card');
+
+    await fill({ callPhone: 'ask Ana' });
+
+    expect(text('hs-card-form')).toContain('Enter a phone number, or leave it empty.');
+    expect(field('callPhone').getAttribute('aria-invalid')).toBe('true');
+    expect(stored('emergencyCard')).toEqual([]);
+  });
+
   it('keeps the typed values when the save fails', async () => {
     await openAsGuest();
     await press('Edit card');
@@ -219,6 +230,10 @@ describe('doctors', () => {
     for (const message of ['Enter the name.', 'Enter the specialty.', 'Enter a phone number.', 'Enter a full email']) {
       expect(text('hs-doctor-form')).toContain(message);
     }
+    expect(stored('doctorContacts')).toEqual([]);
+
+    await fill({ name: 'Dr Park', specialty: 'Dentist', phone: 'reception', email: '' });
+    expect(text('hs-doctor-form')).toContain('Enter a phone number.');
     expect(stored('doctorContacts')).toEqual([]);
 
     await fill({ name: ' Dr Park ', specialty: 'Dentist', phone: '210', email: '' });
