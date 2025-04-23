@@ -4,6 +4,7 @@ import { AccountData } from '../data/account-data';
 import { laterFocus } from '../shell/focus';
 import { Unread } from '../shell/unread';
 import { DoctorForm } from './doctor-form';
+import { telHref } from './phone';
 
 /** What the form is for: a new doctor, or a change to `doctor`. */
 interface Draft {
@@ -27,9 +28,11 @@ interface Draft {
               <div class="row-main">
                 <p class="name">{{ doctor.name }}</p>
                 <p class="meta">{{ doctor.specialty }}</p>
-                <a [href]="'tel:' + doctor.phone" [attr.aria-label]="'Call ' + doctor.name + ', ' + doctor.phone">{{
-                  doctor.phone
-                }}</a>
+                @if (tel(doctor.phone); as href) {
+                  <a [href]="href" [attr.aria-label]="'Call ' + doctor.name + ', ' + doctor.phone">{{ doctor.phone }}</a>
+                } @else {
+                  <p class="meta">{{ doctor.phone }}</p>
+                }
                 @if (doctor.email) {
                   <a [href]="'mailto:' + doctor.email">{{ doctor.email }}</a>
                 }
@@ -148,6 +151,7 @@ export class Doctors {
   private readonly session = inject(AccountData).session();
   protected readonly contacts = this.session.contacts;
   protected readonly focus = laterFocus();
+  protected readonly tel = telHref;
 
   protected readonly list = computed(() => [...this.contacts.items()].sort((a, b) => a.name.localeCompare(b.name)));
 

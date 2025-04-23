@@ -128,7 +128,7 @@ describe('emergency card', () => {
 
     expect(card()).toContain('Allergies Penicillin');
     expect(card()).toContain('Blood type A positive');
-    expect(page.querySelector('a[href="tel:912 000 000"]')).not.toBeNull();
+    expect(page.querySelector('a[href="tel:912000000"]')).not.toBeNull();
     expect(card()).toContain('Card saved.');
     expect(stored('emergencyCard')).toEqual([expect.objectContaining({ allergies: 'Penicillin', callName: 'Ana' })]);
   });
@@ -201,6 +201,13 @@ describe('doctors', () => {
 
     expect(doctors()).toContain('Dr RiveraCardiology+351 210 000 000');
     expect(localStorage.getItem(STORAGE_KEYS.doctorContacts)).toBe(before);
+  });
+
+  it('dials the number without its extension', async () => {
+    store('doctorContacts', [doctor('d', { phone: '+351 210 000 000 ext. 12' })]);
+    await openAsGuest();
+
+    expect(page.querySelector('[aria-labelledby="doctors"] a')?.getAttribute('href')).toBe('tel:+351210000000');
   });
 
   it('asks for a name, specialty and phone before adding', async () => {

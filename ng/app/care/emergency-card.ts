@@ -4,6 +4,7 @@ import { AccountData } from '../data/account-data';
 import { laterFocus } from '../shell/focus';
 import { Unread } from '../shell/unread';
 import { CardForm } from './card-form';
+import { telHref } from './phone';
 
 /** What the form was opened with; a new object makes a new form. */
 interface Draft {
@@ -35,8 +36,10 @@ interface Draft {
               <dt>{{ row.label }}</dt>
               <dd [class.missing]="!row.value && !row.phone" [class.allergy]="row.value && row.label === 'Allergies'">
                 {{ row.value || row.missing }}
-                @if (row.phone) {
-                  <a [href]="'tel:' + row.phone">{{ row.phone }}</a>
+                @if (row.phone && tel(row.phone); as href) {
+                  <a [href]="href">{{ row.phone }}</a>
+                } @else {
+                  {{ row.phone }}
                 }
               </dd>
             </div>
@@ -143,6 +146,7 @@ export class EmergencyCardBlock {
   protected readonly cards = this.session.emergencyCard;
   private readonly medications = this.session.medications;
   protected readonly focus = laterFocus();
+  protected readonly tel = telHref;
 
   /** A card without the medications would read as taking none. */
   protected readonly unready = computed(() => this.medications.loading() || this.medications.error() !== null);
