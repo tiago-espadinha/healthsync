@@ -565,6 +565,16 @@ describe('server collections', () => {
   });
 });
 
+it('sends nothing for a doctor saved without changes', async () => {
+  api.fetchContacts.mockResolvedValue([item('a')]);
+  const data = setUp();
+  await signIn('A');
+
+  await data.session().contacts.update('a', {});
+
+  expect(api.updateContact).not.toHaveBeenCalled();
+});
+
 /** One edit and one deletion for each list, with what they send. */
 const accountChanges = [
   ['symptoms', 'fetchSymptoms', 'updateSymptom', ['a', { name: 'Fever', severity: 'mild' }], (s: Session) => s.symptoms.update('a', { name: 'Fever', severity: 'mild' }), 'deleteSymptom', ['a'], (s: Session) => s.symptoms.remove('a')],

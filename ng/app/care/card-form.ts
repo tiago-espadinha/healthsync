@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import type { EmergencyCard } from '../../../src/types';
 import type { CardDetails, EmergencyCards } from '../data/collections';
 import { Control, Field } from '../shell/field';
+import { hasDigits } from './phone';
 import { formSaving } from './saving';
 
 const BLOOD_TYPES = ['A', 'B', 'AB', 'O'].flatMap((group) => [`${group} positive`, `${group} negative`]);
@@ -33,7 +34,7 @@ const FIELDS = ['conditions', 'allergies', 'bloodType', 'callName', 'callPhone']
         <hs-field label="Call first, optional" hint="Who to ring, such as Ana, partner.">
           <input hsControl name="callName" autocomplete="off" maxlength="60" [value]="card()?.callName ?? ''" />
         </hs-field>
-        <hs-field label="Their phone number, optional">
+        <hs-field label="Their phone number, optional" [error]="phoneError()">
           <input hsControl type="tel" name="callPhone" autocomplete="off" maxlength="30" [value]="card()?.callPhone ?? ''" />
         </hs-field>
 
@@ -57,6 +58,7 @@ export class CardForm {
 
   protected readonly bloodTypes = BLOOD_TYPES;
   protected readonly form = formSaving();
+  protected readonly phoneError = signal('');
 
   protected submit(event: Event): void {
     event.preventDefault();
@@ -66,6 +68,13 @@ export class CardForm {
       const value = String(typed.get(field) ?? '').trim() || undefined;
       // Only what was edited, so that a change from another tab is not undone.
       if (value !== this.card()?.[field]) change[field] = value;
+    }
+    // Only a new number is checked, so that an old one does not block the other fields.
+    const invalid = change.callPhone !== undefined && !hasDigits(change.callPhone);
+    this.phoneError.set(invalid ? 'Enter a phone number, or leave it empty.' : '');
+    if (invalid) {
+      this.form.focusInvalid();
+      return;
     }
     void this.form.save(
       () => this.cards().set(change),

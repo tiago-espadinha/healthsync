@@ -128,9 +128,32 @@ describe('emergency card', () => {
 
     expect(card()).toContain('Allergies Penicillin');
     expect(card()).toContain('Blood type A positive');
-    expect(page.querySelector('a[href="tel:912 000 000"]')).not.toBeNull();
+    expect(page.querySelector('a[href="tel:912000000"]')).not.toBeNull();
     expect(card()).toContain('Card saved.');
     expect(stored('emergencyCard')).toEqual([expect.objectContaining({ allergies: 'Penicillin', callName: 'Ana' })]);
+  });
+
+  it('refuses a phone number without digits', async () => {
+    await openAsGuest();
+    await press('Edit card');
+
+    await fill({ callPhone: 'ask Ana' });
+
+    expect(text('hs-card-form')).toContain('Enter a phone number, or leave it empty.');
+    expect(field('callPhone').getAttribute('aria-invalid')).toBe('true');
+    expect(stored('emergencyCard')).toEqual([]);
+  });
+
+  it('shows an old phone without digits as text, and saves the other fields around it', async () => {
+    store('emergencyCard', [{ id: 'card', callPhone: 'ask Ana', createdAt: MADE, updatedAt: MADE }]);
+    await openAsGuest();
+    expect(card()).toContain('ask Ana');
+    expect(page.querySelector('[aria-labelledby="emergency-card"] a')).toBeNull();
+
+    await press('Edit card');
+    await fill({ allergies: 'Latex' });
+
+    expect(stored('emergencyCard')).toEqual([expect.objectContaining({ allergies: 'Latex', callPhone: 'ask Ana' })]);
   });
 
   it('keeps the typed values when the save fails', async () => {
@@ -203,6 +226,13 @@ describe('doctors', () => {
     expect(localStorage.getItem(STORAGE_KEYS.doctorContacts)).toBe(before);
   });
 
+  it('dials the number without its extension', async () => {
+    store('doctorContacts', [doctor('d', { phone: '+351 210 000 000 ext. 12' })]);
+    await openAsGuest();
+
+    expect(page.querySelector('[aria-labelledby="doctors"] a')?.getAttribute('href')).toBe('tel:+351210000000');
+  });
+
   it('asks for a name, specialty and phone before adding', async () => {
     await openAsGuest();
     await press('New doctor');
@@ -212,6 +242,10 @@ describe('doctors', () => {
     for (const message of ['Enter the name.', 'Enter the specialty.', 'Enter a phone number.', 'Enter a full email']) {
       expect(text('hs-doctor-form')).toContain(message);
     }
+    expect(stored('doctorContacts')).toEqual([]);
+
+    await fill({ name: 'Dr Park', specialty: 'Dentist', phone: 'reception', email: '' });
+    expect(text('hs-doctor-form')).toContain('Enter a phone number.');
     expect(stored('doctorContacts')).toEqual([]);
 
     await fill({ name: ' Dr Park ', specialty: 'Dentist', phone: '210', email: '' });
@@ -228,6 +262,17 @@ describe('doctors', () => {
 
     expect(stored('doctorContacts')[0]).not.toHaveProperty('notes');
     expect(stored('doctorContacts')[0]).toEqual(expect.objectContaining({ id: 'd', createdAt: MADE }));
+  });
+
+  it('saves only the edited field, so that a change from another tab is kept', async () => {
+    store('doctorContacts', [doctor('d')]);
+    await openAsGuest();
+    await press('Edit Dr Rivera');
+    store('doctorContacts', [doctor('d', { notes: 'Bring results' })]);
+
+    await fill({ specialty: 'Surgery' });
+
+    expect(stored('doctorContacts')[0]).toEqual(expect.objectContaining({ specialty: 'Surgery', notes: 'Bring results' }));
   });
 
   it('deletes only after being asked', async () => {

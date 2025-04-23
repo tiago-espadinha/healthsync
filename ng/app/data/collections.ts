@@ -3,6 +3,7 @@ import type {
   CardDetails,
   CheckupChange,
   CheckupDetails,
+  ContactChange,
   ContactDetails,
   RoutineChange,
   SymptomChange,
@@ -31,7 +32,7 @@ import { dayOf } from './days';
 import { doseDay, takenDays, withEdit, withRefill, withTaken, type MedicationEdit } from './doses';
 
 export type DataApi = typeof api;
-export type { CardDetails, CheckupDetails, ContactDetails, TargetValues, VisitChange };
+export type { CardDetails, CheckupDetails, ContactChange, ContactDetails, TargetValues, VisitChange };
 
 const UNITS: Record<MetricType, string> = {
   weight: 'kg',
@@ -365,10 +366,12 @@ export class Contacts extends Collection<DoctorContact> {
     );
   }
 
-  update(id: string, details: ContactDetails): Promise<void> {
+  /** Leave out what was not changed, so that it does not undo a change from another tab. */
+  update(id: string, change: ContactChange): Promise<void> {
     return this.write<Partial<DoctorContact>>(
-      () => this.api.updateContact(id, details),
-      () => details,
+      // The server refuses a change of nothing.
+      async () => (Object.keys(change).length ? this.api.updateContact(id, change) : {}),
+      () => change,
       (rows, saved) => changed<DoctorContact>(id, saved)(rows),
       id,
     );

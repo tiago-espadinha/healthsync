@@ -372,20 +372,22 @@ export async function fetchContacts(): Promise<DoctorContact[]> {
 
 export type ContactDetails = Omit<DoctorContact, 'id' | 'createdAt' | 'updatedAt'>;
 
-const contactColumns = ({ name, specialty, phone, email, address, notes }: ContactDetails) => ({
-  name,
-  specialty,
-  phone,
-  email: email ?? null,
-  address: address ?? null,
-  notes: notes ?? null,
-});
+/** Holds only what was changed; an optional field without a value is cleared. */
+export type ContactChange = Partial<ContactDetails>;
 
 export async function createContact(userId: string, details: ContactDetails): Promise<DoctorContact> {
   if (!supabase) throw new Error('Supabase not configured');
   const { data, error } = await supabase
     .from('doctor_contacts')
-    .insert({ user_id: userId, ...contactColumns(details) })
+    .insert({
+      user_id: userId,
+      name: details.name,
+      specialty: details.specialty,
+      phone: details.phone,
+      email: details.email ?? null,
+      address: details.address ?? null,
+      notes: details.notes ?? null,
+    })
     .select()
     .single();
 
@@ -393,11 +395,18 @@ export async function createContact(userId: string, details: ContactDetails): Pr
   return mapContact(data);
 }
 
-export async function updateContact(id: string, details: ContactDetails): Promise<DoctorContact> {
+export async function updateContact(id: string, change: ContactChange): Promise<DoctorContact> {
   if (!supabase) throw new Error('Supabase not configured');
   const { data, error } = await supabase
     .from('doctor_contacts')
-    .update(contactColumns(details))
+    .update({
+      name: change.name,
+      specialty: change.specialty,
+      phone: change.phone,
+      email: sent(change, 'email'),
+      address: sent(change, 'address'),
+      notes: sent(change, 'notes'),
+    })
     .eq('id', id)
     .select()
     .single();

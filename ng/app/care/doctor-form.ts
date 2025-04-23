@@ -1,10 +1,17 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import type { DoctorContact } from '../../../src/types';
-import type { ContactDetails, Contacts } from '../data/collections';
+import type { ContactChange, ContactDetails, Contacts } from '../data/collections';
 import { Control, Field } from '../shell/field';
+import { hasDigits } from './phone';
 import { formSaving } from './saving';
 
 type Values = Record<'name' | 'specialty' | 'phone' | 'email' | 'address' | 'notes', string>;
+
+/** Only what differs from the doctor the form opened with. */
+function edited(doctor: DoctorContact, details: ContactDetails): ContactChange {
+  const fields = Object.keys(details) as (keyof ContactDetails)[];
+  return Object.fromEntries(fields.filter((field) => details[field] !== doctor[field]).map((field) => [field, details[field]]));
+}
 
 /** One draft, start to finish: a new doctor, or a change to `doctor`. */
 @Component({
@@ -78,7 +85,7 @@ export class DoctorForm {
     const errors: Partial<Values> = {};
     if (!details.name) errors.name = 'Enter the name.';
     if (!details.specialty) errors.specialty = 'Enter the specialty.';
-    if (!details.phone) errors.phone = 'Enter a phone number.';
+    if (!hasDigits(details.phone)) errors.phone = 'Enter a phone number.';
     if (details.email && !/^[^\s@]+@[^\s@]+$/.test(details.email)) {
       errors.email = 'Enter a full email address, or leave it empty.';
     }
@@ -90,7 +97,7 @@ export class DoctorForm {
 
     const doctor = this.doctor();
     void this.form.save(
-      () => (doctor ? this.contacts().update(doctor.id, details) : this.contacts().add(details)),
+      () => (doctor ? this.contacts().update(doctor.id, edited(doctor, details)) : this.contacts().add(details)),
       () => this.saved.emit(),
     );
   }
