@@ -350,6 +350,7 @@ describe('with an account', () => {
     await settle();
     expect(checklist()).toContain('Could not load your data.');
     for (const block of [today, schedule]) expect(block()).toContain('Your medications could not be shown.');
+    expect(page.querySelector('hs-skeleton')).toBeNull();
     api.fetchMedications.mockResolvedValue([pill('Iron', '08:00')]);
     await press("Retry Today's checklist");
     expect(today()).toContain('0 of 1');
@@ -361,6 +362,8 @@ describe('with an account', () => {
     fake.emit('a');
     await settle();
     for (const block of [today, schedule]) expect(block()).toContain('Loading your medications…');
+    // Doses today, the checklist and the schedule.
+    expect(page.querySelectorAll('hs-skeleton[aria-hidden="true"]')).toHaveLength(3);
   });
 });
 

@@ -19,7 +19,7 @@ const COMING_UP = 3;
   imports: [Doses, RouterLink, Topic],
   template: `
     <div class="row">
-      <hs-topic class="block block-blue tall weight" label="Weight" [source]="records">
+      <hs-topic class="block block-blue tall weight" label="Weight" [source]="records" [bars]="[80, 70]">
         @if (trend(); as trend) {
           <span aside class="trend">{{ trend.text }}</span>
         }
@@ -46,7 +46,7 @@ const COMING_UP = 3;
         }
       </hs-topic>
 
-      <hs-topic class="block block-yellow tall" label="Next appointment" [source]="appointments">
+      <hs-topic class="block block-yellow tall" label="Next appointment" [source]="appointments" [bars]="[70, 80]">
         @if (visits()[0]; as next) {
           <p class="countdown">
             @if (next.daysLeft === 0) {
@@ -66,7 +66,7 @@ const COMING_UP = 3;
         }
       </hs-topic>
 
-      <hs-topic class="block block-inverse tall" label="Sleep" [source]="records">
+      <hs-topic class="block block-inverse tall" label="Sleep" [source]="records" [bars]="[70, 80]">
         @if (sleep(); as sleep) {
           <div>
             <p class="stat">
@@ -97,7 +97,7 @@ const COMING_UP = 3;
     </div>
 
     <div class="row">
-      <hs-topic class="block" label="Blood pressure" [source]="records">
+      <hs-topic class="block" label="Blood pressure" [source]="records" [bars]="[80, 72]">
         @if (pressure(); as pressure) {
           <div>
             <p class="stat">{{ pressure.systolic }}<span class="slash">/</span>{{ pressure.diastolic }}</p>
@@ -153,7 +153,7 @@ const COMING_UP = 3;
         </section>
       }
 
-      <hs-topic class="block block-subtle coming" label="Coming up" [source]="appointments">
+      <hs-topic class="block block-subtle coming" label="Coming up" [source]="appointments" [bars]="[54, 54, 54, 44]">
         @if (visits().length > 0) {
           <ul class="rows">
             @for (visit of visits(); track visit.id + visit.date) {

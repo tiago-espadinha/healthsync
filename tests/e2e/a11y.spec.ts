@@ -173,6 +173,17 @@ for (const theme of ['light', 'dark'] as const) {
     expect(found).toEqual([]);
   });
 
+  test(`axe reports no violations while Home loads for an account in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await stubAccount(page);
+    // Never answered, so that Home stays loading.
+    await page.route('**/rest/v1/**', () => {});
+
+    await signIn(page);
+    await expect(page.getByText('Loading…')).toHaveCount(6);
+    expect(await checkWidths(page, testInfo, 'Home', 'loading', theme)).toEqual([]);
+  });
+
   test(`axe reports no violations in the states of Meds for an account in ${theme} mode`, async ({ page }, testInfo) => {
     await page.emulateMedia({ colorScheme: theme });
     await page.clock.setFixedTime(new Date('2025-01-15T10:00:00'));

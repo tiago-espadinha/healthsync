@@ -12,7 +12,7 @@ import { Topic } from './topic';
   imports: [RouterLink, Topic],
   host: { '[class.large]': 'large()' },
   template: `
-    <hs-topic class="block" [label]="label()" [source]="medications()">
+    <hs-topic class="block" [label]="label()" [source]="medications()" [bars]="bars()">
       @if (doses().length > 0 && !large()) {
         <p aside class="count" role="status">
           <span aria-hidden="true">{{ taken() }} / {{ doses().length }}</span>
@@ -168,6 +168,8 @@ export class Doses {
   readonly held = input(false);
   protected readonly label = computed(() => (this.large() ? "Today's checklist" : "Today's meds"));
   protected readonly medications = computed(() => this.session().medications);
+  /** Three rows, as the number is not known yet. */
+  protected readonly bars = computed(() => (this.large() ? [76, 76, 76] : [56, 56, 56]));
   private readonly clock = inject(Clock);
 
   protected readonly doses = computed(() => {

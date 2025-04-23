@@ -204,9 +204,11 @@ describe('one source failing', () => {
     await openSignedIn();
     expect(text('Weight')).toContain('Loading…');
     expect(text('Weight')).not.toContain('No weight');
+    expect(block('Weight').querySelector('hs-skeleton')?.getAttribute('aria-hidden')).toBe('true');
     pending.resolve([reading('weight', 70)]);
     await settle();
     expect(text('Weight')).toContain('70 kg');
+    expect(block('Weight').querySelector('hs-skeleton')).toBeNull();
   });
 
   it('offers no retry for unreadable data on this device', async () => {
