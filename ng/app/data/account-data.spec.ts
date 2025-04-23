@@ -866,6 +866,22 @@ describe('medication edits and ticks', () => {
       expect(medications.items()).toMatchObject([{ pillCount: 60, fullCount: 60 }]);
     });
 
+    it('sends a change only after the one before it was answered', async () => {
+      const medications = await account(stored({ pillCount: 3 }));
+      const tick = deferred<unknown>();
+      api.updateMedicationTaken.mockReturnValueOnce(tick.promise);
+      api.updateMedication.mockResolvedValue(answer({ pillCount: 60, fullCount: 60 }));
+      const ticked = medications.setTaken('edited', true);
+      const refilled = medications.refill('edited', 60);
+      await new Promise((done) => setTimeout(done));
+      expect(api.updateMedication).not.toHaveBeenCalled();
+
+      tick.reject(new Error('offline'));
+      await expect(ticked).rejects.toThrow('offline');
+      await refilled;
+      expect(medications.items()).toMatchObject([{ pillCount: 60, takenDays: [] }]);
+    });
+
     it('changes nothing when a save fails or the medication is not there', async () => {
       const medications = await account(stored({ pillCount: 3 }));
       const before = medications.items();

@@ -129,6 +129,8 @@ export class Appointments extends Collection<Appointment> {
 }
 
 export class Medications extends Collection<Medication> {
+  private lastChange: Promise<void> = Promise.resolve();
+
   constructor(private readonly session: Scope, private readonly api: DataApi, server: boolean) {
     super(session, 'medications', server ? () => api.fetchMedications() : undefined);
   }
@@ -178,8 +180,19 @@ export class Medications extends Collection<Medication> {
     );
   }
 
+  /**
+   * One at a time with an account: each answer replaces the whole row, so one that arrives late
+   * would bring back what a later change had replaced.
+   */
+  private change(...change: Parameters<Medications['writeChange']>): Promise<void> {
+    const run = () => this.writeChange(...change);
+    if (!this.onServer) return run();
+    this.lastChange = this.lastChange.then(run, run);
+    return this.lastChange;
+  }
+
   /** The server answers with the medication alone, so the days it was taken are worked out here for accounts too. */
-  private change(
+  private writeChange(
     id: string,
     next: (row: Medication) => Medication,
     save: (row: Medication, oldDay?: string) => Promise<Medication>,
