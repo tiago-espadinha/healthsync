@@ -22,7 +22,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'a11y', testMatch: 'a11y.spec.ts' },
+    // One test scans and captures up to six states at four widths, so it needs more than 30 s when busy.
+    { name: 'a11y', testMatch: 'a11y.spec.ts', timeout: 90_000 },
     { name: 'e2e', testMatch: 'layout.spec.ts' },
     { name: 'journeys', testDir: 'tests/e2e/journeys' },
   ],
