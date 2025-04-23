@@ -1,10 +1,14 @@
+import { createHash } from 'node:crypto';
 import type { Page } from '@playwright/test';
 
+// Each checkout gets its own pair of ports, so two can run browser tests at once.
+const PORT = 4300 + 2 * (createHash('sha256').update(process.cwd()).digest().readUInt16BE(0) % 300);
+
 /** The guest-only build. */
-export const ANGULAR_URL = 'http://localhost:4174';
+export const ANGULAR_URL = `http://localhost:${PORT}`;
 
 /** The Angular app with accounts. Its server does not exist: `account.ts` answers for it. */
-export const ACCOUNTS_URL = 'http://localhost:4175';
+export const ACCOUNTS_URL = `http://localhost:${PORT + 1}`;
 export const SUPABASE_URL = 'http://supabase.test';
 
 /** Every address of the Angular app with the heading it shows. */

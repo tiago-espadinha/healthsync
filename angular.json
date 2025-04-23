@@ -43,7 +43,8 @@
           "options": {
             "buildTarget": "healthsync:build:development",
             "tsConfig": "ng/tsconfig.spec.json",
-            "runner": "vitest"
+            "runner": "vitest",
+            "runnerConfig": "vitest.config.ts"
           }
         }
       }
