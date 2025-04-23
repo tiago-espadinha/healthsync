@@ -38,6 +38,7 @@ One hook per collection in `src/hooks/` chooses where its data lives.
 | --- | --- | --- |
 | Health records, appointments, medications | `localStorage` | Supabase |
 | Symptoms, doctor contacts | `localStorage` | `localStorage`, keyed by account |
+| Routines (Angular only) | `localStorage` | `localStorage`, keyed by account |
 
 - Browser storage is not encrypted.
 - Guest records are not imported into an account.
@@ -54,7 +55,7 @@ previous rows before rendering. Responses that arrive for an earlier session are
 ## Angular data services
 
 - `Auth` holds the user and an identity object that is replaced on every account change.
-- `AccountData.session` is derived from that identity and holds the six collections. An
+- `AccountData.session` is derived from that identity and holds the seven collections. An
   old session ignores late responses and rejects further changes.
 - A change is saved before it is shown, and a failed save rejects. Unreadable local data is
   left in place, and that collection reports an error and refuses changes.
@@ -73,7 +74,8 @@ The storage keys are the ones the React app uses. Several Angular tabs can be op
 ## Angular routes
 
 `ng/app/app.routes.ts` lists every address, and each screen's code loads on demand. Only
-Home, `/track`, `/plan`, `/meds`, `/visits` and `/sign-in` have content; the others are placeholders.
+Home, `/track`, `/plan`, `/meds`, `/visits`, `/routines` and `/sign-in` have content; the others are
+placeholders.
 
 - `App` shows the heading of the current route. Without an account it asks for guest mode
   at the requested address, then opens that screen. The choice is not stored, so a reload
@@ -169,6 +171,15 @@ Home, `/track`, `/plan`, `/meds`, `/visits` and `/sign-in` have content; the oth
 - No PDF is made while data is loading or could not be loaded. Its fonts cover Western
   European letters; anything else becomes `?`, and the page says so.
 
+## Angular routines
+
+- A routine asks for one reading of weight, blood pressure, sleep or heart rate on a local
+  day: every day, weekdays or once a week. `ng/app/data/routines.ts` works out what is due.
+- One reading clears one routine of its metric for that day, whatever its time.
+- The week runs from Monday to Sunday. Days before a routine was made, or before its metric
+  or days last changed, are not counted as missed.
+- Home shows the routines still due, and nothing while the readings load or have failed.
+
 ## Angular sign-in
 
 - `/sign-in` signs in, creates an account and signs out. It opens Home afterwards, unless
@@ -218,7 +229,7 @@ The Angular build gets them from `scripts/ng.mjs`, which reads them the way Vite
 
 ## Testing
 
-`npm test` covers the Angular routes, Home, readings, Plan, Meds, Visits and data services, mapping, record submission, account isolation and the lint toolchain.
+`npm test` covers the Angular routes, Home, readings, Plan, Meds, Visits, Routines and data services, mapping, record submission, account isolation and the lint toolchain.
 Playwright covers guest journeys and axe scans in guest-only builds of both apps, navigation and themes in the Angular app, and the layout of both apps. The
 [README](../README.md#checks) lists the commands and their limits. Live authentication,
 row level security and deployment are not tested.

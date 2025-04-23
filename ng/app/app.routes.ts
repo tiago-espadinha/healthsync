@@ -24,7 +24,7 @@ export const routes: Routes = [
   screen('meds', { heading: 'Meds' }, () => import('./meds/meds').then((m) => m.Meds)),
   screen('visits', { heading: 'Visits' }, visits),
   screen('visits/:id/:day', { heading: 'Visits' }, visits),
-  screen('routines', { heading: 'Routines' }, placeholder),
+  screen('routines', { heading: 'Routines' }, () => import('./routines/routines').then((m) => m.Routines)),
   screen('trends', { heading: 'Trends' }, placeholder),
   screen('care', { heading: 'Care' }, placeholder),
   screen('account', { heading: 'Account' }, placeholder),

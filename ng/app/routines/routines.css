@@ -1,0 +1,202 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-block);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-block);
+}
+
+.row > * {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.row > .due {
+  flex: 2 1 420px;
+  gap: 10px;
+  /* The main task of this screen: its heading stays as large as the others on a phone. */
+  --topic-label: var(--text-label);
+}
+
+.today:has(.next) {
+  justify-content: space-between;
+  min-height: 380px;
+}
+
+.count > :not(.visually-hidden) {
+  display: block;
+}
+
+.stat {
+  font-size: 150px;
+  line-height: 0.85;
+}
+
+.so-far {
+  margin-top: 4px;
+  font-weight: 800;
+  font-size: 28px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.next {
+  width: 100%;
+  padding-top: 16px;
+  border-top: var(--border) solid var(--text);
+}
+
+.title,
+.due-list .name,
+.time {
+  font-weight: 800;
+  font-size: var(--text-label);
+}
+
+.due-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.due-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  min-height: 64px;
+  padding: 8px 12px 8px 20px;
+  border-radius: var(--radius-row);
+}
+
+.due-list li:not(.done) {
+  background: var(--yellow);
+  color: var(--on-yellow);
+  color-scheme: light;
+  --focus: var(--on-yellow);
+}
+
+.due-list li:not(.done) .meta {
+  color: inherit;
+}
+
+.due-list .done {
+  background: var(--surface-subtle);
+}
+
+.inline-time {
+  display: none;
+}
+
+/* One column of times, with or without a button beside them. */
+.due-list .pill {
+  width: 136px;
+}
+
+.due-list .done {
+  padding-right: 164px;
+}
+
+.block-subtle {
+  gap: 10px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rows > li {
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.rows > li:last-child {
+  border-bottom: 0;
+}
+
+.rows button {
+  background: var(--surface);
+}
+
+.rows .name,
+.question,
+.status {
+  font-weight: 600;
+}
+
+.question {
+  width: 100%;
+}
+
+/* Always there, so that screen readers notice its text, but without a gap of its own. */
+.status:empty {
+  margin-top: -10px;
+}
+
+@media (max-width: 767.98px) {
+  .row > *,
+  .row > .due {
+    flex-basis: 100%;
+  }
+
+  .today:has(.next) {
+    gap: 14px;
+    min-height: 0;
+  }
+
+  .count {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px 12px;
+  }
+
+  .stat {
+    font-size: 120px;
+  }
+
+  .so-far {
+    /* On two lines beside the numeral. */
+    width: min-content;
+    min-width: 80px;
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.05;
+  }
+
+  .title,
+  .due-list .name,
+  .time {
+    font-size: 17px;
+  }
+
+  .due-list li {
+    padding: 8px 10px 8px 16px;
+  }
+
+  .time {
+    display: none;
+  }
+
+  .inline-time {
+    display: inline;
+  }
+
+  .due-list .pill {
+    width: auto;
+  }
+
+  .due-list .done {
+    padding-right: 10px;
+  }
+}

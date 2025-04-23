@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, untra
 import * as supabaseService from '../../../src/services/supabaseService';
 import { Auth, type Identity } from './auth';
 import type { Scope } from './collection';
-import { Appointments, Contacts, HealthRecords, Medications, Symptoms, Visits, type DataApi } from './collections';
+import { Appointments, Contacts, HealthRecords, Medications, Routines, Symptoms, Visits, type DataApi } from './collections';
 
 export const DATA_API = new InjectionToken<DataApi>('DATA_API', {
   providedIn: 'root',
@@ -19,6 +19,7 @@ export class AccountSession implements Scope {
   readonly symptoms: Symptoms;
   readonly contacts: Contacts;
   readonly visits: Visits;
+  readonly routines: Routines;
 
   constructor(
     readonly identity: Identity,
@@ -34,6 +35,7 @@ export class AccountSession implements Scope {
     this.symptoms = new Symptoms(this);
     this.contacts = new Contacts(this);
     this.visits = new Visits(this);
+    this.routines = new Routines(this);
   }
 
   isCurrent(): boolean {
@@ -59,8 +61,8 @@ export class AccountSession implements Scope {
 
   /** Follows a change another tab made to local storage. */
   refresh(changedKey: string | null): void {
-    const { healthRecords, appointments, medications, symptoms, contacts, visits } = this;
-    for (const collection of [healthRecords, appointments, medications, symptoms, contacts, visits]) {
+    const { healthRecords, appointments, medications, symptoms, contacts, visits, routines } = this;
+    for (const collection of [healthRecords, appointments, medications, symptoms, contacts, visits, routines]) {
       collection.refresh(changedKey);
     }
   }

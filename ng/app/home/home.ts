@@ -3,7 +3,8 @@ import { RouterLink } from '@angular/router';
 import { AccountData } from '../data/account-data';
 import { Clock } from '../data/clock';
 import { dateOf } from '../data/days';
-import { dayText, hoursAndMinutes, numberText, sleepText, timeText } from '../readings/format';
+import { routinesOn } from '../data/routines';
+import { LABELS, dayText, hoursAndMinutes, numberText, sleepText, timeText } from '../readings/format';
 import { Doses } from './doses';
 import { BANDS, latest, pressureBand, sleepWeek, upcoming, weightTrend } from './summary';
 import { Topic } from './topic';
@@ -127,6 +128,31 @@ const COMING_UP = 3;
 
       <hs-doses [session]="session" />
 
+      @if (due().length > 0) {
+        <section class="block routines" aria-labelledby="routines-due">
+          <h2 id="routines-due" class="block-label">Routines due</h2>
+          <ul class="rows">
+            @for (item of due(); track item.id) {
+              <li>
+                <div class="what">
+                  <p class="name">{{ item.name }}</p>
+                  <p class="meta">{{ item.time }}</p>
+                </div>
+                <a
+                  class="pill pill-strong"
+                  routerLink="/track"
+                  fragment="log"
+                  [state]="{ metric: item.metric }"
+                  [attr.aria-label]="'Log reading: ' + item.name + ', ' + item.time"
+                  >Log reading</a
+                >
+              </li>
+            }
+          </ul>
+          <a class="calendar" routerLink="/routines">Open routines</a>
+        </section>
+      }
+
       <hs-topic class="block block-subtle coming" label="Coming up" [source]="appointments" [bars]="[54, 54, 54, 44]">
         @if (visits().length > 0) {
           <ul class="rows">
@@ -196,6 +222,14 @@ export class Home {
       band: secondaryValue === undefined ? null : pressureBand(value, secondaryValue),
       when: timeText(record.recordedAt, this.thisYear()),
     };
+  });
+
+  /** Nothing while the readings load or have failed: they may already hold what looks due. */
+  protected readonly due = computed(() => {
+    if (this.records.loading() || this.records.error()) return [];
+    return routinesOn(this.session.routines.items(), this.records.items(), this.clock.today())
+      .filter(({ reading }) => !reading)
+      .map(({ routine: { id, metric, time } }) => ({ id, metric, time, name: LABELS[metric] }));
   });
 
   protected readonly visits = computed(() => upcoming(this.appointments.items(), this.clock.now()).slice(0, COMING_UP));

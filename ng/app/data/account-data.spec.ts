@@ -717,3 +717,27 @@ describe('medication edits and ticks', () => {
     expect(medications.items()[0]).not.toHaveProperty('takenDays');
   });
 });
+
+describe('routines', () => {
+  const details = { metric: 'weight', repeat: 'daily', time: '08:00' } as const;
+
+  it('keeps those of each account apart in this browser', async () => {
+    const data = setUp();
+    await signIn('a');
+    await data.session().routines.add(details);
+    expect(localStorage.getItem(`${STORAGE_KEYS.routines}:account:a`)).toContain('weight');
+    expect(localStorage.getItem(STORAGE_KEYS.routines)).toBeNull();
+
+    await signIn('b');
+    expect(data.session().routines.items()).toEqual([]);
+  });
+
+  it('leaves unreadable data alone', async () => {
+    localStorage.setItem(STORAGE_KEYS.routines, '{broken');
+    const data = setUp({ guestOnly: true });
+    await settle();
+    expect(data.session().routines.canSave).toBe(false);
+    await expect(data.session().routines.add(details)).rejects.toThrow();
+    expect(localStorage.getItem(STORAGE_KEYS.routines)).toBe('{broken');
+  });
+});

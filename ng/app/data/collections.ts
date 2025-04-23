@@ -6,6 +6,7 @@ import type {
   Medication,
   MetricType,
   RecurrencePattern,
+  Routine,
   SymptomEntry,
   SymptomSeverity,
   VisitNotes,
@@ -27,6 +28,7 @@ function stamped<T extends object>(data: T) {
   const now = new Date().toISOString();
   return { ...data, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
 }
+import { dayOf } from './days';
 
 const nothing = () => undefined;
 
@@ -174,6 +176,38 @@ export class Symptoms extends Collection<SymptomEntry> {
   /** Leave `recordedAt` out when the time was not changed. */
   update(id: string, change: SymptomChange): Promise<void> {
     return this.writeLocal(nothing, (rows) => newestFirst(changed<SymptomEntry>(id, change)(rows)), id);
+  }
+
+  remove(id: string): Promise<void> {
+    return this.writeLocal(nothing, without(id));
+  }
+}
+
+export type RoutineDetails = Pick<Routine, 'metric' | 'repeat' | 'weekday' | 'time'>;
+
+export class Routines extends Collection<Routine> {
+  constructor(session: Scope) {
+    super(session, 'routines');
+  }
+
+  add(details: RoutineDetails): Promise<void> {
+    return this.writeLocal(
+      () => stamped(details),
+      (rows, routine) => [...rows, routine],
+    );
+  }
+
+  update(id: string, details: RoutineDetails): Promise<void> {
+    return this.writeLocal(
+      nothing,
+      (rows: Routine[]) => {
+        const old = rows.find((row) => row.id === id);
+        const moved =
+          old && (old.metric !== details.metric || old.repeat !== details.repeat || old.weekday !== details.weekday);
+        return changed<Routine>(id, moved ? { ...details, scheduledFrom: dayOf(new Date()) } : details)(rows);
+      },
+      id,
+    );
   }
 
   remove(id: string): Promise<void> {

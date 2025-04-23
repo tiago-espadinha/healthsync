@@ -1,0 +1,137 @@
+<div class="row">
+  <section class="block block-blue today" aria-labelledby="routines-today">
+    <h2 id="routines-today" class="block-label">Routines today</h2>
+    @if (empty(); as text) {
+      <p>{{ text }}</p>
+    } @else {
+      <p class="count" role="status">
+        <span class="stat stat-l" aria-hidden="true">{{ done() }}/{{ today().length }}</span>
+        <span class="visually-hidden">{{ done() }} of {{ today().length }}</span>&ngsp;
+        <span class="so-far">done so far</span>
+      </p>
+      <div class="next">
+        @if (next(); as next) {
+          <p class="title">Next: {{ next.name }}</p>
+          <p>Planned for {{ next.time }}</p>
+        } @else {
+          <p class="title">All done for today.</p>
+        }
+      </div>
+    }
+    @if (unused() && routines.canSave) {
+      <button type="button" (click)="focus('routine')">Add a routine</button>
+    }
+  </section>
+
+  @if (!unused()) {
+    <hs-topic class="block due" label="Due today" [source]="records">
+      @if (empty(); as text) {
+        <p>{{ text }}</p>
+      } @else {
+        <ul class="due-list">
+          @for (item of today(); track item.id) {
+            <li [class.done]="item.done">
+              <div class="row-main">
+                <p class="name">{{ item.name }}</p>
+                <p class="meta"><span class="inline-time">{{ item.time }}, </span>{{ item.note }}</p>
+              </div>
+              <span class="time">{{ item.time }}</span>
+              @if (!item.done) {
+                <a
+                  class="pill pill-strong"
+                  routerLink="/track"
+                  fragment="log"
+                  [state]="{ metric: item.metric }"
+                  [attr.aria-label]="'Log reading: ' + item.name + ', ' + item.time"
+                  >Log reading</a
+                >
+              }
+            </li>
+          }
+        </ul>
+        <p class="meta">A reading logged today clears its routine.</p>
+      }
+    </hs-topic>
+  }
+</div>
+
+<div class="row">
+  <hs-routine-week [week]="week()" [empty]="weekEmpty()" />
+
+  @if (routines.canSave) {
+    <section class="block block-yellow" aria-labelledby="routine">
+      <h2 id="routine" class="block-label" tabindex="-1">{{ draft().routine ? 'Edit routine' : 'New routine' }}</h2>
+      @for (current of [draft()]; track current) {
+        <hs-routine-form
+          [draft]="current"
+          [routines]="routines"
+          [saving]="saving()"
+          (savingChange)="setSaving($event)"
+          (saved)="afterSave()"
+          (closed)="close()"
+        />
+      }
+    </section>
+  }
+
+  <section class="block block-subtle" aria-labelledby="your-routines">
+    <h2 id="your-routines" class="block-label" tabindex="-1">Your routines</h2>
+    @if (routines.error(); as error) {
+      <p class="notice" role="alert">{{ error }}</p>
+    } @else {
+      <ul class="rows">
+        @for (routine of list(); track routine.id) {
+          <li>
+            <div class="row-main">
+              <p class="name">{{ routine.name }}</p>
+              <p class="meta">{{ routine.about }}</p>
+            </div>
+            @if (confirming() === routine.id) {
+              <p class="question" id="delete-question">Delete this routine? Your readings stay.</p>
+            }
+            <div class="actions">
+              @if (confirming() === routine.id) {
+                <button type="button" [attr.aria-label]="'Yes, delete ' + routine.label" (click)="remove(routine.id, $event)">
+                  Yes, delete
+                </button>
+                <button type="button" id="keep-routine" aria-describedby="delete-question" (click)="keep(routine.id)">Keep</button>
+              } @else {
+                <button
+                  type="button"
+                  [id]="'edit-' + routine.id"
+                  [disabled]="saving()"
+                  [attr.aria-label]="'Edit ' + routine.label"
+                  (click)="edit({ routine: routine.source })"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  [id]="'delete-' + routine.id"
+                  [disabled]="saving()"
+                  [attr.aria-label]="'Delete ' + routine.label"
+                  (click)="ask(routine.id)"
+                >
+                  Delete
+                </button>
+              }
+            </div>
+          </li>
+        } @empty {
+          <li class="none">Nothing yet. Add a reading you want to log regularly.</li>
+        }
+      </ul>
+    }
+    @if (failed(); as message) {
+      <p class="notice" role="alert">{{ message }}</p>
+    }
+    <p class="status" role="status">
+      @for (message of status(); track message) {
+        <span>{{ message.text }}</span>
+      }
+    </p>
+    @if (records.onServer) {
+      <p class="meta">Routines are kept in this browser only, not with your account.</p>
+    }
+  </section>
+</div>
