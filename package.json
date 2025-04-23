@@ -14,7 +14,7 @@
     "test:e2e": "playwright test --project=e2e",
     "test:journeys": "playwright test --project=journeys",
     "test:database": "node --test tests/database.test.mjs",
-    "test:service": "tsx --experimental-test-module-mocks --test tests/supabaseService.test.mjs",
+    "test:service": "tsx --experimental-test-module-mocks --test tests/supabaseService.test.mjs tests/importService.test.mjs",
     "test:lint-compat": "node --test tests/lint-compat.test.mjs",
     "test:ng": "TZ=America/New_York ng test --watch=false"
   },
