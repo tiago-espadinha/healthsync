@@ -41,6 +41,7 @@ const ROWS = {
   checkups: { id: id(7), name: 'Dentist', every_months: 6, appointment_id: id(2) },
   visits: { id: id(8), appointment_id: id(2), day: '2026-01-02', follow_up_id: id(2) },
   visit_questions: { id: id(9), visit_id: id(8), text: 'Synthetic?' },
+  dose_days: { id: id(10), medication_id: id(3), day: '2026-01-02' },
 };
 const TABLES = Object.keys(ROWS);
 
@@ -59,7 +60,7 @@ const as = (user, run) =>
     await tx.exec(`SET LOCAL ROLE ${user ? 'authenticated' : 'anon'}`);
     return run(tx);
   });
-/** The columns and rules of the tables, whatever order they were made in. */
+/** The columns and rules of the tables, and the functions, whatever order they were made in. */
 const shape = async (database) => {
   const { rows } = await database.query(`
     SELECT concat_ws(' ', table_name, column_name, data_type, is_nullable, column_default) AS line
@@ -68,6 +69,8 @@ const shape = async (database) => {
       FROM pg_constraint WHERE connamespace = 'public'::regnamespace
     UNION ALL SELECT concat_ws(' ', tablename, policyname, roles, cmd, qual, with_check) FROM pg_policies
     UNION ALL SELECT indexdef FROM pg_indexes WHERE schemaname = 'public'
+    UNION ALL SELECT concat_ws(' ', pg_get_functiondef(oid), proacl) FROM pg_proc
+      WHERE pronamespace = 'public'::regnamespace AND prolang = (SELECT oid FROM pg_language WHERE lanname = 'plpgsql')
     ORDER BY line`);
   return rows.map(({ line }) => line);
 };
@@ -135,7 +138,7 @@ for (const table of TABLES) {
 
   test(`${table}: the owner of a row cannot change`, async () => {
     // Without the rows that refer to it, so that only the policy can refuse.
-    const referring = { appointments: ['visits', 'checkups'], visits: ['visit_questions'] }[table] ?? [];
+    const referring = { appointments: ['visits', 'checkups'], visits: ['visit_questions'], medications: ['dose_days'] }[table] ?? [];
     for (const other of referring) await db.query(`DELETE FROM ${other}`);
     await assert.rejects(as(A, (tx) => tx.query(`UPDATE ${table} SET user_id = $1`, [B])), /row-level security/);
   });
@@ -145,6 +148,7 @@ for (const [table, row] of [
   ['checkups', { name: 'Dentist', every_months: 6, appointment_id: id(2) }],
   ['visits', { appointment_id: id(2), day: '2026-02-02' }],
   ['visit_questions', { visit_id: id(8), text: 'Synthetic?' }],
+  ['dose_days', { medication_id: id(3), day: '2026-02-02' }],
 ]) {
   test(`${table}: a row cannot refer to what someone else owns`, async () => {
     await assert.rejects(as(B, (tx) => insert(tx, table, { user_id: B, ...row })), /foreign key/);
@@ -189,4 +193,82 @@ test('a weekly routine needs its day', async () => {
   const weekly = { user_id: A, metric: 'sleep', repeat: 'weekly', time: '08:00' };
   await assert.rejects(as(A, (tx) => insert(tx, 'routines', weekly)), /check constraint/);
   await as(A, (tx) => insert(tx, 'routines', { ...weekly, weekday: 0 }));
+});
+
+/** Counts the pills of A's medication, without a dose taken yet. */
+async function countPills(count, takenToday = false) {
+  await db.exec('DELETE FROM dose_days');
+  await db.query('UPDATE medications SET pill_count = $1, full_count = $1, taken_today = $2', [count, takenToday]);
+}
+const tick = (user, day, taken, oldDay = null) =>
+  as(user, (tx) => tx.query('SELECT * FROM set_dose_taken($1, $2, $3, $4)', [id(3), day, taken, oldDay]));
+const edit = (user, changes, oldDay = null) =>
+  as(user, (tx) => tx.query('SELECT * FROM edit_medication($1, $2, $3)', [id(3), changes, oldDay]));
+const doses = async () =>
+  (await db.query('SELECT day::text, pill FROM dose_days ORDER BY day')).rows.map(({ day, pill }) => [day, pill]);
+
+test('a tick takes one pill however often it is sent, and undoing it gives that pill back', async () => {
+  await countPills(2);
+  assert.equal((await tick(A, '2026-01-02', true)).rows[0].pill_count, 1);
+  assert.equal((await tick(A, '2026-01-02', true)).rows[0].pill_count, 1);
+  assert.deepEqual(await doses(), [['2026-01-02', true]]);
+
+  assert.equal((await tick(A, '2026-01-02', false)).rows[0].pill_count, 2);
+  assert.equal((await tick(A, '2026-01-02', false)).rows[0].pill_count, 2);
+  assert.deepEqual(await doses(), []);
+});
+
+test('a dose taken without a pill left, or without a count, gives none back', async () => {
+  for (const count of [0, null]) {
+    await countPills(count);
+    assert.equal((await tick(A, '2026-01-02', true)).rows[0].pill_count, count);
+    assert.deepEqual(await doses(), [['2026-01-02', false]]);
+    assert.equal((await tick(A, '2026-01-02', false)).rows[0].pill_count, count);
+  }
+});
+
+test('a tick from before the days were recorded keeps its day through the next change', async () => {
+  for (const change of [() => tick(A, '2026-01-02', true, '2026-01-01'), () => edit(A, { name: 'New' }, '2026-01-01')]) {
+    await countPills(5, true);
+    const { rows: [saved] } = await change();
+    assert.equal(saved.taken_today, false);
+    assert.deepEqual((await doses())[0], ['2026-01-01', false]);
+  }
+  // A device that has not heard of the change must not bring the day back.
+  await tick(A, '2026-01-01', false);
+  await edit(A, { name: 'Newer' }, '2026-01-01');
+  assert.deepEqual(await doses(), []);
+});
+
+test('an edit changes only the columns it names, and never whose medication it is', async () => {
+  await countPills(5);
+  await edit(A, { dosage: '5 mg' });
+  const { rows: [saved] } = await edit(A, { name: 'New', time: '09:30', user_id: B, id: id(99) });
+  assert.deepEqual(
+    [saved.id, saved.user_id, saved.name, saved.time, saved.dosage, saved.pill_count, saved.full_count],
+    [id(3), A, 'New', '09:30:00', '5 mg', 5, 5],
+  );
+  assert.equal((await edit(A, { dosage: null })).rows[0].dosage, null);
+});
+
+test('a new count settles the earlier ticks, and other edits do not', async () => {
+  await countPills(5);
+  await tick(A, '2026-01-02', true);
+  await edit(A, { name: 'New' });
+  assert.deepEqual(await doses(), [['2026-01-02', true]]);
+
+  await edit(A, { pill_count: 30, full_count: 30 });
+  assert.equal((await tick(A, '2026-01-02', false)).rows[0].pill_count, 30);
+  await assert.rejects(edit(A, { pill_count: -1 }), /check constraint/);
+});
+
+test('nobody else can tick or edit a medication, signed in or not', async () => {
+  await countPills(5);
+  const before = await all('medications');
+  for (const change of [(user) => tick(user, '2026-01-02', true), (user) => edit(user, { name: 'Taken over' })]) {
+    await assert.rejects(change(B), /no rows/);
+    await assert.rejects(change(null), /permission denied for function/);
+  }
+  assert.deepEqual(await all('medications'), before);
+  assert.deepEqual(await doses(), []);
 });
