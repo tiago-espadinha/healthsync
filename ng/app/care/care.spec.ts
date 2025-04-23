@@ -144,6 +144,18 @@ describe('emergency card', () => {
     expect(stored('emergencyCard')).toEqual([]);
   });
 
+  it('shows an old phone without digits as text, and saves the other fields around it', async () => {
+    store('emergencyCard', [{ id: 'card', callPhone: 'ask Ana', createdAt: MADE, updatedAt: MADE }]);
+    await openAsGuest();
+    expect(card()).toContain('ask Ana');
+    expect(page.querySelector('[aria-labelledby="emergency-card"] a')).toBeNull();
+
+    await press('Edit card');
+    await fill({ allergies: 'Latex' });
+
+    expect(stored('emergencyCard')).toEqual([expect.objectContaining({ allergies: 'Latex', callPhone: 'ask Ana' })]);
+  });
+
   it('keeps the typed values when the save fails', async () => {
     await openAsGuest();
     await press('Edit card');

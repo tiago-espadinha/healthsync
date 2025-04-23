@@ -69,9 +69,10 @@ export class CardForm {
       // Only what was edited, so that a change from another tab is not undone.
       if (value !== this.card()?.[field]) change[field] = value;
     }
-    const phone = String(typed.get('callPhone') ?? '').trim();
-    this.phoneError.set(phone && !hasDigits(phone) ? 'Enter a phone number, or leave it empty.' : '');
-    if (this.phoneError()) {
+    // Only a new number is checked, so that an old one does not block the other fields.
+    const invalid = change.callPhone !== undefined && !hasDigits(change.callPhone);
+    this.phoneError.set(invalid ? 'Enter a phone number, or leave it empty.' : '');
+    if (invalid) {
       this.form.focusInvalid();
       return;
     }
