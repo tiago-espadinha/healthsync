@@ -26,9 +26,9 @@ import type {
   VisitNotes,
   VisitQuestion,
 } from '../../../src/types';
-import { Collection, type Scope } from './collection';
+import { Collection, DeletedElsewhereError, type Scope } from './collection';
 import { dayOf } from './days';
-import { doseDay, isTaken, withEdit, withRefill, withTaken, type MedicationEdit } from './doses';
+import { doseDay, takenDays, withEdit, withRefill, withTaken, type MedicationEdit } from './doses';
 
 export type DataApi = typeof api;
 export type { CardDetails, CheckupDetails, ContactDetails, TargetValues, VisitChange };
@@ -133,10 +133,9 @@ export class Medications extends Collection<Medication> {
     super(session, 'medications', server ? () => api.fetchMedications() : undefined);
   }
 
-  /** `pillCount` is kept for guests only: the server has no column for it. */
   add(name: string, time: string, dosage?: string, pillCount?: number): Promise<void> {
     return this.write<Medication>(
-      () => this.api.createMedication(this.session.accountId!, name, time, dosage),
+      () => this.api.createMedication(this.session.accountId!, name, time, dosage, pillCount),
       () => stamped({ name, time, dosage, takenToday: false, pillCount, fullCount: pillCount }),
       (rows, medication) => [...others(rows, medication), medication],
     );
@@ -144,16 +143,15 @@ export class Medications extends Collection<Medication> {
 
   update(id: string, edit: MedicationEdit): Promise<void> {
     const now = new Date();
-    return this.write<Medication | undefined>(
-      () => {
-        const { name, time, dosage } = edit;
-        const row = this.items().find((medication) => medication.id === id);
-        const takenToday = row !== undefined && isTaken(row, doseDay(time, now));
-        return this.api.updateMedication(id, { name, time, dosage, takenToday });
-      },
-      nothing,
-      (rows, saved) => rows.map((row) => (row.id === id ? (saved ?? withEdit(row, edit, now)) : row)),
+    const { name, time, dosage } = edit;
+    return this.change(
       id,
+      (row) => withEdit(row, edit, now),
+      (row, oldDay) => {
+        const { pillCount, fullCount } = withEdit(row, edit, now);
+        const counts = edit.pillCount === undefined ? {} : { pillCount, fullCount };
+        return this.api.updateMedication(id, { name, time, dosage, ...counts }, oldDay);
+      },
     );
   }
 
@@ -161,22 +159,43 @@ export class Medications extends Collection<Medication> {
     return this.write(() => this.api.deleteMedication(id), nothing, without(id));
   }
 
-  /** For guests only, like the count itself. */
   refill(id: string, count: number): Promise<void> {
-    return this.writeLocal(nothing, (rows) => rows.map((row) => (row.id === id ? withRefill(row, count, new Date()) : row)), id);
+    const now = new Date();
+    return this.change(
+      id,
+      (row) => withRefill(row, count, now),
+      (_, oldDay) => this.api.updateMedication(id, { pillCount: count, fullCount: count }, oldDay),
+    );
   }
 
-  /**
-   * A guest's tick counts for `day`, or else for the dose that is current; see `doseDay`.
-   * An account's day comes from the time the server saves it.
-   */
+  /** Counts for `day`, or else for the dose that is current; see `doseDay`. */
   setTaken(id: string, taken: boolean, day?: string): Promise<void> {
-    return this.write(
-      () => this.api.updateMedicationTaken(id, taken),
+    const now = new Date();
+    return this.change(
+      id,
+      (row) => withTaken(row, taken, now, day),
+      (row, oldDay) => this.api.updateMedicationTaken(id, day ?? doseDay(row.time, now), taken, oldDay),
+    );
+  }
+
+  /** The server answers with the medication alone, so the days it was taken are worked out here for accounts too. */
+  private change(
+    id: string,
+    next: (row: Medication) => Medication,
+    save: (row: Medication, oldDay?: string) => Promise<Medication>,
+  ): Promise<void> {
+    return this.write<Medication | undefined>(
+      () => {
+        const row = this.items().find((medication) => medication.id === id);
+        if (!row) throw new DeletedElsewhereError();
+        return save(row, row.takenToday ? doseDay(row.time, new Date(row.updatedAt)) : undefined);
+      },
       nothing,
-      this.onServer
-        ? changed<Medication>(id, { takenToday: taken })
-        : (rows) => rows.map((row) => (row.id === id ? withTaken(row, taken, new Date(), day) : row)),
+      (rows, saved) =>
+        rows.map((row) => {
+          if (row.id !== id) return row;
+          return saved ? { ...saved, takenDays: takenDays(next(row)) } : next(row);
+        }),
       id,
     );
   }

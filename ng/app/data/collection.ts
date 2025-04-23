@@ -81,11 +81,6 @@ export class Collection<T extends { id: string }> {
     }
   }
 
-  /** For changes that have no server side. */
-  protected writeLocal<R>(device: () => R, apply: (rows: T[], value: R) => T[], changedId?: string): Promise<void> {
-    return this.write(() => Promise.reject(new Error('This data is kept on this device.')), device, apply, changedId);
-  }
-
   /**
    * `server` runs for a server collection, `device` for a local one. A failure, or a
    * session that is not current, rejects and changes nothing. Pass `changedId` when editing

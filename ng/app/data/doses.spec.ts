@@ -13,7 +13,7 @@ const medication = (change: Partial<Medication> = {}): Medication => ({
   ...change,
 });
 
-/** As the first version of the app and the server store a tick. */
+/** As the first version of the app stored a tick. */
 const flagged = (time: string, updatedAt: Date) => medication({ time, takenToday: true, updatedAt: updatedAt.toISOString() });
 
 describe('doseDay', () => {
@@ -54,6 +54,13 @@ describe('takenDays', () => {
     expect(takenDays(ticked).map(({ day }) => day)).toEqual(['2026-01-09', '2026-01-10']);
     const unticked = medication({ takenDays: [...days, { day: '2026-01-10', pill: true }], updatedAt: at(10, 10).toISOString() });
     expect(takenDays(unticked)).toEqual(days);
+  });
+
+  it('are the days alone for an account, whenever the medication was changed', () => {
+    const days = [{ day: '2026-01-10', pill: true }];
+    const row = medication({ takenToday: undefined, takenDays: days, updatedAt: at(10, 10).toISOString() });
+    expect(takenDays(row)).toEqual(days);
+    expect(takenDays({ ...row, takenDays: [] })).toEqual([]);
   });
 });
 

@@ -26,10 +26,11 @@ export function doseDay(time: string, now: Date): string {
 }
 
 /**
- * The days with a dose taken. For the dose day of the last change `takenToday` decides,
- * because the server records nothing else, nor did the first version of the app.
+ * The days with a dose taken. For the dose day of the last change `takenToday` decides, when
+ * it is there, because the first version of the app recorded nothing else.
  */
 export function takenDays({ time, takenToday, takenDays: days = [], updatedAt }: Medication): TakenDay[] {
+  if (takenToday === undefined) return days;
   const day = doseDay(time, new Date(updatedAt));
   if (days.some((taken) => taken.day === day) === takenToday) return days;
   return takenToday ? [...days, { day, pill: false }] : days.filter((taken) => taken.day !== day);

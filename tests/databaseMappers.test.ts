@@ -5,7 +5,7 @@ import {
   mapCheckup,
   mapContact,
   mapEmergencyCard,
-  mapHealthRecord,
+  mapDoseDay, mapHealthRecord,
   mapMedication,
   mapRoutine,
   mapSymptom,
@@ -43,13 +43,29 @@ test('record mapping preserves secondary values and omits absent optional values
   assert.equal(mapHealthRecord({ ...row, secondary_value: null }).secondaryValue, undefined);
 });
 
-test('medication mapping preserves taken state and optional dosage', () => {
+test('medication mapping keeps an old tick, an empty count and optional columns apart', () => {
   const row: Database['public']['Tables']['medications']['Row'] = {
     id: 'medication-fixture', user_id: 'synthetic-user', name: 'Synthetic fixture',
-    time: '09:00', dosage: null, taken_today: true, created_at: timestamp, updated_at: timestamp,
+    time: '09:00', dosage: null, taken_today: true, pill_count: 0, full_count: 30, created_at: timestamp, updated_at: timestamp,
   };
   assert.equal(mapMedication(row).takenToday, true);
   assert.equal(mapMedication(row).dosage, undefined);
+  assert.equal(mapMedication(row).pillCount, 0);
+  assert.equal(mapMedication(row).fullCount, 30);
+
+  const uncounted = mapMedication({ ...row, taken_today: false, pill_count: null, full_count: null });
+  assert.equal(uncounted.takenToday, undefined);
+  assert.equal(uncounted.pillCount, undefined);
+  assert.equal(uncounted.fullCount, undefined);
+  assert.equal('takenDays' in uncounted, false);
+});
+
+test('a dose day keeps only its day and whether it took a pill', () => {
+  const row: Database['public']['Tables']['dose_days']['Row'] = {
+    id: 'day-1', user_id: 'synthetic-user', medication_id: 'm1', day: '2026-01-31', pill: false,
+    created_at: timestamp, updated_at: timestamp,
+  };
+  assert.deepEqual(mapDoseDay(row), { day: '2026-01-31', pill: false });
 });
 
 const stamps = { created_at: timestamp, updated_at: '2026-01-02T12:00:00Z' };

@@ -279,7 +279,7 @@ describe("today's meds", () => {
     expect(boxes()[0].getAttribute('aria-disabled')).toBe('true');
     boxes()[0].click();
     expect(boxes()[0].checked).toBe(true);
-    expect(api.updateMedicationTaken.mock.calls).toEqual([['Iron', true]]);
+    expect(api.updateMedicationTaken.mock.calls).toEqual([['Iron', '2026-03-10', true, undefined]]);
 
     pending.reject(new Error('offline'));
     await settle();

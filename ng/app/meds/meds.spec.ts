@@ -313,7 +313,7 @@ describe('with an account', () => {
     expect(input('pillCount')).toBeNull();
     await fill({ name: 'Zinc', time: '09:00' });
     await submit();
-    expect(api.createMedication.mock.calls).toEqual([['a', 'Zinc', '09:00', undefined]]);
+    expect(api.createMedication.mock.calls).toEqual([['a', 'Zinc', '09:00', undefined, undefined]]);
     expect(schedule()).toContain('Zinc');
   });
 
