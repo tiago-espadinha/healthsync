@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, input, viewChild } from '@angular/core';
+import { Skeleton } from '../shell/skeleton';
 
 /** What a block needs to know about the rows it shows. */
 interface Source {
@@ -12,6 +13,7 @@ interface Source {
 @Component({
   selector: 'hs-topic',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Skeleton],
   template: `
     <div class="head">
       <h2 #heading class="block-label" tabindex="-1">{{ label() }}</h2>
@@ -31,7 +33,10 @@ interface Source {
         </button>
       }
     } @else if (source().loading()) {
-      <p>Loading…</p>
+      <p [class.visually-hidden]="bars().length > 0">Loading…</p>
+      @if (bars().length > 0) {
+        <hs-skeleton [bars]="bars()" />
+      }
     } @else {
       <ng-content />
     }
@@ -55,6 +60,8 @@ interface Source {
 export class Topic {
   readonly label = input.required<string>();
   readonly source = input.required<Source>();
+  /** Heights of the parts of the content, to hold its place while loading. Without them only a line says so. */
+  readonly bars = input<readonly number[]>([]);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
   protected async retry(): Promise<void> {

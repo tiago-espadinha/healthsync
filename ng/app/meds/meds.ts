@@ -13,6 +13,7 @@ import { EARLY_MINUTES, currentDose, needsRefill } from '../data/doses';
 import { Reminders } from '../data/reminders';
 import { Doses } from '../home/doses';
 import { capitalized, clockTime } from '../readings/format';
+import { Skeleton } from '../shell/skeleton';
 import { DoseWeek } from './dose-week';
 import { MedicationForm, type Draft } from './medication-form';
 import { ReminderSettings } from './reminder-settings';
@@ -21,13 +22,16 @@ import { ReminderSettings } from './reminder-settings';
 @Component({
   selector: 'hs-meds',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DoseWeek, Doses, MedicationForm, ReminderSettings],
+  imports: [DoseWeek, Doses, MedicationForm, ReminderSettings, Skeleton],
   template: `
     <div class="row">
       <section class="block block-blue today" aria-labelledby="doses-today">
         <h2 id="doses-today" class="block-label">Doses today</h2>
         @if (empty(); as text) {
-          <p>{{ text }}</p>
+          <p [class.visually-hidden]="loading()">{{ text }}</p>
+          @if (loading()) {
+            <hs-skeleton [bars]="[104, 56]" />
+          }
         } @else {
           <p class="count" role="status">
             <span class="stat stat-l" [class.long]="count().length > 3" aria-hidden="true">{{ count() }}</span>
@@ -54,7 +58,10 @@ import { ReminderSettings } from './reminder-settings';
       <section class="block block-subtle" aria-labelledby="schedule">
         <h2 id="schedule" class="block-label" tabindex="-1">Schedule and stock</h2>
         @if (empty(); as text) {
-          <p>{{ text }}</p>
+          <p [class.visually-hidden]="loading()">{{ text }}</p>
+          @if (loading()) {
+            <hs-skeleton [bars]="[56, 56, 56]" />
+          }
         } @else {
           <ul class="rows">
             @for (medication of schedule(); track medication.id) {
@@ -131,7 +138,7 @@ import { ReminderSettings } from './reminder-settings';
     .editing {
       align-items: flex-start;
     }
-    .today:has(.next) {
+    .today:has(.next, hs-skeleton) {
       justify-content: space-between;
       min-height: 380px;
     }
@@ -195,7 +202,7 @@ import { ReminderSettings } from './reminder-settings';
       .row > .checklist {
         flex-basis: 100%;
       }
-      .today:has(.next) {
+      .today:has(.next, hs-skeleton) {
         gap: 14px;
         min-height: 0;
       }
@@ -266,10 +273,13 @@ export class Meds {
     }),
   );
 
+  /** Whether the rows are on their way, rather than failed. */
+  protected readonly loading = computed(() => !this.medications.error() && this.medications.loading());
+
   /** Said instead of the doses when there are none to show. The checklist has the details of an error, and Retry. */
   protected readonly empty = computed(() => {
     if (this.medications.error()) return 'Your medications could not be shown.';
-    if (this.medications.loading()) return 'Loading your medications…';
+    if (this.loading()) return 'Loading your medications…';
     return this.medications.items().length === 0 ? 'No medication added yet.' : undefined;
   });
   protected readonly weekEmpty = computed(() => {

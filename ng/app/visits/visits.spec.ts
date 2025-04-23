@@ -192,6 +192,14 @@ describe('which visit', () => {
 });
 
 describe('since the last visit', () => {
+  it('says in view that an account is loading, with no skeleton', async () => {
+    api.fetchAppointments.mockReturnValueOnce(new Promise<never>(() => {}));
+    await openSignedIn();
+    const line = [...page.querySelectorAll('hs-topic p')].find((item) => item.textContent === 'Loading…');
+    expect(line?.classList.contains('visually-hidden')).toBe(false);
+    expect(page.querySelector('hs-skeleton')).toBeNull();
+  });
+
   it('sums up the readings, symptoms and medication from the last visit on', async () => {
     store('appointments', earlier, next);
     store('health_records',
