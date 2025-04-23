@@ -3,6 +3,7 @@ import {
   mapAppointment,
   mapCheckup,
   mapContact,
+  mapDoseDay,
   mapEmergencyCard,
   mapHealthRecord,
   mapMedication,
@@ -22,6 +23,7 @@ import type {
   RecurrencePattern,
   Routine,
   SymptomEntry,
+  TakenDay,
   Target,
   VisitNotes,
   VisitQuestion,
@@ -222,22 +224,34 @@ export async function deleteAppointment(id: string): Promise<void> {
 }
 
 // Medications
+/** With the days each was taken. */
 export async function fetchMedications(): Promise<Medication[]> {
-  if (!supabase) return [];
-  const { data, error } = await supabase
-    .from('medications')
-    .select('*')
-    .order('time', { ascending: true });
+  const client = supabase;
+  if (!client) return [];
+  const [{ data, error }, days] = await Promise.all([
+    client.from('medications').select('*').order('time', { ascending: true }),
+    fetchEvery((after) => {
+      const query = client.from('dose_days').select('id, medication_id, day, pill', { count: 'exact' });
+      return (after ? query.gt('id', after) : query).order('id');
+    }),
+  ]);
 
   if (error) throw error;
-  return (data ?? []).map(mapMedication);
+  const taken = new Map<string, TakenDay[]>();
+  for (const row of days) {
+    const of = taken.get(row.medication_id);
+    if (of) of.push(mapDoseDay(row));
+    else taken.set(row.medication_id, [mapDoseDay(row)]);
+  }
+  return data.map((row) => ({ ...mapMedication(row), takenDays: taken.get(row.id) ?? [] }));
 }
 
 export async function createMedication(
   userId: string,
   name: string,
   time: string,
-  dosage?: string
+  dosage?: string,
+  pillCount?: number,
 ): Promise<Medication> {
   if (!supabase) throw new Error('Supabase not configured');
   const { data, error } = await supabase
@@ -247,6 +261,8 @@ export async function createMedication(
       name,
       time,
       dosage: dosage ?? null,
+      pill_count: pillCount ?? null,
+      full_count: pillCount ?? null,
     })
     .select()
     .single();
@@ -255,38 +271,35 @@ export async function createMedication(
   return mapMedication(data);
 }
 
-type MedicationChange = Pick<Medication, 'name' | 'time' | 'dosage' | 'takenToday'>;
+/** Holds only what was changed; an optional field without a value is cleared. */
+export type MedicationChange = Partial<Pick<Medication, 'name' | 'time' | 'dosage' | 'pillCount' | 'fullCount'>>;
 
-/** Always sends `takenToday`: saving moves `updatedAt`, so an old tick left as it is would look current. */
-export async function updateMedication(id: string, change: MedicationChange): Promise<Medication> {
+/** `oldDay` is the day that a `takenToday` still on the row is for, so that the server can keep it. */
+export async function updateMedication(id: string, change: MedicationChange, oldDay?: string): Promise<Medication> {
   if (!supabase) throw new Error('Supabase not configured');
-  const { data, error } = await supabase
-    .from('medications')
-    .update({
+  const { data, error } = await supabase.rpc('edit_medication', {
+    medication: id,
+    changes: {
       name: change.name,
       time: change.time,
-      dosage: change.dosage ?? null,
-      taken_today: change.takenToday,
-    })
-    .eq('id', id)
-    .select()
-    .single();
+      dosage: sent(change, 'dosage'),
+      pill_count: sent(change, 'pillCount'),
+      full_count: sent(change, 'fullCount'),
+    },
+    old_day: oldDay,
+  });
 
   if (error) throw error;
   return mapMedication(data);
 }
 
-export async function updateMedicationTaken(id: string, takenToday: boolean): Promise<void> {
+/** Ticks or unticks the dose of `day`, with the pill it takes or gives back. See `updateMedication` for `oldDay`. */
+export async function updateMedicationTaken(id: string, day: string, taken: boolean, oldDay?: string): Promise<Medication> {
   if (!supabase) throw new Error('Supabase not configured');
-  const { error } = await supabase
-    .from('medications')
-    .update({ taken_today: takenToday })
-    .eq('id', id)
-    // Without a row to return, an update of nothing would count as saved.
-    .select('id')
-    .single();
+  const { data, error } = await supabase.rpc('set_dose_taken', { medication: id, dose_day: day, taken, old_day: oldDay });
 
   if (error) throw error;
+  return mapMedication(data);
 }
 
 export async function deleteMedication(id: string): Promise<void> {

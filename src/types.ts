@@ -32,9 +32,11 @@ export interface Medication {
   name: string;
   time: string;
   dosage?: string;
-  /** Whether the dose of the day of `updatedAt` was taken. */
-  takenToday: boolean;
-  /** Only for guests, like `pillCount`: the server has no columns for them. */
+  /**
+   * Whether the dose of the day of `updatedAt` was taken. With an account it is only there, and true,
+   * for a tick from before `takenDays` was stored.
+   */
+  takenToday?: boolean;
   takenDays?: TakenDay[];
   pillCount?: number;
   /** The count when it was last refilled, or first given. */

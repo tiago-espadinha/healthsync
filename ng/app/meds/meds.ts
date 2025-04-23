@@ -84,9 +84,6 @@ import { ReminderSettings } from './reminder-settings';
             }
           </ul>
         }
-        @if (medications.onServer) {
-          <p class="meta">Pill counts are not available with an account yet.</p>
-        }
         <p class="status" role="status">{{ status() }}</p>
         @if (medications.canSave) {
           <button type="button" id="new-medication" class="pill-action" [disabled]="saving()" (click)="open({})">
@@ -113,7 +110,7 @@ import { ReminderSettings } from './reminder-settings';
         </section>
       }
 
-      <hs-reminder-settings [onServer]="medications.onServer" />
+      <hs-reminder-settings />
     </div>
   `,
   styles: `
@@ -283,9 +280,9 @@ export class Meds {
     return this.medications.items().length === 0 ? 'No medication added yet.' : undefined;
   });
   protected readonly weekEmpty = computed(() => {
-    if (this.medications.onServer) return 'The week is not available with an account yet.';
-    const nothingYet = this.medications.canSave && this.medications.items().length === 0;
-    return nothingYet ? 'Your week shows here once you add a medication.' : this.empty();
+    const unread = this.medications.error() || this.loading();
+    if (unread || this.medications.items().length > 0) return this.empty();
+    return 'Your week shows here once you add a medication.';
   });
 
   /** The medication in the form, if it is open. */

@@ -22,8 +22,7 @@ const supabase = createClient('https://healthsync.test', 'synthetic-key', {
 mock.module('../src/lib/supabase.ts', { exports: { supabase } });
 const service = await import('../src/services/supabaseService.ts');
 const {
-  createHealthRecord, fetchHealthRecords, updateAppointment, updateAppointmentStatus, updateHealthRecord, updateMedication,
-  updateMedicationTaken,
+  createHealthRecord, fetchHealthRecords, updateAppointment, updateAppointmentStatus, updateHealthRecord,
 } = service;
 
 const appointmentRow = {
@@ -112,34 +111,45 @@ test('an appointment that is gone cannot be edited, cancelled or restored', asyn
 
 const medicationRow = {
   id: 'r1', user_id: 'synthetic-user', name: 'Synthetic', time: '08:00:00', dosage: null, taken_today: false,
-  created_at: '2026-01-01T12:00:00+00:00', updated_at: '2026-01-02T09:00:00+00:00',
+  pill_count: 29, full_count: 30, created_at: '2026-01-01T12:00:00+00:00', updated_at: '2026-01-02T09:00:00+00:00',
 };
-const medication = { name: 'Synthetic', time: '08:00', dosage: undefined, takenToday: false };
+const medication = { name: 'Synthetic', time: '08:00', dosage: undefined };
+const missing = () => json({ code: 'P0002', message: 'query returned no rows', details: null, hint: null }, 500);
 
-test('a medication update changes one row, clears an empty dosage and sends only stored columns', async () => {
+// Each change of a medication: the function it calls, and what it sends.
+for (const [name, save, path, body] of [
+  ['an edit clears an empty dosage and leaves the counts alone', (s) => s.updateMedication('r1', medication), 'edit_medication',
+    { medication: 'r1', changes: { name: 'Synthetic', time: '08:00', dosage: null } }],
+  ['an edit can stop the counting', (s) => s.updateMedication('r1', { ...medication, pillCount: undefined, fullCount: undefined }),
+    'edit_medication', { medication: 'r1', changes: { name: 'Synthetic', time: '08:00', dosage: null, pill_count: null, full_count: null } }],
+  ['a refill sends only the counts, and the day of an old tick', (s) => s.updateMedication('r1', { pillCount: 0, fullCount: 0 }, '2026-01-02'),
+    'edit_medication', { medication: 'r1', changes: { pill_count: 0, full_count: 0 }, old_day: '2026-01-02' }],
+  ['a tick names its day', (s) => s.updateMedicationTaken('r1', '2026-01-03', true), 'set_dose_taken',
+    { medication: 'r1', dose_day: '2026-01-03', taken: true }],
+  ['an untick keeps the day of an old tick', (s) => s.updateMedicationTaken('r1', '2026-01-03', false, '2026-01-02'), 'set_dose_taken',
+    { medication: 'r1', dose_day: '2026-01-03', taken: false, old_day: '2026-01-02' }],
+]) {
+  test(`${name}, and fails for a medication that is gone`, async () => {
+    respond = () => json(medicationRow);
+    const saved = await save(service);
+
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].method, 'POST');
+    assert.equal(requests[0].url.pathname, `/rest/v1/rpc/${path}`);
+    assert.deepEqual(requests[0].body, body);
+    assert.equal(saved.pillCount, 29);
+    assert.equal(saved.updatedAt, medicationRow.updated_at);
+
+    respond = missing;
+    await assert.rejects(save(service), (error) => error.code === 'P0002');
+  });
+}
+
+test('a new medication is full with the count it starts with', async () => {
   respond = () => json(medicationRow);
-  const saved = await updateMedication('r1', { ...medication, pillCount: 30, takenDays: [] });
-
-  const [{ url, method, body }] = requests;
-  assert.equal(requests.length, 1);
-  assert.equal(method, 'PATCH');
-  assert.equal(url.pathname, '/rest/v1/medications');
-  assert.equal(url.searchParams.get('id'), 'eq.r1');
-  assert.deepEqual(body, { name: 'Synthetic', time: '08:00', dosage: null, taken_today: false });
-  assert.equal(saved.updatedAt, medicationRow.updated_at);
-});
-
-test('a tick changes only whether one medication was taken', async () => {
-  respond = () => json({ id: 'r1' });
-  await updateMedicationTaken('r1', true);
-  assert.equal(requests[0].url.searchParams.get('id'), 'eq.r1');
-  assert.deepEqual(requests[0].body, { taken_today: true });
-});
-
-test('a medication that is gone cannot be edited or ticked', async () => {
-  respond = gone;
-  await assert.rejects(updateMedication('r1', medication), (error) => error.code === 'PGRST116');
-  await assert.rejects(updateMedicationTaken('r1', true), (error) => error.code === 'PGRST116');
+  await service.createMedication('synthetic-user', 'Synthetic', '08:00', undefined, 30);
+  await service.createMedication('synthetic-user', 'Synthetic', '08:00');
+  assert.deepEqual(requests.map(({ body }) => [body.pill_count, body.full_count]), [[30, 30], [null, null]]);
 });
 
 const reading = (id, day) => ({ ...row, id, recorded_at: `2026-01-0${day}T12:00:00+00:00` });
@@ -326,4 +336,25 @@ test('symptoms and visits beyond the row cap of one response are all loaded', as
   assert.deepEqual(visits[0].questions, questions);
   assert.deepEqual(requests.map(({ url }) => url.searchParams.get('id')), [null, 'gt.b', null, 'gt.a']);
   assert.equal(requests[2].url.searchParams.get('visit_questions.order'), 'created_at.asc');
+});
+
+test('medications load with every day they were taken, or fail', async () => {
+  const day = (id, medication_id, date, pill) => ({ id, medication_id, day: `2026-01-0${date}`, pill });
+  const days = [() => page([day('a', 'm1', 2, true), day('b', 'm2', 2, false)], 3), () => page([day('c', 'm1', 3, false)], 1)];
+  const stored = ['m1', 'm2', 'm3'].map((id) => ({ ...medicationRow, id }));
+  respond = ({ url }) => (url.pathname.endsWith('/dose_days') ? days.shift()() : json(stored));
+
+  assert.deepEqual((await service.fetchMedications()).map(({ id, takenDays }) => [id, takenDays]), [
+    ['m1', [{ day: '2026-01-02', pill: true }, { day: '2026-01-03', pill: false }]],
+    ['m2', [{ day: '2026-01-02', pill: false }]],
+    ['m3', []],
+  ]);
+
+  for (const failing of ['/dose_days', '/medications']) {
+    respond = ({ url }) => {
+      if (url.pathname.endsWith(failing)) return json({ message: 'synthetic failure' }, 400);
+      return url.pathname.endsWith('/dose_days') ? page([], 0) : json(stored);
+    };
+    await assert.rejects(service.fetchMedications());
+  }
 });

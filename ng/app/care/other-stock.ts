@@ -11,10 +11,11 @@ import { careStock } from './stock';
   template: `
     <section class="block block-subtle" aria-labelledby="other-stock">
       <h2 id="other-stock" class="block-label">Other stock</h2>
-      @if (medications.onServer) {
-        <p>Stock is not counted with an account yet.</p>
-      } @else if (medications.error()) {
+      <!-- The refill block has the details of an error, and Retry. -->
+      @if (medications.error()) {
         <p class="notice">Your medications could not be shown.</p>
+      } @else if (medications.loading()) {
+        <p>Loading…</p>
       } @else {
         <ul class="rows">
           @for (item of others(); track item.id) {

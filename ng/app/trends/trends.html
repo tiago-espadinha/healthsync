@@ -38,16 +38,19 @@
     <hs-lines-up [session]="session" [finding]="finding()" [unknown]="findingUnknown()" [now]="clock.now()" />
   </hs-topic>
 
-  <hs-topic class="block block-inverse words" label="This week in plain words" [source]="records">
+  <hs-topic #plain class="block block-inverse words" label="This week in plain words" [source]="records">
     @if (words().length > 0) {
       <ul class="rows">
         @for (sentence of words(); track sentence) {
           <li>{{ sentence }}</li>
         }
       </ul>
-    } @else {
+    } @else if (!dosesUnread()) {
       <p>Nothing logged in the last 7 days.</p>
       <a class="pill" routerLink="/track" fragment="log">Log a reading</a>
+    }
+    @if (dosesUnread()) {
+      <hs-unread label="Medications" [source]="medications" (loaded)="plain.focus()" />
     }
   </hs-topic>
 

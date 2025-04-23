@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 import { STORAGE_KEYS } from '../../../src/services/storage';
 import { App } from '../app';
 import { routes } from '../app.routes';
-import { DATA_API } from '../data/account-data';
+import { AccountData, DATA_API } from '../data/account-data';
 import { AUTH_CLIENT } from '../data/auth';
 import type { DataApi } from '../data/collections';
 import { deferred, fakeAuth } from '../data/fake-auth';
@@ -31,6 +31,7 @@ let page: HTMLElement;
 
 const fakeApi = () => ({
   ...emptyAccount(),
+  createMedication: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 });
 
 async function settle() {
@@ -226,6 +227,31 @@ describe('Trends', () => {
     expect(targets()).toContain('Blood pressure, no target');
     expect(document.activeElement?.id).toMatch(/^target-/);
     expect(page.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('tells an account of missed doses once they are there, with their own retry', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const pending = deferred<unknown[]>();
+    api.fetchMedications.mockReturnValueOnce(pending.promise);
+    await open(fake.asClient);
+    fake.emit('a');
+    await settle();
+    expect(words()).toContain('Loading…');
+    expect(words()).not.toContain('Nothing logged');
+
+    pending.reject(new Error('offline'));
+    await settle();
+    expect(words()).toContain('Medications: Could not load your data.');
+    api.createMedication.mockResolvedValue({ id: 'new', name: 'Iron', time: '08:00', ...stamp });
+    await TestBed.inject(AccountData).session().medications.add('Iron', '08:00');
+    await settle();
+    expect(words()).not.toContain('missed');
+    expect(words()).not.toContain('Nothing logged');
+
+    api.fetchMedications.mockResolvedValue([{ id: 'm', name: 'Magnesium', time: '08:00', createdAt: at(20), updatedAt: at(20) }]);
+    await press('Retry Medications');
+    expect(words()).toContain('missed: ');
+    expect(document.activeElement?.textContent).toBe('This week in plain words');
   });
 
   it('drops an unsaved target when an account signs in', async () => {

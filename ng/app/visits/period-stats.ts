@@ -4,6 +4,7 @@ import { Clock } from '../data/clock';
 import { dateOf } from '../data/days';
 import { Topic } from '../home/topic';
 import { counted, dateText, hoursAndMinutes, numberText, sleepText } from '../readings/format';
+import { Unread } from '../shell/unread';
 import { doseCount, readingStats, within, type Period, type Visit } from './visit';
 
 interface Tile {
@@ -11,7 +12,6 @@ interface Tile {
   /** Missing when there is nothing to show; `note` says why. */
   readonly value?: string;
   readonly note: string;
-  readonly yellow?: boolean;
 }
 
 type Stats = ReturnType<typeof readingStats>;
@@ -47,16 +47,16 @@ function sleepTile(sleep: Stats['sleep']): Tile {
 @Component({
   selector: 'hs-period-stats',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Topic],
+  imports: [Topic, Unread],
   template: `
-    <hs-topic class="block" [label]="heading()" [source]="session().healthRecords">
+    <hs-topic #topic class="block" [label]="heading()" [source]="session().healthRecords">
       <span aside class="range">{{ range() }}</span>
       @if (!period().last) {
         <p class="meta">No earlier visit to {{ visit().appointment.doctorName }} was found in Plan.</p>
       }
       <ul>
         @for (tile of tiles(); track tile.label) {
-          <li [class.block-yellow]="tile.yellow">
+          <li>
             <p class="label">{{ tile.label }}</p>
             @if (tile.value) {
               <p class="value">{{ tile.value }}</p>
@@ -64,6 +64,17 @@ function sleepTile(sleep: Stats['sleep']): Tile {
             <p class="meta">{{ tile.note }}</p>
           </li>
         }
+        <li class="block-yellow">
+          <p class="label">Doses taken</p>
+          @if (session().medications.error() || session().medications.loading()) {
+            <hs-unread label="Doses" [source]="session().medications" (loaded)="topic.focus()" />
+          } @else {
+            @if (doses(); as doses) {
+              <p class="value">{{ doses.percent }}%</p>
+            }
+            <p class="meta">{{ dosesNote() }}</p>
+          }
+        </li>
       </ul>
     </hs-topic>
   `,
@@ -154,16 +165,13 @@ export class PeriodStats {
 
   protected readonly tiles = computed(() => {
     const { pressure, weight, sleep } = readingStats(within(this.session().healthRecords.items(), this.period()));
-    return [pressureTile(pressure), weightTile(weight), sleepTile(sleep), this.dosesTile()];
+    return [pressureTile(pressure), weightTile(weight), sleepTile(sleep)];
   });
 
-  private dosesTile(): Tile {
-    const { medications } = this.session();
-    const tile = { label: 'Doses taken', yellow: true };
-    if (medications.onServer) return { ...tile, note: 'Not available with an account yet.' };
-    if (medications.error()) return { ...tile, note: 'Your medications could not be shown.' };
-    const doses = doseCount(medications.items(), this.period(), this.clock.now());
-    if (!doses) return { ...tile, note: 'None recorded.' };
-    return { ...tile, value: `${doses.percent}%`, note: doses.missed === 0 ? 'None missed.' : `${numberText(doses.missed)} missed.` };
-  }
+  protected readonly doses = computed(() => doseCount(this.session().medications.items(), this.period(), this.clock.now()));
+  protected readonly dosesNote = computed(() => {
+    const doses = this.doses();
+    if (!doses) return 'None recorded.';
+    return doses.missed === 0 ? 'None missed.' : `${numberText(doses.missed)} missed.`;
+  });
 }

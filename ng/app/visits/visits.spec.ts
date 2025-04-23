@@ -6,7 +6,7 @@ import { routes } from '../app.routes';
 import { DATA_API } from '../data/account-data';
 import { AUTH_CLIENT } from '../data/auth';
 import type { DataApi } from '../data/collections';
-import { fakeAuth } from '../data/fake-auth';
+import { deferred, fakeAuth } from '../data/fake-auth';
 import { emptyAccount } from '../data/fake-data';
 
 /** A Saturday. */
@@ -254,11 +254,37 @@ describe('since the last visit', () => {
     expect(text('.range')).toBe('12 May 2025 to 10 Jan');
   });
 
-  it('tells an account what is not available, but not that its notes stay in this browser', async () => {
+  it('shows the doses of an account once they are there, with their own retry', async () => {
+    const pending = deferred<unknown[]>();
+    const takenDays = [{ day: '2026-01-29', pill: true }];
     api.fetchAppointments.mockResolvedValue([next]);
+    api.fetchMedications.mockReturnValueOnce(pending.promise);
     await openSignedIn();
-    expect(tile('Doses')).toContain('Not available with an account yet.');
+    expect(tile('Doses')).toBe('Doses taken Loading…');
     expect(main()).not.toContain('in this browser');
+
+    pending.reject(new Error('offline'));
+    await settle();
+    expect(tile('Doses')).toContain('Could not load your data.');
+    expect(tile('Weight')).toBe('Weight None logged.');
+
+    api.fetchMedications.mockResolvedValue([{ id: 'm', name: 'Magnesium', time: '08:00', takenDays, ...STAMP }]);
+    await press('Retry Doses');
+    expect(tile('Doses')).toBe('Doses taken 50% 1 missed.');
+    expect(document.activeElement?.textContent).toBe('The last 3 months');
+  });
+
+  it('leaves the focus where someone is typing when a retry ends', async () => {
+    const retry = deferred<unknown[]>();
+    api.fetchAppointments.mockResolvedValue([next]);
+    api.fetchMedications.mockRejectedValueOnce(new Error('offline')).mockReturnValueOnce(retry.promise);
+    await openSignedIn();
+    await press('Retry Doses');
+    control('question').focus();
+    retry.resolve([]);
+    await settle();
+    expect(tile('Doses')).toBe('Doses taken None recorded.');
+    expect(document.activeElement).toBe(control('question'));
   });
 });
 

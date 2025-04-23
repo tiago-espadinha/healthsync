@@ -43,6 +43,29 @@ function answerRest(request: Request, tables: Tables): { rows: Row[]; count: num
   return { rows: found.toSorted((a, b) => String(a.id).localeCompare(String(b.id))), count: found.length };
 }
 
+/** Changes a medication like the two functions of the database, without the ticks from before `dose_days`. */
+function answerFunction(name: string, sent: Row, tables: Tables): Row {
+  const medication = tables.get('medications')!.find(({ id }) => id === sent.medication)!;
+  const days = tables.get('dose_days') ?? [];
+  if (name === 'edit_medication') {
+    const changes = sent.changes as Row;
+    // A new count already includes the earlier ticks.
+    if ('pill_count' in changes) for (const day of days) if (day.medication_id === medication.id) day.pill = false;
+    return Object.assign(medication, changes);
+  }
+
+  const isDose = (row: Row) => row.medication_id === medication.id && row.day === sent.dose_day;
+  const old = days.find(isDose);
+  const count = medication.pill_count as number | null;
+  if (sent.taken && !old) {
+    const pill = (count ?? 0) > 0;
+    days.push({ id: crypto.randomUUID(), medication_id: medication.id, day: sent.dose_day, pill });
+    if (pill) medication.pill_count = count! - 1;
+  } else if (!sent.taken && old?.pill) medication.pill_count = count! + 1;
+  tables.set('dose_days', sent.taken ? days : days.filter((row) => !isDose(row)));
+  return medication;
+}
+
 /** Answers for the Supabase project that `ACCOUNTS_URL` is built with. Every table starts empty, unless `tables` is given. */
 export async function stubAccount(page: Page, tables: Tables = new Map()) {
   const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', email: ACCOUNT.email };
@@ -62,6 +85,9 @@ export async function stubAccount(page: Page, tables: Tables = new Map()) {
         },
       });
     if (request.method() === 'OPTIONS') return answer(200, []);
+    if (pathname.startsWith('/rest/v1/rpc/')) {
+      return answer(200, answerFunction(pathname.split('/').at(-1)!, request.postDataJSON() as Row, tables));
+    }
     if (pathname.startsWith('/rest/')) {
       const { rows, count } = answerRest(request, tables);
       const single = request.headers()['accept']?.includes('vnd.pgrst.object');

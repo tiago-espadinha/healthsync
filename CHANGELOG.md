@@ -5,6 +5,7 @@
 - With an account, symptoms, doctors, visit notes, routines, targets, checkups and the emergency
   card are now stored in Supabase and follow you to other devices. What was kept in the browser
   for an account stays there but is no longer shown.
+- Pill counts, refills, the dose week and the share of doses taken now work with an account.
 - Removed the React app; `npm run dev` and `npm run build` now run the Angular app. Data saved
   in the browser still loads. The general PDF report is replaced by the summary for a visit.
 - Accounts with a long history now load every reading; the server's row limit could cut off

@@ -69,23 +69,21 @@ const typedValues = ({ medication }: Draft): Values => ({
         <hs-field label="Time, every day" [error]="errors().time ?? ''">
           <input hsControl #time type="time" name="time" required [value]="first().time" (input)="change({ time: time.value })" />
         </hs-field>
-        @if (!session().medications.onServer) {
-          <hs-field
-            label="Pills left, optional"
-            hint="Each dose you tick takes one off. Leave empty to not count."
-            [error]="errors().pillCount ?? ''"
-          >
-            <input
-              hsControl
-              #pillCount
-              name="pillCount"
-              inputmode="numeric"
-              autocomplete="off"
-              [value]="first().pillCount"
-              (input)="change({ pillCount: pillCount.value })"
-            />
-          </hs-field>
-        }
+        <hs-field
+          label="Pills left, optional"
+          hint="Each dose you tick takes one off. Leave empty to not count."
+          [error]="errors().pillCount ?? ''"
+        >
+          <input
+            hsControl
+            #pillCount
+            name="pillCount"
+            inputmode="numeric"
+            autocomplete="off"
+            [value]="first().pillCount"
+            (input)="change({ pillCount: pillCount.value })"
+          />
+        </hs-field>
 
         @if (failed(); as message) {
           <p class="notice" role="alert">{{ message }}</p>

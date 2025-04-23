@@ -30,14 +30,14 @@ One class per collection in `ng/app/data/collections.ts` chooses where its data 
 | --- | --- | --- |
 | Health records, appointments, medications | `localStorage` | Supabase |
 | Symptoms, doctor contacts, visit notes, routines, targets, checkups, emergency card | `localStorage` | Supabase |
-| Medication stock and the days doses were taken | `localStorage` | Not available yet |
+| Medication stock and the days doses were taken | `localStorage` | Supabase |
 
 - Browser storage is not encrypted.
 - Guest records are not imported into an account. Neither is what an earlier version kept in
   this browser for an account: it stays there, unchanged, but is not shown.
 - Rows from Supabase are not written to browser storage. `src/services/databaseMappers.ts`
   turns them into the app types in `src/types.ts`.
-- Readings, symptoms and visit notes load in as many requests as the server's row limit needs.
+- Readings, symptoms, visit notes and the days doses were taken load in as many requests as the server's row limit needs.
   If one fails, the whole load fails and none of those rows are shown. The other lists load in
   one request each.
 - Theme and reminder preferences are stored per browser, not per account.
@@ -133,12 +133,18 @@ Several tabs can be open at once:
 - `ng/app/data/doses.ts` decides which day a tick is for. For 4 hours after its time, a dose
   that crossed midnight belongs to the day before. A dose due within 10 minutes after
   midnight can be ticked for the next day. Home and the reminders use the same rule.
-- Guest medications also hold the days taken and an optional pill count. A tick and its pill
+- Medications also hold the days taken and an optional pill count. A tick and its pill
   are one save, and unticking gives a pill back only if that tick took one. A new count
   settles earlier ticks.
-- `takenToday` is kept in step with the days taken, because the server stores only that. An edit never makes an old tick look current.
-- The server has no columns for days taken or pill counts, so neither is sent there. With an
-  account the week, the pill count and the refill warning say they are not available yet.
+- With an account the days are rows of `dose_days`. A tick and an edit are database functions,
+  `set_dose_taken` and `edit_medication`, so that a tick and its pill are saved together and two
+  devices ticking the same dose take one pill. They answer with the medication alone, and the
+  collection works out the days.
+- `takenToday` is what versions before the days taken stored. For a guest it is kept in step with
+  the days, and an edit never makes an old tick look current. For an account it only marks a tick
+  from before `dose_days`, which the next tick or edit moves to that table.
+- For a week after that table is added, days before it show as missed for a medication that
+  existed already, because nothing was recorded.
 - The week is the last 7 days. Doses due before a medication was added are not counted, and
   today's open doses are due, not missed.
 - Reminders arrive only while the app is open: on time or 10 minutes early, and once more

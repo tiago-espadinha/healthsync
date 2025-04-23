@@ -48,8 +48,8 @@ function fakeApi() {
     updateAppointmentStatus: vi.fn(async (): Promise<void> => undefined),
     deleteAppointment: vi.fn(async (): Promise<void> => undefined),
     createMedication: vi.fn(async (): Promise<unknown> => item('created')),
-    updateMedicationTaken: vi.fn(async (): Promise<void> => undefined),
-    updateMedication: vi.fn(async (): Promise<unknown> => item('updated')),
+    updateMedicationTaken: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => item('updated')),
+    updateMedication: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => item('updated')),
     deleteMedication: vi.fn(async (): Promise<void> => undefined),
   };
 }
@@ -802,35 +802,99 @@ describe('medication edits and ticks', () => {
     expect(row.dosage).toBeUndefined();
   });
 
-  it.each([
-    ['clears a tick for an earlier dose', new Date(2026, 0, 10, 8), false],
-    ['keeps a tick for the current dose', new Date(2026, 0, 11, 8), true],
-  ])('of an account %s, and shows the row the server returned', async (_, tickedAt, takenToday) => {
-    vi.setSystemTime(new Date(2026, 0, 11, 12));
-    const row = { ...item('edited'), time: '08:00', updatedAt: tickedAt.toISOString() };
-    api.fetchMedications.mockResolvedValue([item('other'), row]);
-    api.updateMedication.mockResolvedValue({ ...row, name: 'Stored' });
-    const data = setUp();
-    await signIn('A');
-    const { medications } = data.session();
+  describe('of an account', () => {
+    /** As a change answers, without the days. */
+    const answer = (change: object = {}) => ({ ...item('edited'), time: '08:00', takenToday: undefined, ...change });
+    const stored = (change: object = {}) => answer({ takenDays: [], ...change });
 
-    await medications.update('edited', { name: 'New', time: '09:00', dosage: '5 mg', pillCount: 30 });
+    async function account(...rows: object[]) {
+      vi.setSystemTime(new Date(2026, 0, 11, 12));
+      api.fetchMedications.mockResolvedValue(rows);
+      const data = setUp();
+      await signIn('A');
+      return data.session().medications;
+    }
 
-    expect(api.updateMedication.mock.calls).toEqual([['edited', { name: 'New', time: '09:00', dosage: '5 mg', takenToday }]]);
-    expect(medications.items().map(({ name }) => name)).toEqual(['Synthetic', 'Stored']);
-    expect(localStorage.length).toBe(0);
-  });
+    it('ticks and unticks a day, showing the count the server answers with', async () => {
+      const medications = await account(item('other'), stored({ pillCount: 11 }));
+      // Another device has taken one meanwhile.
+      api.updateMedicationTaken.mockResolvedValue(answer({ pillCount: 9 }));
+      await medications.setTaken('edited', true);
+      expect(api.updateMedicationTaken).toHaveBeenLastCalledWith('edited', '2026-01-11', true, undefined);
+      expect(medications.items()[1]).toMatchObject({ pillCount: 9, takenDays: [{ day: '2026-01-11', pill: true }] });
 
-  it('keeps taken days and pill counts out of account rows', async () => {
-    api.fetchMedications.mockResolvedValue([{ ...item('A'), takenToday: false }]);
-    const data = setUp();
-    await signIn('A');
-    const { medications } = data.session();
+      api.updateMedicationTaken.mockResolvedValue(answer({ pillCount: 10 }));
+      await medications.setTaken('edited', false, '2026-01-11');
+      expect(api.updateMedicationTaken).toHaveBeenLastCalledWith('edited', '2026-01-11', false, undefined);
+      expect(medications.items()[1]).toMatchObject({ pillCount: 10, takenDays: [] });
+      expect(localStorage.length).toBe(0);
+    });
 
-    await medications.setTaken('A', true);
+    it('keeps an old tick as a day with the first change', async () => {
+      const updatedAt = new Date(2026, 0, 10, 8).toISOString();
+      const medications = await account(stored({ takenToday: true, updatedAt }));
+      api.updateMedicationTaken.mockResolvedValue(answer());
+      await medications.setTaken('edited', true);
+      expect(api.updateMedicationTaken).toHaveBeenLastCalledWith('edited', '2026-01-11', true, '2026-01-10');
+      expect(medications.items()[0].takenDays?.map(({ day }) => day)).toEqual(['2026-01-10', '2026-01-11']);
+    });
 
-    expect(medications.items()).toMatchObject([{ takenToday: true }]);
-    expect(medications.items()[0]).not.toHaveProperty('takenDays');
+    it('sends the counts of an edit only when the count was changed', async () => {
+      const taken = [{ day: '2026-01-10', pill: true }];
+      const medications = await account(stored({ pillCount: 10, fullCount: 30, takenDays: taken }));
+      const details = { name: 'New', time: '09:00', dosage: '5 mg' };
+      api.updateMedication.mockResolvedValue(answer({ name: 'Stored', pillCount: 10, fullCount: 30 }));
+
+      await medications.update('edited', details);
+      expect(api.updateMedication).toHaveBeenLastCalledWith('edited', details, undefined);
+      expect(medications.items()).toMatchObject([{ name: 'Stored', takenDays: taken }]);
+
+      await medications.update('edited', { ...details, pillCount: 12 });
+      expect(api.updateMedication).toHaveBeenLastCalledWith('edited', { ...details, pillCount: 12, fullCount: 30 }, undefined);
+      // The new count already includes that dose.
+      expect(medications.items()[0].takenDays).toEqual([{ day: '2026-01-10', pill: false }]);
+
+      await medications.update('edited', { ...details, pillCount: null });
+      expect(api.updateMedication).toHaveBeenLastCalledWith('edited', { ...details, pillCount: undefined, fullCount: undefined }, undefined);
+    });
+
+    it('sends only the counts of a refill', async () => {
+      const medications = await account(stored({ pillCount: 3, fullCount: 30 }));
+      api.updateMedication.mockResolvedValue(answer({ pillCount: 60, fullCount: 60 }));
+      await medications.refill('edited', 60);
+      expect(api.updateMedication.mock.calls).toEqual([['edited', { pillCount: 60, fullCount: 60 }, undefined]]);
+      expect(medications.items()).toMatchObject([{ pillCount: 60, fullCount: 60 }]);
+    });
+
+    it('sends a change only after the one before it was answered', async () => {
+      const medications = await account(stored({ pillCount: 3 }));
+      const tick = deferred<unknown>();
+      api.updateMedicationTaken.mockReturnValueOnce(tick.promise);
+      api.updateMedication.mockResolvedValue(answer({ pillCount: 60, fullCount: 60 }));
+      const ticked = medications.setTaken('edited', true);
+      const refilled = medications.refill('edited', 60);
+      await new Promise((done) => setTimeout(done));
+      expect(api.updateMedication).not.toHaveBeenCalled();
+
+      tick.reject(new Error('offline'));
+      await expect(ticked).rejects.toThrow('offline');
+      await refilled;
+      expect(medications.items()).toMatchObject([{ pillCount: 60, takenDays: [] }]);
+    });
+
+    it('changes nothing when a save fails or the medication is not there', async () => {
+      const medications = await account(stored({ pillCount: 3 }));
+      const before = medications.items();
+      api.updateMedicationTaken.mockRejectedValue(new Error('offline'));
+      api.updateMedication.mockRejectedValue(new Error('offline'));
+      await expect(medications.setTaken('edited', true)).rejects.toThrow('offline');
+      await expect(medications.refill('edited', 60)).rejects.toThrow('offline');
+      expect(medications.items()).toBe(before);
+
+      api.updateMedicationTaken.mockClear();
+      await expect(medications.setTaken('gone', true)).rejects.toThrow();
+      expect(api.updateMedicationTaken).not.toHaveBeenCalled();
+    });
   });
 });
 

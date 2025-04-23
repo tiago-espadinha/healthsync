@@ -9,6 +9,7 @@ import type {
   MetricType,
   Routine,
   SymptomEntry,
+  TakenDay,
   Target,
   VisitNotes,
   VisitQuestion,
@@ -44,19 +45,24 @@ export function mapAppointment(row: Database['public']['Tables']['appointments']
   };
 }
 
+const optionalNumber = (value: number | null) => (value === null ? undefined : Number(value));
+
+/** Without its `takenDays`, which are rows of their own. */
 export function mapMedication(row: Database['public']['Tables']['medications']['Row']): Medication {
   return {
     id: row.id as string,
     name: row.name as string,
     time: row.time as string,
     dosage: (row.dosage as string) || undefined,
-    takenToday: row.taken_today as boolean,
+    takenToday: row.taken_today || undefined,
+    pillCount: optionalNumber(row.pill_count),
+    fullCount: optionalNumber(row.full_count),
     createdAt: row.created_at as string,
     updatedAt: row.updated_at as string,
   };
 }
 
-const optionalNumber = (value: number | null) => (value === null ? undefined : Number(value));
+export const mapDoseDay = ({ day, pill }: Pick<Row<'dose_days'>, 'day' | 'pill'>): TakenDay => ({ day, pill });
 
 export function mapSymptom(row: Row<'symptoms'>): SymptomEntry {
   return {

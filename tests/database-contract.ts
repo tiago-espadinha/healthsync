@@ -5,7 +5,7 @@ import type { Database } from '../src/lib/database.types';
 const client = createClient<Database>('https://example.invalid', 'synthetic-key');
 client.from('health_records').insert({ user_id: 'fixture', type: 'weight', value: 70, unit: 'kg' });
 client.from('appointments').insert({ user_id: 'fixture', doctor_name: 'Fixture', type: 'general', date: '2026-01-01', time: '09:00', recurrence: 'weekly' });
-client.from('medications').update({ taken_today: true });
+client.from('medications').update({ pill_count: 30, full_count: null });
 // @ts-expect-error Unknown tables must stay rejected; never replace the schema with any.
 client.from('unknown_table');
 // @ts-expect-error Inserts must require their owning user ID.
@@ -22,6 +22,15 @@ client.from('emergency_card').upsert({ user_id, allergies: null });
 client.from('checkups').insert({ user_id, name: 'Dentist', every_months: 6 });
 client.from('visits').upsert({ user_id, appointment_id: 'a1', day: '2026-01-01' }, { onConflict: 'appointment_id,day' });
 client.from('visit_questions').insert({ user_id, visit_id: 'v1', text: 'Fixture' });
+client.from('dose_days').insert({ user_id, medication_id: 'm1', day: '2026-01-01' });
+client.rpc('set_dose_taken', { medication: 'm1', dose_day: '2026-01-01', taken: true });
+client.rpc('edit_medication', { medication: 'm1', changes: { pill_count: 30, full_count: 30 }, old_day: '2026-01-01' });
+// @ts-expect-error A dose belongs to a day.
+client.from('dose_days').insert({ user_id, medication_id: 'm1' });
+// @ts-expect-error A tick is for one day.
+client.rpc('set_dose_taken', { medication: 'm1', taken: true });
+// @ts-expect-error Only the columns the function changes can be named.
+client.rpc('edit_medication', { medication: 'm1', changes: { taken_today: true } });
 // @ts-expect-error Severity must match the database constraint.
 client.from('symptoms').insert({ user_id, name: 'Headache', severity: 'extreme' });
 // @ts-expect-error A contact needs a phone number.

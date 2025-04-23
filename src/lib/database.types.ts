@@ -15,7 +15,25 @@ type RoutineMetric = 'weight' | 'blood_pressure' | 'sleep' | 'heart_rate';
 export interface Database {
   public: {
     Views: Record<never, never>;
-    Functions: Record<never, never>;
+    Functions: {
+      set_dose_taken: {
+        Args: { medication: string; dose_day: string; taken: boolean; old_day?: string };
+        Returns: Database['public']['Tables']['medications']['Row'];
+      };
+      edit_medication: {
+        Args: {
+          medication: string;
+          changes: Partial<
+            Pick<
+              Database['public']['Tables']['medications']['Row'],
+              'name' | 'time' | 'dosage' | 'pill_count' | 'full_count'
+            >
+          >;
+          old_day?: string;
+        };
+        Returns: Database['public']['Tables']['medications']['Row'];
+      };
+    };
     Tables: {
       health_records: {
         Relationships: [];
@@ -101,6 +119,8 @@ export interface Database {
           time: string;
           dosage: string | null;
           taken_today: boolean;
+          pill_count: number | null;
+          full_count: number | null;
           created_at: string;
           updated_at: string;
         };
@@ -111,6 +131,8 @@ export interface Database {
           time: string;
           dosage?: string | null;
           taken_today?: boolean;
+          pill_count?: number | null;
+          full_count?: number | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -121,10 +143,24 @@ export interface Database {
           time?: string;
           dosage?: string | null;
           taken_today?: boolean;
+          pill_count?: number | null;
+          full_count?: number | null;
           created_at?: string;
           updated_at?: string;
         };
       };
+      dose_days: Table<
+        {
+          id: string;
+          user_id: string;
+          medication_id: string;
+          day: string;
+          pill: boolean;
+          created_at: string;
+          updated_at: string;
+        },
+        'id' | 'pill'
+      >;
       symptoms: Table<
         {
           id: string;

@@ -30,6 +30,7 @@ const METRICS: readonly { readonly id: RoutineMetric; readonly label: string; re
 export class Trends {
   protected readonly session = inject(AccountData).session();
   protected readonly records = this.session.healthRecords;
+  protected readonly medications = this.session.medications;
   protected readonly clock = inject(Clock);
   protected readonly metrics = METRICS;
 
@@ -93,12 +94,13 @@ export class Trends {
     return loading ? 'Loading your entries…' : undefined;
   });
 
+  protected readonly dosesUnread = computed(() => this.medications.loading() || this.medications.error() !== null);
   protected readonly words = computed(() =>
     plainWords(
       this.records.items(),
       this.session.targets.items(),
-      // Doses taken are only known for a guest.
-      this.session.accountId ? [] : this.session.medications.items(),
+      // One added after a failed load is there without the others.
+      this.dosesUnread() ? [] : this.medications.items(),
       this.clock.now(),
     ),
   );
