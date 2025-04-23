@@ -5,6 +5,7 @@ import { Clock } from '../data/clock';
 import { dateOf } from '../data/days';
 import { routinesOn } from '../data/routines';
 import { LABELS, dayText, hoursAndMinutes, numberText, sleepText, timeText } from '../readings/format';
+import { DeviceImport } from './device-import';
 import { Doses } from './doses';
 import { BANDS, latest, pressureBand, sleepWeek, upcoming, weightTrend } from './summary';
 import { Topic } from './topic';
@@ -16,8 +17,11 @@ const COMING_UP = 3;
 @Component({
   selector: 'hs-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Doses, RouterLink, Topic],
+  imports: [DeviceImport, Doses, RouterLink, Topic],
   template: `
+    @if (session.deviceImport; as source) {
+      <hs-device-import [source]="source" />
+    }
     <div class="row">
       <hs-topic class="block block-blue tall weight" label="Weight" [source]="records" [bars]="[80, 70]">
         @if (trend(); as trend) {
