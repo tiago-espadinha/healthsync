@@ -190,7 +190,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     await page.addInitScript(() => localStorage.setItem('healthsync_symptoms', '{'));
     await page.reload();
-    await expect(offer.getByRole('heading')).toHaveText('Entries in this browser cannot be imported');
+    await expect(offer.getByRole('heading')).toHaveText("These entries can't be imported");
     found.push(...(await checkWidths(page, testInfo, 'Home', 'import-unreadable', theme)));
     expect(found).toEqual([]);
   });

@@ -77,6 +77,8 @@ export class DeviceImport {
     }
     this.busy.set(false);
     this.refresh();
+    // Another tab has moved everything meanwhile.
+    if (this.entries() === 0) this.failure.set(false);
     // After a failure too, because some rows may have arrived.
     this.reload();
   }

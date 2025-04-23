@@ -91,7 +91,7 @@ it('names the account and the number of entries, and what the account keeps', as
   await open();
   const text = offer()!.textContent!.replace(/\s+/g, ' ');
   expect(text).toContain('Move 2 entries to your account?');
-  expect(text).toContain('a@example.test. Import them only if they are yours.');
+  expect(text).toContain('(a@example.test). Import them only if they are yours.');
   expect(text).toContain('Your account keeps its own targets');
 });
 
@@ -151,6 +151,20 @@ it('reports an import that ended while another screen was open', async () => {
   expect(status()).toBe('1 entry moved to your account.');
 });
 
+it('keeps the focus when Home was left and opened again during the import', async () => {
+  seed('x');
+  await open();
+  const answer = deferred<number>();
+  importDeviceRows.mockReturnValueOnce(answer.promise);
+  await press('Import 1 entry');
+  await go('/track');
+  await go('/');
+  button('Importing…').focus();
+  answer.resolve(0);
+  await settle();
+  expect(document.activeElement?.id).toBe('main');
+});
+
 it('stays away after Not now, also on the way back to Home', async () => {
   seed('x');
   await open();
@@ -167,7 +181,7 @@ it('says that unreadable entries stay, without offering to import them', async (
   localStorage.setItem(KEY, '{');
   await open();
   expect(offer()!.textContent).toContain('could not be read');
-  expect([...offer()!.querySelectorAll('button')].map((item) => item.textContent!.trim())).toEqual(['Not now']);
+  expect([...offer()!.querySelectorAll('button')].map((item) => item.textContent!.trim())).toEqual(['Hide for now']);
 });
 
 it('moves the focus to the reason when entries became unreadable', async () => {
@@ -175,6 +189,6 @@ it('moves the focus to the reason when entries became unreadable', async () => {
   await open();
   localStorage.setItem(KEY, '{');
   await press('Import 1 entry');
-  expect(document.activeElement?.textContent).toContain('cannot be imported');
+  expect(document.activeElement?.textContent).toContain('can\'t be imported');
   expect(importDeviceRows).not.toHaveBeenCalled();
 });

@@ -170,6 +170,16 @@ it('removes nothing when another tab changed an entry meanwhile', async () => {
   expect(stored()).toEqual(before);
 });
 
+it('reports no failure when another tab has moved everything meanwhile', async () => {
+  seed(GUEST, 'g');
+  const device = (await signIn()).session().deviceImport!;
+  const run = device.run();
+  localStorage.clear();
+  await run;
+  expect(device.failed()).toBe(false);
+  expect(device.entries()).toBe(0);
+});
+
 it.each([
   ['during the first upload', 1],
   ['during the last upload', 2],

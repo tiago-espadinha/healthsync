@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, viewChild } from '@angular/core';
 import { Auth } from '../data/auth';
 import type { DeviceImport as Entries } from '../data/device-import';
 import { laterFocus } from '../shell/focus';
@@ -11,17 +11,19 @@ const entriesText = (count: number) => `${count} ${count === 1 ? 'entry' : 'entr
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (offered()) {
-      <section class="block block-yellow" aria-labelledby="device-import">
+      <!-- Yellow asks for action, which unreadable entries do not. -->
+      <section class="block" [class.block-yellow]="source().entries()" aria-labelledby="device-import">
         @if (source().entries(); as count) {
           <h2 id="device-import" tabindex="-1">Move {{ entriesText(count) }} to your account?</h2>
           <p>
-            Logged in this browser, outside your account@if (auth.user()?.email; as address) {&ngsp;<strong class="address">{{
-              address
-            }}</strong>}. Import them only if they are yours. They are then removed from this browser.
+            These were logged in this browser, not in your account@if (auth.user()?.email; as address) {&ngsp;(<strong
+              class="address"
+              >{{ address }}</strong
+            >)}. Import them only if they are yours. Once imported, they are removed from this browser.
           </p>
           <p>
-            Your account keeps its own targets, emergency card details and visit notes; only what is empty there is
-            filled in. Notes for deleted appointments are left out.
+            Your account keeps its own targets, emergency card details and visit notes. Only empty fields are filled in.
+            Notes for deleted appointments are not imported, and are removed from this browser too.
           </p>
           @if (source().failed()) {
             <p class="notice" role="alert">
@@ -31,15 +33,15 @@ const entriesText = (count: number) => `${count} ${count === 1 ? 'entry' : 'entr
           }
           <div class="actions">
             <!-- Not disabled while running, which would lose the focus. -->
-            <button #start class="pill-strong" type="button" [attr.aria-disabled]="source().running() || null" (click)="run()">
+            <button #start class="pill-strong" type="button" [attr.aria-disabled]="source().running() || null" (click)="source().run()">
               {{ source().running() ? 'Importing…' : source().failed() ? 'Try again' : 'Import ' + entriesText(count) }}
             </button>
             <button type="button" [attr.aria-disabled]="source().running() || null" (click)="dismiss()">Not now</button>
           </div>
         } @else {
-          <h2 id="device-import" tabindex="-1">Entries in this browser cannot be imported</h2>
-          <p>Some of the data saved on this device could not be read. All of it has been left unchanged.</p>
-          <button type="button" (click)="dismiss()">Not now</button>
+          <h2 id="device-import" tabindex="-1">These entries can't be imported</h2>
+          <p>Some of the data saved in this browser could not be read. All of it has been left unchanged.</p>
+          <button type="button" (click)="dismiss()">Hide for now</button>
         }
       </section>
     }
@@ -84,15 +86,12 @@ export class DeviceImport {
   constructor() {
     // An import that ends while another screen is open is still reported on the way back, once.
     inject(DestroyRef).onDestroy(() => this.source().forgetMoved());
-  }
-
-  protected async run(): Promise<void> {
-    const source = this.source();
-    if (source.running()) return;
-    const button = this.start()?.nativeElement;
-    await source.run();
-    // The button goes unless there is something to try again; whoever moved on is left alone.
-    if (!source.entries() && button && button === document.activeElement) this.focusLater('device-import', 'main');
+    // The import button is about to go, which would send keyboard users back to the top.
+    effect(() => {
+      if (this.source().entries()) return;
+      const button = this.start()?.nativeElement;
+      if (button && button === document.activeElement) this.focusLater('device-import', 'main');
+    });
   }
 
   protected dismiss(): void {
