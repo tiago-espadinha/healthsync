@@ -90,10 +90,9 @@ Switching accounts resets visible data and forms. Guest records stay guest-only 
 not imported into accounts, and local storage is not encrypted.
 
 With an account, everything is stored in Supabase, including the emergency card (conditions,
-allergies, a contact's phone number). Pill counts and the days doses were taken are not
-available with an account yet. What an earlier version kept in the browser for an account stays
-there but is no longer shown. An existing Supabase project needs the files in
-`supabase/migrations/` applied first.
+allergies, a contact's phone number), pill counts and the days doses were taken. What an
+earlier version kept in the browser for an account stays there but is no longer shown. An
+existing Supabase project needs the files in `supabase/migrations/` applied first.
 
 ## Documentation
 
