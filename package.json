@@ -9,11 +9,11 @@
     "lint": "eslint .",
     "preview": "vite preview --outDir dist-ng/browser",
     "typecheck": "tsc && ngc -p ng/tsconfig.app.json --noEmit && tsc -p ng/tsconfig.spec.json --noEmit",
-    "test": "npm run typecheck && node --test tests/*.test.ts && npm run test:database && npm run test:service && npm run test:lint-compat && npm run test:ng",
+    "test": "npm run typecheck && node --test tests/*.test.ts && npm run test:integration && npm run test:service && npm run test:lint-compat && npm run test:ng",
     "test:a11y": "playwright test --project=a11y",
     "test:e2e": "playwright test --project=e2e",
     "test:journeys": "playwright test --project=journeys",
-    "test:database": "node --test tests/database.test.mjs",
+    "test:integration": "node --test tests/database.test.mjs",
     "test:service": "tsx --experimental-test-module-mocks --test tests/supabaseService.test.mjs tests/importService.test.mjs",
     "test:lint-compat": "node --test tests/lint-compat.test.mjs",
     "test:ng": "TZ=America/New_York ng test --watch=false"
