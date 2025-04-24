@@ -226,8 +226,9 @@ together with its owner, because a foreign key alone skips row level security.
 ## Trust boundaries
 
 - **Authorization** is row level security: every table limits reads and writes to
-  `auth.uid() = user_id`. The client's own checks are not a security control. `npm run test:database`
-  runs the SQL files and these policies on a local Postgres (PGlite), not on a Supabase project.
+  `auth.uid() = user_id`. The client's own checks are not a security control. `npm run test:integration`
+  tries every table as another user and signed out, with and without the default grants a
+  Supabase project can have. It runs on a local Postgres (PGlite), not on a Supabase project.
 - **Configuration:** only the browser-safe anon key belongs in the client. Missing or
   malformed settings in `src/lib/supabase.ts` disable sign-in and leave guest mode working.
 - **Input:** the forms check their values, and the database constrains types,

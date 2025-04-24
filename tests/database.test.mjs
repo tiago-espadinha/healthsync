@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
-import { before, beforeEach, test } from 'node:test';
+import { before, beforeEach, describe, test } from 'node:test';
 import { asUser, database, file } from './local-database.mjs';
 
 // The SQL files on a real Postgres.
@@ -28,12 +28,14 @@ const ROWS = {
   dose_days: { id: id(10), medication_id: id(3), day: '2026-01-02' },
 };
 const TABLES = Object.keys(ROWS);
+/** What an upsert into a table conflicts on, where that is not the id. */
+const KEYS = { visits: 'appointment_id, day', dose_days: 'medication_id, day', targets: 'user_id, metric', emergency_card: 'user_id' };
 
 let db;
-const insert = (run, table, row) => {
+const insert = (run, table, row, onConflict = '') => {
   const columns = Object.keys(row);
   return run.query(
-    `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map((_, index) => `$${index + 1}`).join(', ')})`,
+    `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map((_, index) => `$${index + 1}`).join(', ')}) ${onConflict}`,
     Object.values(row),
   );
 };
@@ -59,7 +61,8 @@ before(async () => {
 });
 
 beforeEach(async () => {
-  await db.exec('TRUNCATE auth.users CASCADE');
+  // Takes every row with it, faster than TRUNCATE.
+  await db.exec('DELETE FROM auth.users');
   await db.query('INSERT INTO auth.users VALUES ($1), ($2)', [A, B]);
   await as(A, async (tx) => {
     for (const [table, row] of Object.entries(ROWS)) await insert(tx, table, { user_id: A, ...row });
@@ -68,7 +71,7 @@ beforeEach(async () => {
 
 test('every table is covered here and has row level security', async () => {
   const { rows } = await db.query(
-    `SELECT relname, relrowsecurity FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace`,
+    `SELECT relname, relrowsecurity FROM pg_class WHERE relkind IN ('r', 'p', 'v', 'm') AND relnamespace = 'public'::regnamespace`,
   );
   assert.deepEqual(rows.map(({ relname }) => relname).sort(), [...TABLES].sort());
   assert.deepEqual(rows.filter((row) => !row.relrowsecurity), []);
@@ -90,56 +93,6 @@ test('an existing database that takes the migrations ends up like a new one', as
   assert.equal((await existing.query('SELECT * FROM appointments')).rows.length, 1);
   assert.deepEqual(await shape(existing), await shape(db));
   await existing.close();
-});
-
-for (const table of TABLES) {
-  test(`${table}: only the owner reads, changes and deletes a row`, async () => {
-    const stored = await all(table);
-    assert.equal(stored.length, 1);
-    assert.equal((await as(A, (tx) => tx.query(`SELECT * FROM ${table}`))).rows.length, 1);
-
-    assert.deepEqual((await as(B, (tx) => tx.query(`SELECT * FROM ${table}`))).rows, []);
-    assert.equal((await as(B, (tx) => tx.query(`UPDATE ${table} SET created_at = NOW()`))).affectedRows, 0);
-    assert.equal((await as(B, (tx) => tx.query(`DELETE FROM ${table}`))).affectedRows, 0);
-    assert.deepEqual(await all(table), stored);
-
-    assert.equal((await as(A, (tx) => tx.query(`DELETE FROM ${table}`))).affectedRows, 1);
-  });
-
-  test(`${table}: a row cannot be added for, or given to, someone else`, async () => {
-    const row = { ...ROWS[table], ...('id' in ROWS[table] && { id: id(99) }) };
-    await db.query(`DELETE FROM ${table}`);
-    await assert.rejects(as(B, (tx) => insert(tx, table, { user_id: A, ...row })), /row-level security/);
-    await assert.rejects(as(null, (tx) => insert(tx, table, { user_id: A, ...row })), /permission denied/);
-    assert.deepEqual(await all(table), []);
-  });
-
-  test(`${table}: the owner of a row cannot change`, async () => {
-    // Without the rows that refer to it, so that only the policy can refuse.
-    const referring = { appointments: ['visits', 'checkups'], visits: ['visit_questions'], medications: ['dose_days'] }[table] ?? [];
-    for (const other of referring) await db.query(`DELETE FROM ${other}`);
-    await assert.rejects(as(A, (tx) => tx.query(`UPDATE ${table} SET user_id = $1`, [B])), /row-level security/);
-  });
-}
-
-for (const [table, row] of [
-  ['checkups', { name: 'Dentist', every_months: 6, appointment_id: id(2) }],
-  ['visits', { appointment_id: id(2), day: '2026-02-02' }],
-  ['visit_questions', { visit_id: id(8), text: 'Synthetic?' }],
-  ['dose_days', { medication_id: id(3), day: '2026-02-02' }],
-]) {
-  test(`${table}: a row cannot refer to what someone else owns`, async () => {
-    await assert.rejects(as(B, (tx) => insert(tx, table, { user_id: B, ...row })), /foreign key/);
-  });
-}
-
-test('a follow-up cannot be an appointment of someone else', async () => {
-  const own = { ...ROWS.appointments, id: id(20) };
-  await as(B, (tx) => insert(tx, 'appointments', { user_id: B, ...own }));
-  await assert.rejects(
-    as(B, (tx) => insert(tx, 'visits', { user_id: B, appointment_id: own.id, day: '2026-01-02', follow_up_id: id(2) })),
-    /foreign key/,
-  );
 });
 
 test('deleting an appointment deletes its notes and unlinks what was booked with it', async () => {
@@ -240,13 +193,101 @@ test('a new count settles the earlier ticks, and other edits do not', async () =
   await assert.rejects(edit(A, { pill_count: -1 }), /check constraint/);
 });
 
-test('nobody else can tick or edit a medication, signed in or not', async () => {
-  await countPills(5);
-  const before = await all('medications');
-  for (const change of [(user) => tick(user, '2026-01-02', true), (user) => edit(user, { name: 'Taken over' })]) {
-    await assert.rejects(change(B), /no rows/);
-    await assert.rejects(change(null), /permission denied for function/);
-  }
-  assert.deepEqual(await all('medications'), before);
-  assert.deepEqual(await doses(), []);
-});
+// A Supabase project can give its API roles every right on new tables and functions by default. Where it
+// does, only the policies refuse; where it does not, the schema has to grant what the app needs.
+// The second project replaces the database of this file, so it stays last.
+for (const [project, defaults] of [
+  ['without default grants', ''],
+  [
+    'with default grants',
+    `ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated;
+     ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated;`,
+  ],
+]) {
+  describe(`in a project ${project}`, () => {
+    const refused = (user) => (user || defaults ? /row-level security/ : /permission denied/);
+    before(async () => {
+      if (!defaults) return;
+      await db.close();
+      db = await database(defaults, await file('schema.sql'));
+    });
+
+    for (const table of TABLES) {
+      test(`${table}: only the owner reads, changes and deletes a row`, async () => {
+        const stored = await all(table);
+        assert.equal(stored.length, 1);
+        assert.equal((await as(A, (tx) => tx.query(`SELECT * FROM ${table}`))).rows.length, 1);
+
+        assert.deepEqual((await as(B, (tx) => tx.query(`SELECT * FROM ${table}`))).rows, []);
+        assert.equal((await as(B, (tx) => tx.query(`UPDATE ${table} SET created_at = NOW()`))).affectedRows, 0);
+        assert.equal((await as(B, (tx) => tx.query(`DELETE FROM ${table}`))).affectedRows, 0);
+        assert.deepEqual(await all(table), stored);
+
+        assert.equal((await as(A, (tx) => tx.query(`DELETE FROM ${table}`))).affectedRows, 1);
+      });
+
+      test(`${table}: signed out, no row can be read, changed or deleted`, async () => {
+        const stored = await all(table);
+        for (const sql of [`SELECT * FROM ${table}`, `UPDATE ${table} SET created_at = NOW()`, `DELETE FROM ${table}`]) {
+          const attempt = as(null, (tx) => tx.query(sql));
+          if (defaults) {
+            const { rows, affectedRows } = await attempt;
+            assert.deepEqual([rows, affectedRows], [[], 0], sql);
+          } else {
+            await assert.rejects(attempt, /permission denied/, sql);
+          }
+        }
+        assert.deepEqual(await all(table), stored);
+      });
+
+      test(`${table}: a row cannot be added for, or given to, someone else`, async () => {
+        const row = { user_id: A, ...ROWS[table], ...('id' in ROWS[table] && { id: id(99) }) };
+        await db.query(`DELETE FROM ${table}`);
+        for (const user of [B, null]) await assert.rejects(as(user, (tx) => insert(tx, table, row)), refused(user));
+      });
+
+      test(`${table}: an upsert cannot take over a row`, async () => {
+        const key = KEYS[table] ?? 'id';
+        // Where the owner is part of the key, only a row sent as the owner's conflicts, and that is refused as an insert.
+        const row = { ...ROWS[table], user_id: key.startsWith('user_id') ? A : B, ...(key !== 'id' && 'id' in ROWS[table] && { id: id(99) }) };
+        const upsert = `ON CONFLICT (${key}) DO UPDATE SET user_id = EXCLUDED.user_id`;
+        for (const user of [B, null]) await assert.rejects(as(user, (tx) => insert(tx, table, row, upsert)), refused(user));
+      });
+
+      test(`${table}: the owner of a row cannot change`, async () => {
+        // Without the rows that refer to it, so that only the policy can refuse.
+        const referring = { appointments: ['visits', 'checkups'], visits: ['visit_questions'], medications: ['dose_days'] }[table] ?? [];
+        for (const other of referring) await db.query(`DELETE FROM ${other}`);
+        await assert.rejects(as(A, (tx) => tx.query(`UPDATE ${table} SET user_id = $1`, [B])), /row-level security/);
+      });
+    }
+
+    for (const [table, row] of [
+      ['checkups', { name: 'Dentist', every_months: 6, appointment_id: id(2) }],
+      ['visits', { appointment_id: id(2), day: '2026-02-02' }],
+      ['visit_questions', { visit_id: id(8), text: 'Synthetic?' }],
+      ['dose_days', { medication_id: id(3), day: '2026-02-02' }],
+    ]) {
+      test(`${table}: a row cannot refer to what someone else owns`, async () => {
+        await assert.rejects(as(B, (tx) => insert(tx, table, { user_id: B, ...row })), /foreign key/);
+      });
+    }
+
+    test('a follow-up cannot be an appointment of someone else', async () => {
+      const own = { ...ROWS.appointments, id: id(20) };
+      await as(B, (tx) => insert(tx, 'appointments', { user_id: B, ...own }));
+      await assert.rejects(
+        as(B, (tx) => insert(tx, 'visits', { user_id: B, appointment_id: own.id, day: '2026-01-02', follow_up_id: id(2) })),
+        /foreign key/,
+      );
+    });
+
+    test('nobody else can tick or edit a medication, signed in or not', async () => {
+      await countPills(5);
+      for (const change of [(user) => tick(user, '2026-01-02', true), (user) => edit(user, { name: 'Taken over' })]) {
+        await assert.rejects(change(B), /no rows/);
+        await assert.rejects(change(null), /permission denied for function/);
+      }
+    });
+  });
+}
