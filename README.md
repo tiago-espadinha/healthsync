@@ -60,9 +60,10 @@ A passing axe scan is not a full accessibility audit.
 `typecheck` checks application code and compile-only Supabase query contracts,
 including expected rejection of unknown tables, invalid inserts and recurrence values.
 `test` additionally runs the Angular unit tests, database mapping, service and
-lint-toolchain regressions using synthetic fixtures, and `test:database`, which runs the
-SQL files and row level security on a local Postgres (PGlite). None of these checks prove
-live authentication, a real Supabase project or deployment readiness.
+lint-toolchain regressions using synthetic fixtures, and `test:integration`, which runs the
+SQL files on a local Postgres (PGlite) and checks, for every table, that one user or a
+signed-out visitor cannot reach another user's rows. None of these checks prove live
+authentication, a real Supabase project or deployment readiness.
 
 Each screen's code and the PDF library load on demand.
 
