@@ -37,9 +37,9 @@ One class per collection in `ng/app/data/collections.ts` chooses where its data 
   that account only after it [imports](#import) them.
 - Rows from Supabase are not written to browser storage. `src/services/databaseMappers.ts`
   turns them into the app types in `src/types.ts`.
-- Readings, symptoms, visit notes and the days doses were taken load in as many requests as the server's row limit needs.
-  If one fails, the whole load fails and none of those rows are shown. The other lists load in
-  one request each.
+- Readings, appointments, medications, symptoms, visit notes and the days doses were taken load
+  in as many requests as the server's row limit needs. If one fails, the whole load fails and
+  none of those rows are shown. The other lists load in one request each.
 - Theme and reminder preferences are stored per browser, not per account.
 
 ## Import
