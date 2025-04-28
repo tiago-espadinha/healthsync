@@ -13,7 +13,6 @@ function screen(path: string, data: ScreenData, loadComponent: Route['loadCompon
   return { path, title: `${data.heading} · HealthSync`, data, loadComponent };
 }
 
-const placeholder = () => import('./screens/placeholder').then((m) => m.Placeholder);
 const visits = () => import('./visits/visits').then((m) => m.Visits);
 
 /** One level deep: `App` reads the screen from the first child of the root route. */
@@ -27,7 +26,7 @@ export const routes: Routes = [
   screen('routines', { heading: 'Routines' }, () => import('./routines/routines').then((m) => m.Routines)),
   screen('trends', { heading: 'Trends' }, () => import('./trends/trends').then((m) => m.Trends)),
   screen('care', { heading: 'Care' }, () => import('./care/care').then((m) => m.Care)),
-  screen('account', { heading: 'Account' }, placeholder),
+  screen('account', { heading: 'Account', open: true }, () => import('./account/account').then((m) => m.Account)),
   screen('sign-in', { heading: 'Sign in', open: true }, () => import('./sign-in/sign-in').then((m) => m.SignIn)),
   screen('**', { heading: 'Page not found', open: true }, () => import('./screens/not-found').then((m) => m.NotFound)),
 ];
