@@ -27,3 +27,10 @@ export function saveToStorage<T>(key: keyof typeof STORAGE_KEYS, data: T[], acco
 export function storageKey(key: keyof typeof STORAGE_KEYS, accountId?: string): string {
   return accountId === undefined ? STORAGE_KEYS[key] : `${STORAGE_KEYS[key]}:account:${encodeURIComponent(accountId)}`;
 }
+
+/** Removes what this browser keeps for one account; guest entries stay. */
+export function removeAccountFromStorage(accountId: string): void {
+  for (const key of Object.keys(STORAGE_KEYS) as (keyof typeof STORAGE_KEYS)[]) {
+    localStorage.removeItem(storageKey(key, accountId));
+  }
+}
