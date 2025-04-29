@@ -345,7 +345,7 @@ test('medications load with every day they were taken, or fail', async () => {
   const day = (id, medication_id, date, pill) => ({ id, medication_id, day: `2026-01-0${date}`, pill });
   const days = [() => page([day('a', 'm1', 2, true), day('b', 'm2', 2, false)], 3), () => page([day('c', 'm1', 3, false)], 1)];
   const stored = ['m1', 'm2', 'm3'].map((id) => ({ ...medicationRow, id }));
-  respond = ({ url }) => (url.pathname.endsWith('/dose_days') ? days.shift()() : json(stored));
+  respond = ({ url }) => (url.pathname.endsWith('/dose_days') ? days.shift()() : page(stored, 3));
 
   assert.deepEqual((await service.fetchMedications()).map(({ id, takenDays }) => [id, takenDays]), [
     ['m1', [{ day: '2026-01-02', pill: true }, { day: '2026-01-03', pill: false }]],
@@ -356,11 +356,40 @@ test('medications load with every day they were taken, or fail', async () => {
   for (const failing of ['/dose_days', '/medications']) {
     respond = ({ url }) => {
       if (url.pathname.endsWith(failing)) return json({ message: 'synthetic failure' }, 400);
-      return url.pathname.endsWith('/dose_days') ? page([], 0) : json(stored);
+      return url.pathname.endsWith('/dose_days') ? page([], 0) : page(stored, 3);
     };
     await assert.rejects(service.fetchMedications());
   }
 });
+
+// Each long list: its stored rows, in the order of their ids. The app shows them as b, c, a.
+for (const [table, load, stored] of [
+  ['appointments', (s) => s.fetchAppointments(),
+    ['2026-03-01', '2026-01-05', '2026-02-01'].map((date, at) => ({ ...appointmentRow, id: 'abc'[at], date }))],
+  ['medications', (s) => s.fetchMedications(),
+    ['21:00:00', '08:00:00', '13:00:00'].map((time, at) => ({ ...medicationRow, id: 'abc'[at], time }))],
+]) {
+  const listed = (first, second) => {
+    const pages = [first, second];
+    return ({ url }) => (url.pathname.endsWith('/dose_days') ? page([], 0) : (pages.shift()?.() ?? json({}, 400)));
+  };
+
+  test(`${table} beyond the row cap of one response are all loaded, in the order shown`, async () => {
+    respond = listed(() => page(stored.slice(0, 2), 3), () => page(stored.slice(2), 1));
+    assert.deepEqual(ids(await load(service)), ['b', 'c', 'a']);
+    const asked = requests.filter(({ url }) => url.pathname.endsWith(`/${table}`));
+    assert.deepEqual(asked.map(({ url }) => url.searchParams.get('id')), [null, 'gt.b']);
+    for (const { url, headers } of asked) {
+      assert.equal(url.searchParams.get('order'), 'id.asc');
+      assert.match(headers.get('prefer'), /count=exact/);
+    }
+  });
+
+  test(`a failed page of ${table} fails the load instead of shortening the list`, async () => {
+    respond = listed(() => page(stored.slice(0, 2), 3), () => json({ message: 'synthetic failure' }, 500));
+    await assert.rejects(load(service), { message: 'synthetic failure' });
+  });
+}
 
 const schema = await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
 const TABLES = [...schema.matchAll(/^CREATE TABLE (\w+)/gm)].map(([, name]) => name).sort();

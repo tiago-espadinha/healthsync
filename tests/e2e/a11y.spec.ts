@@ -214,7 +214,13 @@ for (const theme of ['light', 'dark'] as const) {
       await waiting;
       // Long enough for the browser to render the disabled form.
       await new Promise((done) => setTimeout(done, 200));
-      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+      const headers = {
+        'access-control-allow-origin': '*',
+        'access-control-allow-headers': '*',
+        'access-control-expose-headers': 'content-range',
+        // The list is loaded with a count of its rows.
+        'content-range': `0-${rows.length - 1}/${rows.length}`,
+      };
       // A status that the client does not try again by itself.
       if (failing) await route.fulfill({ status: 400, headers, json: { message: 'refused' } });
       else await route.fulfill({ status: 200, headers, json: rows });

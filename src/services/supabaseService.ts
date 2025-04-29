@@ -139,15 +139,15 @@ export async function deleteHealthRecord(id: string): Promise<void> {
 }
 
 // Appointments
+/** Earliest date first. */
 export async function fetchAppointments(): Promise<Appointment[]> {
-  if (!supabase) return [];
-  const { data, error } = await supabase
-    .from('appointments')
-    .select('*')
-    .order('date', { ascending: true });
-
-  if (error) throw error;
-  return (data ?? []).map(mapAppointment);
+  const client = supabase;
+  if (!client) return [];
+  const rows = await fetchEvery((after) => {
+    const query = client.from('appointments').select('*', { count: 'exact' });
+    return (after ? query.gt('id', after) : query).order('id');
+  });
+  return rows.map(mapAppointment).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export async function createAppointment(
@@ -224,26 +224,30 @@ export async function deleteAppointment(id: string): Promise<void> {
 }
 
 // Medications
-/** With the days each was taken. */
+/** Earliest time of day first, with the days each was taken. */
 export async function fetchMedications(): Promise<Medication[]> {
   const client = supabase;
   if (!client) return [];
-  const [{ data, error }, days] = await Promise.all([
-    client.from('medications').select('*').order('time', { ascending: true }),
+  const [rows, days] = await Promise.all([
+    fetchEvery((after) => {
+      const query = client.from('medications').select('*', { count: 'exact' });
+      return (after ? query.gt('id', after) : query).order('id');
+    }),
     fetchEvery((after) => {
       const query = client.from('dose_days').select('id, medication_id, day, pill', { count: 'exact' });
       return (after ? query.gt('id', after) : query).order('id');
     }),
   ]);
 
-  if (error) throw error;
   const taken = new Map<string, TakenDay[]>();
   for (const row of days) {
     const of = taken.get(row.medication_id);
     if (of) of.push(mapDoseDay(row));
     else taken.set(row.medication_id, [mapDoseDay(row)]);
   }
-  return data.map((row) => ({ ...mapMedication(row), takenDays: taken.get(row.id) ?? [] }));
+  return rows
+    .map((row) => ({ ...mapMedication(row), takenDays: taken.get(row.id) ?? [] }))
+    .sort((a, b) => a.time.localeCompare(b.time));
 }
 
 export async function createMedication(
