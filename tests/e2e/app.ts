@@ -27,7 +27,7 @@ export const ANGULAR_SCREENS = [
 ] as const;
 
 /** Shown without asking for guest mode. */
-export const ANGULAR_OPEN: readonly string[] = ['/sign-in', '/nope'];
+export const ANGULAR_OPEN: readonly string[] = ['/account', '/sign-in', '/nope'];
 
 /** Collects requests to other origins, which would mean guest data could be leaving the browser. */
 export function watchOutsideRequests(page: Page): string[] {

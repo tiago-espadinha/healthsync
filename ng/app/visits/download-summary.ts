@@ -2,17 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import type { AccountSession } from '../data/account-data';
 import { Clock } from '../data/clock';
 import { notesOf } from '../data/collections';
+import { saveFile } from '../shell/save-file';
 import { printable, summaryOf } from './summary';
 import type { Period, Visit } from './visit';
-
-function save(file: Blob, name: string): void {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(file);
-  link.download = name;
-  link.click();
-  // Not at once, because some browsers read the file only after the click.
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-}
 
 /** Turns what the visit page shows into a PDF for the doctor. */
 @Component({
@@ -98,7 +90,7 @@ export class DownloadSummary {
       const { summaryPdf } = await import('./summary-pdf');
       // Someone else may have signed in while the code was loading.
       if (!session.isCurrent()) return;
-      save(summaryPdf(summary).output('blob'), `visit-summary-${visit.day}.pdf`);
+      saveFile(summaryPdf(summary).output('blob'), `visit-summary-${visit.day}.pdf`);
       this.status.set(
         replaced ? 'Summary downloaded. Characters that the PDF cannot show were replaced with a question mark.' : 'Summary downloaded.',
       );

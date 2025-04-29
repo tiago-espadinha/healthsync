@@ -50,7 +50,7 @@ const shape = async (database) => {
     UNION ALL SELECT concat_ws(' ', tablename, policyname, roles, cmd, qual, with_check) FROM pg_policies
     UNION ALL SELECT indexdef FROM pg_indexes WHERE schemaname = 'public'
     UNION ALL SELECT concat_ws(' ', pg_get_functiondef(oid), proacl) FROM pg_proc
-      WHERE pronamespace = 'public'::regnamespace AND prolang = (SELECT oid FROM pg_language WHERE lanname = 'plpgsql')
+      WHERE pronamespace = 'public'::regnamespace AND prolang IN (SELECT oid FROM pg_language WHERE lanname IN ('plpgsql', 'sql'))
     ORDER BY line`);
   return rows.map(({ line }) => line);
 };
@@ -288,6 +288,22 @@ for (const [project, defaults] of [
         await assert.rejects(change(B), /no rows/);
         await assert.rejects(change(null), /permission denied for function/);
       }
+    });
+
+    test('deleting an account removes the caller and all of their rows, and nobody else', async () => {
+      const remove = (user) => as(user, (tx) => tx.query('SELECT delete_account()'));
+      const users = async () => (await all('auth.users')).map(({ id }) => id).sort();
+
+      await assert.rejects(remove(null), /permission denied for function/);
+      await remove(B);
+      assert.deepEqual(await users(), [A]);
+      for (const table of TABLES) assert.equal((await all(table)).length, 1, table);
+
+      await db.query('INSERT INTO auth.users VALUES ($1)', [B]);
+      await as(B, (tx) => insert(tx, 'symptoms', { user_id: B, name: 'Cough', severity: 'mild' }));
+      await remove(A);
+      assert.deepEqual(await users(), [B]);
+      for (const table of TABLES) assert.equal((await all(table)).length, table === 'symptoms' ? 1 : 0, table);
     });
   });
 }

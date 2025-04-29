@@ -612,3 +612,26 @@ for (const theme of ['light', 'dark'] as const) {
     expect(found).toEqual([]);
   });
 }
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`axe reports no violations in the states of Account in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await stubAccount(page);
+    await signIn(page);
+    await page.goto(`${ACCOUNTS_URL}/account`);
+    const found: string[] = [];
+    const check = async (state: string) => found.push(...(await checkWidths(page, testInfo, 'Account', state, theme)));
+
+    await expect(page.getByRole('button', { name: 'Download my data' })).toBeVisible();
+    await check('account');
+    await page.getByLabel('Type DELETE to confirm').fill('no');
+    await page.getByLabel('Type DELETE to confirm').press('Enter');
+    await expect(page.getByText('Type DELETE in capital letters.')).toBeVisible();
+    await check('confirmation-refused');
+    await page.getByLabel('Type DELETE to confirm').fill('DELETE');
+    await page.getByRole('button', { name: 'Delete account and data' }).click();
+    await expect(page.getByRole('heading', { name: 'Your account was deleted' })).toBeVisible();
+    await check('deleted');
+    expect(found).toEqual([]);
+  });
+}
