@@ -14,11 +14,10 @@ const CONTENT: Record<string, string> = {
   '/routines': 'Nothing yet. Add a reading you want to log regularly.',
   '/trends': 'No blood pressure logged in the last 7 days.',
   '/care': 'Add what someone should know in an emergency.',
+  '/account': 'This version of HealthSync has no accounts.',
   '/sign-in': 'Sign-in is not available',
   '/nope': 'There is no page at this address.',
 };
-const content = (path: string) => CONTENT[path] ?? 'This screen is not ready yet.';
-
 for (const [path, name] of ANGULAR_SCREENS) {
   test(`${path} opens on a direct load and on reload`, async ({ page }) => {
     await page.goto(ANGULAR_URL + path);
@@ -28,7 +27,7 @@ for (const [path, name] of ANGULAR_SCREENS) {
       await expect(heading(page, name)).not.toBeFocused();
       await expect(page).toHaveTitle(`${name} · HealthSync`);
       if (!ANGULAR_OPEN.includes(path)) await enter(page).click();
-      await expect(page.getByRole('main').getByText(content(path), { exact: true })).toBeVisible();
+      await expect(page.getByRole('main').getByText(CONTENT[path], { exact: true })).toBeVisible();
       await expect(page).toHaveURL(ANGULAR_URL + path);
     }
   });

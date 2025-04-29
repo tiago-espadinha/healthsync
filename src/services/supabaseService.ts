@@ -670,3 +670,37 @@ export async function deleteVisitQuestion(id: string): Promise<void> {
 
   if (error) throw error;
 }
+
+// Account
+const PAGED_TABLES = [
+  'health_records', 'appointments', 'medications', 'dose_days', 'symptoms', 'doctor_contacts',
+  'visits', 'visit_questions', 'routines', 'checkups',
+] as const;
+/** These have no id, and one account has a handful of rows at most. */
+const SHORT_TABLES = ['targets', 'emergency_card'] as const;
+
+/** Every row of the account, table by table, as the database holds it. Fails rather than leave any out. */
+export async function exportRows(userId: string): Promise<Record<string, unknown[]>> {
+  const client = supabase;
+  if (!client) throw new Error('Supabase not configured');
+  const paged = PAGED_TABLES.map(async (table) => {
+    const rows = await fetchEvery((after) => {
+      const query = client.from(table).select('*', { count: 'exact' }).eq('user_id', userId);
+      return (after ? query.gt('id', after) : query).order('id');
+    });
+    return [table, rows] as const;
+  });
+  const short = SHORT_TABLES.map(async (table) => {
+    const { data, error } = await client.from(table).select('*').eq('user_id', userId);
+    if (error) throw error;
+    return [table, data] as const;
+  });
+  return Object.fromEntries(await Promise.all([...paged, ...short]));
+}
+
+/** Removes the signed-in person's account, and with it all of their rows. */
+export async function deleteAccount(): Promise<void> {
+  if (!supabase) throw new Error('Supabase not configured');
+  const { error } = await supabase.rpc('delete_account');
+  if (error) throw error;
+}

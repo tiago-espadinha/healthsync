@@ -16,6 +16,10 @@ export interface Database {
   public: {
     Views: Record<never, never>;
     Functions: {
+      delete_account: {
+        Args: Record<string, never>;
+        Returns: undefined;
+      };
       set_dose_taken: {
         Args: { medication: string; dose_day: string; taken: boolean; old_day?: string };
         Returns: Database['public']['Tables']['medications']['Row'];

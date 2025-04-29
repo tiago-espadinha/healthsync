@@ -94,6 +94,10 @@ export async function stubAccount(page: Page, tables: Tables = new Map()) {
         },
       });
     if (request.method() === 'OPTIONS') return answer(200, []);
+    if (pathname === '/rest/v1/rpc/delete_account') {
+      tables.clear();
+      return answer(200, null);
+    }
     if (pathname.startsWith('/rest/v1/rpc/')) {
       return answer(200, answerFunction(pathname.split('/').at(-1)!, request.postDataJSON() as Row, tables));
     }

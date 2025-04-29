@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { beforeEach, mock, test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
 
@@ -389,3 +390,42 @@ for (const [table, load, stored] of [
     await assert.rejects(load(service), { message: 'synthetic failure' });
   });
 }
+
+const schema = await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
+const TABLES = [...schema.matchAll(/^CREATE TABLE (\w+)/gm)].map(([, name]) => name).sort();
+
+/** Answers one row for each request, of two that each table holds. */
+function twoRowsInPagesOfOne({ url }) {
+  const second = url.searchParams.has('id');
+  const short = ['targets', 'emergency_card'].includes(url.pathname.split('/').at(-1));
+  return page([{ id: second ? 'b' : 'a' }], short || second ? 1 : 2);
+}
+
+test('an export holds every table of the schema, page by page, for the one account', async () => {
+  respond = twoRowsInPagesOfOne;
+  const rows = await service.exportRows('synthetic-user');
+
+  assert.deepEqual(Object.keys(rows).sort(), TABLES);
+  for (const [table, list] of Object.entries(rows)) {
+    assert.equal(list.length, ['targets', 'emergency_card'].includes(table) ? 1 : 2, table);
+  }
+  assert.ok(requests.every(({ url, method }) => method === 'GET' && url.searchParams.get('user_id') === 'eq.synthetic-user'));
+});
+
+for (const table of ['visit_questions', 'emergency_card']) {
+  test(`an export fails as a whole when ${table} cannot be read`, async () => {
+    respond = (request) =>
+      request.url.pathname.endsWith(table) ? json({ message: 'refused' }, 500) : twoRowsInPagesOfOne(request);
+    await assert.rejects(service.exportRows('synthetic-user'));
+  });
+}
+
+test('deleting the account names nobody, and reports a failure', async () => {
+  respond = () => new Response(null, { status: 204 });
+  await service.deleteAccount();
+  assert.equal(requests[0].url.pathname, '/rest/v1/rpc/delete_account');
+  assert.deepEqual(requests[0].body, {});
+
+  respond = () => json({ message: 'refused' }, 500);
+  await assert.rejects(service.deleteAccount());
+});
