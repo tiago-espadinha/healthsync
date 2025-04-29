@@ -98,6 +98,9 @@ With an account, everything is stored in Supabase, including the emergency card 
 allergies, a contact's phone number), pill counts and the days doses were taken. An existing
 Supabase project needs the files in `supabase/migrations/` applied first.
 
+The Account screen downloads every entry of the account as one JSON file, and deletes the account
+with its entries after DELETE is typed.
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md): data flow, storage, trust boundaries and failure behaviour.

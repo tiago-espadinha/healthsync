@@ -214,6 +214,15 @@ Several tabs can be open at once:
 - Browser tests use a separate build with an invented Supabase address and answer its
   requests themselves. Nothing here has run against a real project yet.
 
+## Export and account deletion
+
+- The export reads all tables page by page and filters by the account. One failed read
+  means no file, and no file is saved if the session changed meanwhile.
+- The browser cannot delete from `auth.users`, so `delete_account` runs with its owner's
+  rights. It takes no argument and removes only the caller, and every table cascades.
+- After a deletion the browser removes what it keeps for that account, keeps guest
+  entries and signs out.
+
 ## Database
 
 `supabase/schema.sql` creates the tables for a new project;
