@@ -162,6 +162,35 @@ describe('Account', () => {
     for (const key of KEPT) expect(localStorage.getItem(key)).toBe('[]');
   });
 
+  it('says that the account was deleted only once', async () => {
+    await open('a');
+    await type('DELETE');
+    await press('Delete account and data');
+
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/sign-in');
+    await router.navigateByUrl('/account');
+    await settle();
+
+    expect(headings()[0]).toBe('You are not signed in');
+  });
+
+  it('leaves another account that signed in during the deletion alone', async () => {
+    const deletion = deferred<undefined>();
+    api.deleteAccount.mockReturnValueOnce(deletion.promise);
+    await open('a');
+    await type('DELETE');
+    await press('Delete account and data');
+
+    fake.emit('b');
+    deletion.resolve(undefined);
+    await settle();
+
+    expect(fake.client.signOut).not.toHaveBeenCalled();
+    expect(screen().textContent).not.toContain('deleted, but');
+    expect(localStorage.getItem(OWN)).toBeNull();
+  });
+
   it('says that the account is gone when this browser could not sign out', async () => {
     fake.client.signOut.mockResolvedValueOnce({ error: { message: 'offline' } });
     await open('a');

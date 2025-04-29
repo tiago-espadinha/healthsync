@@ -217,7 +217,8 @@ Several tabs can be open at once:
 ## Export and account deletion
 
 - The export reads all tables page by page and filters by the account. One failed read
-  means no file, and no file is saved if the session changed meanwhile.
+  means no file, and no file is saved if the session changed meanwhile. It also holds what
+  this browser still keeps for the account, which a deletion removes.
 - The browser cannot delete from `auth.users`, so `delete_account` runs with its owner's
   rights. It takes no argument and removes only the caller, and every table cascades.
 - After a deletion the browser removes what it keeps for that account, keeps guest

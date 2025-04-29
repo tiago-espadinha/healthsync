@@ -28,6 +28,20 @@ export function storageKey(key: keyof typeof STORAGE_KEYS, accountId?: string): 
   return accountId === undefined ? STORAGE_KEYS[key] : `${STORAGE_KEYS[key]}:account:${encodeURIComponent(accountId)}`;
 }
 
+/** What this browser keeps for one account, by kind. Text that cannot be read as JSON is kept as it is. */
+export function accountStorage(accountId: string): Record<string, unknown> {
+  const kept = (Object.keys(STORAGE_KEYS) as (keyof typeof STORAGE_KEYS)[]).flatMap((key) => {
+    const text = localStorage.getItem(storageKey(key, accountId));
+    if (text === null) return [];
+    try {
+      return [[key, JSON.parse(text)]];
+    } catch {
+      return [[key, text]];
+    }
+  });
+  return Object.fromEntries(kept);
+}
+
 /** Removes what this browser keeps for one account; guest entries stay. */
 export function removeAccountFromStorage(accountId: string): void {
   for (const key of Object.keys(STORAGE_KEYS) as (keyof typeof STORAGE_KEYS)[]) {

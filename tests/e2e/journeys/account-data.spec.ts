@@ -16,7 +16,7 @@ test('a person downloads their data, then deletes the account', async ({ page })
   await stubAccount(page, tables);
   await signIn(page);
   await page.evaluate((own) => {
-    localStorage.setItem(own, '[]');
+    localStorage.setItem(own, '[{"name":"Older"}]');
     localStorage.setItem('healthsync_symptoms', '[]');
   }, OWN);
   await page.getByRole('link', { name: 'Account', exact: true }).click();
@@ -25,6 +25,7 @@ test('a person downloads their data, then deletes the account', async ({ page })
   await page.getByRole('button', { name: 'Download my data' }).click();
   const file = JSON.parse(await readFile(await (await download).path(), 'utf8'));
   expect(file.symptoms).toMatchObject([{ name: 'Cough' }]);
+  expect(file.thisBrowser.symptoms).toEqual([{ name: 'Older' }]);
   expect(file.targets).toMatchObject([{ metric: 'weight' }]);
 
   await page.getByLabel('Type DELETE to confirm').fill('DELETE');

@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { removeAccountFromStorage } from '../../../src/services/storage';
+import { accountStorage, removeAccountFromStorage } from '../../../src/services/storage';
 import { AccountData, DATA_API } from '../data/account-data';
 import { Auth } from '../data/auth';
 import { Clock } from '../data/clock';
@@ -49,7 +49,8 @@ class Deletion {
       </section>
       <section class="block" aria-labelledby="export">
         <h2 id="export">Download your data</h2>
-        <p>One JSON file with every entry stored in your account. Keep it somewhere private.</p>
+        <p>One JSON file with every entry stored in your account, and any this browser still holds for it. Keep it somewhere
+          private.</p>
         @if (exportFailed()) {
           <p class="notice" role="alert">Could not download your data. Check your connection and try again.</p>
         }
@@ -61,7 +62,7 @@ class Deletion {
       <section class="block" aria-labelledby="delete">
         <h2 id="delete">Delete your account</h2>
         <p>
-          This removes your account, every entry in it and the copies this browser keeps for it. It cannot be undone, so
+          This removes your account, every entry in it and any this browser still holds for it. It cannot be undone, so
           download your data first if you want to keep it.
         </p>
         <form novalidate aria-labelledby="delete" (submit)="remove($event)">
@@ -90,7 +91,7 @@ class Deletion {
       </section>
     } @else {
       <section class="block block-yellow" aria-labelledby="account">
-        @if (deletion.done()) {
+        @if (deleted) {
           <h2 id="account" tabindex="-1">Your account was deleted</h2>
           <p>Its entries were removed and you are signed out.</p>
         } @else {
@@ -156,6 +157,8 @@ export class Account {
   /** Not the injector of this screen, which is gone after a change of account. */
   private readonly injector = inject(EnvironmentInjector);
 
+  /** Whether this screen is the one that follows a deletion. */
+  protected readonly deleted = !this.auth.identity().accountId && this.deletion.done();
   protected readonly confirmation = CONFIRMATION;
   protected readonly typed = signal('');
   protected readonly confirmError = signal('');
@@ -166,8 +169,9 @@ export class Account {
   protected readonly deleteFailed = signal(false);
 
   constructor() {
-    if (this.auth.identity().accountId) this.deletion.done.set(false);
-    else if (this.deletion.done()) this.focus('#account');
+    // Said once: a later visit must not speak of another account.
+    this.deletion.done.set(false);
+    if (this.deleted) this.focus('#account');
   }
 
   protected async signOut(): Promise<void> {
@@ -193,7 +197,9 @@ export class Account {
       // Without the session, the database answers as if there were no rows.
       if (!session.isCurrent()) return;
       const now = this.clock.now();
-      const file = JSON.stringify({ exportedAt: now.toISOString(), email, ...tables }, null, 2);
+      // Entries of an earlier version that never reached the server, and that a deletion removes.
+      const thisBrowser = accountStorage(session.accountId!);
+      const file = JSON.stringify({ exportedAt: now.toISOString(), email, ...tables, thisBrowser }, null, 2);
       saveFile(new Blob([file], { type: 'application/json' }), `healthsync-export-${dayOf(now)}.json`);
       this.exportStatus.set('Your data was downloaded.');
     } catch (error) {
@@ -213,7 +219,7 @@ export class Account {
       this.focus('hs-account [aria-invalid]');
       return;
     }
-    const { accountId } = this.data.session();
+    const session = this.data.session();
     this.busy.set('delete');
     this.deleteFailed.set(false);
     try {
@@ -224,7 +230,9 @@ export class Account {
       this.busy.set(null);
       return;
     }
-    removeAccountFromStorage(accountId!);
+    removeAccountFromStorage(session.accountId!);
+    // Someone else may have signed in meanwhile, and must stay signed in.
+    if (!session.isCurrent()) return;
     this.deletion.done.set(true);
     // The server no longer knows the account, so it cannot refuse; only an unreachable one can.
     await this.auth.signOut();
