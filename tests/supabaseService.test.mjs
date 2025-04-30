@@ -110,6 +110,27 @@ test('an appointment that is gone cannot be edited, cancelled or restored', asyn
   await assert.rejects(updateAppointmentStatus('r1', 'cancelled'), (error) => error.code === 'PGRST116');
 });
 
+test('a new appointment is sent for its owner, once unless it repeats, and fails when nothing was saved', async () => {
+  respond = () => json(appointmentRow);
+  const saved = await service.createAppointment('synthetic-user', 'Synthetic clinician', 'dental', '2026-01-31', '09:30');
+
+  const [{ url, method, body }] = requests;
+  assert.equal(requests.length, 1);
+  assert.equal(method, 'POST');
+  assert.equal(url.pathname, '/rest/v1/appointments');
+  assert.deepEqual(body, {
+    user_id: 'synthetic-user', doctor_name: 'Synthetic clinician', type: 'dental', date: '2026-01-31', time: '09:30', recurrence: 'none',
+  });
+  assert.equal(saved.id, 'r1');
+
+  respond = gone;
+  await assert.rejects(
+    service.createAppointment('synthetic-user', 'Synthetic clinician', 'dental', '2026-01-31', '09:30', 'monthly'),
+    (error) => error.code === 'PGRST116',
+  );
+  assert.equal(requests[1].body.recurrence, 'monthly');
+});
+
 const medicationRow = {
   id: 'r1', user_id: 'synthetic-user', name: 'Synthetic', time: '08:00:00', dosage: null, taken_today: false,
   pill_count: 29, full_count: 30, created_at: '2026-01-01T12:00:00+00:00', updated_at: '2026-01-02T09:00:00+00:00',
@@ -151,6 +172,12 @@ test('a new medication is full with the count it starts with', async () => {
   await service.createMedication('synthetic-user', 'Synthetic', '08:00', undefined, 30);
   await service.createMedication('synthetic-user', 'Synthetic', '08:00');
   assert.deepEqual(requests.map(({ body }) => [body.pill_count, body.full_count]), [[30, 30], [null, null]]);
+});
+
+test('a refused new reading or medication fails', async () => {
+  respond = () => json({ message: 'refused' }, 400);
+  await assert.rejects(createHealthRecord('synthetic-user', 'weight', 70, 'kg'), { message: 'refused' });
+  await assert.rejects(service.createMedication('synthetic-user', 'Synthetic', '08:00'), { message: 'refused' });
 });
 
 const reading = (id, day) => ({ ...row, id, recorded_at: `2026-01-0${day}T12:00:00+00:00` });
@@ -291,6 +318,9 @@ for (const [name, table, save, method, params, body] of [
 }
 
 for (const [name, table, remove, params] of [
+  ['a reading', 'health_records', (s) => s.deleteHealthRecord('r1'), { id: 'eq.r1' }],
+  ['an appointment', 'appointments', (s) => s.deleteAppointment('r1'), { id: 'eq.r1' }],
+  ['a medication', 'medications', (s) => s.deleteMedication('r1'), { id: 'eq.r1' }],
   ['a symptom', 'symptoms', (s) => s.deleteSymptom('r1'), { id: 'eq.r1' }],
   ['a contact', 'doctor_contacts', (s) => s.deleteContact('r1'), { id: 'eq.r1' }],
   ['a routine', 'routines', (s) => s.deleteRoutine('r1'), { id: 'eq.r1' }],
@@ -340,6 +370,17 @@ test('symptoms and visits beyond the row cap of one response are all loaded', as
   assert.deepEqual(requests.map(({ url }) => url.searchParams.get('id')), [null, 'gt.b', null, 'gt.a']);
   assert.equal(requests[2].url.searchParams.get('visit_questions.order'), 'created_at.asc');
 });
+
+for (const [table, load, stored] of [
+  ['symptoms', (s) => s.fetchSymptoms(), rows.symptoms],
+  ['visits', (s) => s.fetchVisits(), visitRow],
+]) {
+  test(`a failed page of ${table} fails the load instead of shortening the list`, async () => {
+    respond = answers(() => page([stored], 2), () => json({ message: 'synthetic failure' }, 500));
+    await assert.rejects(load(service), { message: 'synthetic failure' });
+    assert.equal(requests.length, 2);
+  });
+}
 
 test('medications load with every day they were taken, or fail', async () => {
   const day = (id, medication_id, date, pill) => ({ id, medication_id, day: `2026-01-0${date}`, pill });
