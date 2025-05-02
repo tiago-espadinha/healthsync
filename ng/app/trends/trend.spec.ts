@@ -134,6 +134,21 @@ describe('this week in plain words', () => {
     const medication = { id: 'm', name: 'Magnesium', time: '08:00', takenToday: false, createdAt: made, updatedAt: made };
     expect(plainWords([], [], [medication], NOW)).toEqual(['3 doses missed: Magnesium on Sunday, Magnesium on Monday, Magnesium on Tuesday.']);
   });
+
+  it('counts the missed doses it does not name', () => {
+    const made = new Date(2026, 0, 23, 7).toISOString();
+    const medication = { id: 'm', name: 'Magnesium', time: '08:00', takenToday: false, createdAt: made, updatedAt: made };
+    expect(plainWords([], [], [medication], NOW)).toEqual([
+      '5 doses missed: Magnesium on Sunday, Magnesium on Monday, Magnesium on Tuesday and 2 more.',
+    ]);
+  });
+
+  it('says when no dose was missed', () => {
+    const made = new Date(2026, 0, 25, 7).toISOString();
+    const takenDays = ['2026-01-25', '2026-01-26', '2026-01-27'].map((day) => ({ day, pill: true }));
+    const medication = { id: 'm', name: 'Magnesium', time: '08:00', takenDays, createdAt: made, updatedAt: made };
+    expect(plainWords([], [], [medication], NOW)).toEqual(['No doses missed.']);
+  });
 });
 
 describe('a missing diastolic value', () => {
