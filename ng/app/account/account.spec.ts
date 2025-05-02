@@ -50,6 +50,9 @@ const headings = () => [...screen().querySelectorAll('h2')].map((heading) => hea
 const button = (name: string) =>
   [...screen().querySelectorAll('button')].find((found) => found.textContent!.trim() === name)!;
 
+/** What the downloaded file holds. */
+const exported = async () => JSON.parse(await (vi.mocked(URL.createObjectURL).mock.lastCall![0] as Blob).text()) as object;
+
 async function press(name: string) {
   button(name).click();
   await settle();
@@ -96,6 +99,15 @@ describe('Account', () => {
     expect(api.exportRows).toHaveBeenCalledWith('a');
     expect(downloads).toHaveBeenCalledWith(expect.stringMatching(/^healthsync-export-\d{4}-\d\d-\d\d\.json$/));
     expect(screen().textContent).toContain('Your data was downloaded.');
+    expect(await exported()).toMatchObject({ symptoms: [{ name: 'Cough' }], thisBrowser: { symptoms: [] } });
+  });
+
+  it('exports what this browser holds even when it cannot be read', async () => {
+    localStorage.setItem(OWN, '{broken');
+    await open('a');
+    await press('Download my data');
+
+    expect(await exported()).toMatchObject({ thisBrowser: { symptoms: '{broken' } });
   });
 
   it('downloads nothing when a read fails, and can try again', async () => {
