@@ -214,6 +214,9 @@ const visitRow = {
   ...owner, appointment_id: 'a1', day: '2026-01-31', said: null, medication_changes: null, follow_up_id: null, visit_questions: [],
 };
 const rows = {
+  health_records: row,
+  appointments: appointmentRow,
+  medications: medicationRow,
   symptoms: { ...owner, name: 'Headache', severity: 'mild', notes: null, recorded_at: stamps.created_at },
   doctor_contacts: { ...owner, ...contact, email: null, address: null, notes: null },
   routines: { ...owner, metric: 'weight', repeat: 'daily', weekday: null, time: '08:00:00', scheduled_from: null },
@@ -230,9 +233,20 @@ const time = '2026-01-01T08:00:00.000Z';
 const symptom = { name: 'Headache', severity: 'mild' };
 const routine = { metric: 'weight', repeat: 'daily', time: '08:00' };
 const visit = { appointmentId: 'a1', day: '2026-01-31' };
+const appointmentSent = { doctor_name: 'Synthetic clinician', type: 'dental', date: '2026-01-31', time: '09:30' };
 
 // Each save: what it sends, to which rows, and that it answers with what was stored.
 for (const [name, table, save, method, params, body] of [
+  ['a new reading', 'health_records', (s) => s.createHealthRecord(user_id, 'weight', 70, 'kg'), 'POST', {},
+    { user_id, type: 'weight', value: 70, unit: 'kg', secondary_value: null }],
+  ['a new medication', 'medications', (s) => s.createMedication(user_id, 'Synthetic', '08:00', '5 mg', 30), 'POST', {},
+    { user_id, name: 'Synthetic', time: '08:00', dosage: '5 mg', pill_count: 30, full_count: 30 }],
+  ['a new appointment does not repeat unless asked', 'appointments',
+    (s) => s.createAppointment(user_id, 'Synthetic clinician', 'dental', '2026-01-31', '09:30'), 'POST', {},
+    { user_id, ...appointmentSent, recurrence: 'none' }],
+  ['a new repeating appointment', 'appointments',
+    (s) => s.createAppointment(user_id, 'Synthetic clinician', 'dental', '2026-01-31', '09:30', 'monthly'), 'POST', {},
+    { user_id, ...appointmentSent, recurrence: 'monthly' }],
   ['a new symptom leaves its time to the database', 'symptoms', (s) => s.createSymptom(user_id, symptom), 'POST', {},
     { user_id, ...symptom, notes: null }],
   ['a new symptom sends the time that was chosen', 'symptoms', (s) => s.createSymptom(user_id, { ...symptom, recordedAt: time }), 'POST', {},
@@ -291,6 +305,9 @@ for (const [name, table, save, method, params, body] of [
 }
 
 for (const [name, table, remove, params] of [
+  ['a reading', 'health_records', (s) => s.deleteHealthRecord('r1'), { id: 'eq.r1' }],
+  ['an appointment', 'appointments', (s) => s.deleteAppointment('r1'), { id: 'eq.r1' }],
+  ['a medication', 'medications', (s) => s.deleteMedication('r1'), { id: 'eq.r1' }],
   ['a symptom', 'symptoms', (s) => s.deleteSymptom('r1'), { id: 'eq.r1' }],
   ['a contact', 'doctor_contacts', (s) => s.deleteContact('r1'), { id: 'eq.r1' }],
   ['a routine', 'routines', (s) => s.deleteRoutine('r1'), { id: 'eq.r1' }],
@@ -340,6 +357,17 @@ test('symptoms and visits beyond the row cap of one response are all loaded', as
   assert.deepEqual(requests.map(({ url }) => url.searchParams.get('id')), [null, 'gt.b', null, 'gt.a']);
   assert.equal(requests[2].url.searchParams.get('visit_questions.order'), 'created_at.asc');
 });
+
+for (const [table, load, stored] of [
+  ['symptoms', (s) => s.fetchSymptoms(), rows.symptoms],
+  ['visits', (s) => s.fetchVisits(), visitRow],
+]) {
+  test(`a failed page of ${table} fails the load instead of shortening the list`, async () => {
+    respond = answers(() => page([stored], 2), () => json({ message: 'synthetic failure' }, 500));
+    await assert.rejects(load(service), { message: 'synthetic failure' });
+    assert.equal(requests.length, 2);
+  });
+}
 
 test('medications load with every day they were taken, or fail', async () => {
   const day = (id, medication_id, date, pill) => ({ id, medication_id, day: `2026-01-0${date}`, pill });

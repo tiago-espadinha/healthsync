@@ -389,6 +389,48 @@ describe('checkups', () => {
     expect(stored('checkups')[0]).not.toHaveProperty('lastDone');
   });
 
+  it('changes a checkup and keeps its booking', async () => {
+    store('appointments', [booking]);
+    store('checkups', [checkup('d', 'Dentist', { appointmentId: 'a', lastDone: '2025-02-03' })]);
+    await openAsGuest();
+
+    await press('Edit Dentist');
+    await fill({ name: 'Hygienist' });
+
+    expect(stored('checkups')).toEqual([
+      expect.objectContaining({ id: 'd', name: 'Hygienist', everyMonths: 12, lastDone: '2025-02-03', appointmentId: 'a' }),
+    ]);
+    expect(checkups()).toContain('Changes saved.');
+  });
+
+  it('deletes only after being asked, and keeps the appointment booked for it', async () => {
+    store('appointments', [booking]);
+    store('checkups', [checkup('d', 'Dentist', { appointmentId: 'a' })]);
+    await openAsGuest();
+
+    await press('Delete Dentist');
+    expect(stored('checkups')).toHaveLength(1);
+    await press('Yes, delete Dentist');
+
+    expect(stored('checkups')).toEqual([]);
+    expect(stored('appointments')).toHaveLength(1);
+    expect(checkups()).toContain('Checkup deleted.');
+  });
+
+  it('keeps a checkup that could not be deleted, and says so', async () => {
+    store('checkups', [checkup('d', 'Dentist')]);
+    await openAsGuest();
+    await press('Delete Dentist');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+
+    await press('Yes, delete Dentist');
+
+    expect(button('Delete Dentist')).toBeDefined();
+    expect(checkups()).toContain('Could not delete this checkup. Try again.');
+  });
+
   it('records the day it was done and forgets the booking that led to it', async () => {
     store('appointments', [{ ...booking, date: '2026-02-03' }]);
     store('checkups', [checkup('d', 'Dentist', { appointmentId: 'a' })]);

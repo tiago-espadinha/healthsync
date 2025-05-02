@@ -432,6 +432,7 @@ describe('two tabs', () => {
     ['medications', (s: Session) => s.medications.update('gone', { name: 'New', time: '09:00' })],
     ['symptoms', (s: Session) => s.symptoms.update('gone', { name: 'Fever', severity: 'mild', notes: undefined })],
     ['doctorContacts', (s: Session) => s.contacts.update('gone', contact)],
+    ['checkups', (s: Session) => s.checkups.markDone('gone', '2026-01-02')],
   ] as const)('rejects an edit in %s of a row the other deleted, and does not bring it back', async (key, edit) => {
     seed(STORAGE_KEYS[key], 'gone', 'kept');
     const [first] = openTwo({ guestOnly: true });
@@ -500,8 +501,11 @@ describe('two tabs', () => {
     for (const key of Object.values(STORAGE_KEYS)) seed(key, 'row');
     const [first] = openTwo({ guestOnly: true });
     const s = first.session();
-    const lists = [s.healthRecords, s.appointments, s.medications, s.symptoms, s.contacts, s.visits, s.emergencyCard, s.checkups];
-    expect(lists.flatMap((list) => ids(list.items()))).toHaveLength(8);
+    const lists = [
+      s.healthRecords, s.appointments, s.medications, s.symptoms, s.contacts,
+      s.visits, s.routines, s.targets, s.emergencyCard, s.checkups,
+    ];
+    expect(lists.flatMap((list) => ids(list.items()))).toHaveLength(Object.keys(STORAGE_KEYS).length);
 
     localStorage.clear();
     announce(null);
@@ -614,6 +618,39 @@ describe.each(accountChanges)('%s of an account', (name, fetch, edit, edited, ru
     await expect(runRemove(session)).rejects.toThrow('denied');
 
     expect(session[name].items()).toBe(before);
+    expect(localStorage.length).toBe(0);
+  });
+});
+
+/** One addition for each list that no other test adds to, with what it sends after the account. */
+const accountAdditions = [
+  ['contacts', 'fetchContacts', 'createContact', contact, (s: Session) => s.contacts.add(contact)],
+  ['routines', 'fetchRoutines', 'createRoutine', routine, (s: Session) => s.routines.add(routine)],
+  ['checkups', 'fetchCheckups', 'createCheckup', checkup, (s: Session) => s.checkups.add(checkup)],
+] as const;
+
+describe.each(accountAdditions)('a new row in the %s of an account', (name, fetch, create, details, run) => {
+  it('is sent for its owner and shown as the server stored it', async () => {
+    api[fetch].mockResolvedValue([item('a')]);
+    api[create].mockResolvedValue(item('new'));
+    const data = setUp();
+    await signIn('A');
+
+    await run(data.session());
+
+    expect(api[create].mock.calls).toEqual([['A', details]]);
+    expect(ids(data.session()[name].items())).toEqual(['a', 'new']);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('is not shown when the server refuses', async () => {
+    api[create].mockRejectedValue(new Error('denied'));
+    const data = setUp();
+    await signIn('A');
+
+    await expect(run(data.session())).rejects.toThrow('denied');
+
+    expect(data.session()[name].items()).toEqual([]);
     expect(localStorage.length).toBe(0);
   });
 });
@@ -890,6 +927,19 @@ describe('medication edits and ticks', () => {
       await expect(ticked).rejects.toThrow('offline');
       await refilled;
       expect(medications.items()).toMatchObject([{ pillCount: 60, takenDays: [] }]);
+    });
+
+    it('removes a medication once the server has deleted it', async () => {
+      const medications = await account(item('other'), stored());
+      api.deleteMedication.mockRejectedValueOnce(new Error('offline'));
+      const before = medications.items();
+
+      await expect(medications.remove('edited')).rejects.toThrow('offline');
+      expect(medications.items()).toBe(before);
+
+      await medications.remove('edited');
+      expect(api.deleteMedication).toHaveBeenLastCalledWith('edited');
+      expect(ids(medications.items())).toEqual(['other']);
     });
 
     it('changes nothing when a save fails or the medication is not there', async () => {
