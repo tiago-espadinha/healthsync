@@ -110,27 +110,6 @@ test('an appointment that is gone cannot be edited, cancelled or restored', asyn
   await assert.rejects(updateAppointmentStatus('r1', 'cancelled'), (error) => error.code === 'PGRST116');
 });
 
-test('a new appointment is sent for its owner, once unless it repeats, and fails when nothing was saved', async () => {
-  respond = () => json(appointmentRow);
-  const saved = await service.createAppointment('synthetic-user', 'Synthetic clinician', 'dental', '2026-01-31', '09:30');
-
-  const [{ url, method, body }] = requests;
-  assert.equal(requests.length, 1);
-  assert.equal(method, 'POST');
-  assert.equal(url.pathname, '/rest/v1/appointments');
-  assert.deepEqual(body, {
-    user_id: 'synthetic-user', doctor_name: 'Synthetic clinician', type: 'dental', date: '2026-01-31', time: '09:30', recurrence: 'none',
-  });
-  assert.equal(saved.id, 'r1');
-
-  respond = gone;
-  await assert.rejects(
-    service.createAppointment('synthetic-user', 'Synthetic clinician', 'dental', '2026-01-31', '09:30', 'monthly'),
-    (error) => error.code === 'PGRST116',
-  );
-  assert.equal(requests[1].body.recurrence, 'monthly');
-});
-
 const medicationRow = {
   id: 'r1', user_id: 'synthetic-user', name: 'Synthetic', time: '08:00:00', dosage: null, taken_today: false,
   pill_count: 29, full_count: 30, created_at: '2026-01-01T12:00:00+00:00', updated_at: '2026-01-02T09:00:00+00:00',
@@ -172,12 +151,6 @@ test('a new medication is full with the count it starts with', async () => {
   await service.createMedication('synthetic-user', 'Synthetic', '08:00', undefined, 30);
   await service.createMedication('synthetic-user', 'Synthetic', '08:00');
   assert.deepEqual(requests.map(({ body }) => [body.pill_count, body.full_count]), [[30, 30], [null, null]]);
-});
-
-test('a refused new reading or medication fails', async () => {
-  respond = () => json({ message: 'refused' }, 400);
-  await assert.rejects(createHealthRecord('synthetic-user', 'weight', 70, 'kg'), { message: 'refused' });
-  await assert.rejects(service.createMedication('synthetic-user', 'Synthetic', '08:00'), { message: 'refused' });
 });
 
 const reading = (id, day) => ({ ...row, id, recorded_at: `2026-01-0${day}T12:00:00+00:00` });
@@ -241,6 +214,9 @@ const visitRow = {
   ...owner, appointment_id: 'a1', day: '2026-01-31', said: null, medication_changes: null, follow_up_id: null, visit_questions: [],
 };
 const rows = {
+  health_records: row,
+  appointments: appointmentRow,
+  medications: medicationRow,
   symptoms: { ...owner, name: 'Headache', severity: 'mild', notes: null, recorded_at: stamps.created_at },
   doctor_contacts: { ...owner, ...contact, email: null, address: null, notes: null },
   routines: { ...owner, metric: 'weight', repeat: 'daily', weekday: null, time: '08:00:00', scheduled_from: null },
@@ -257,9 +233,20 @@ const time = '2026-01-01T08:00:00.000Z';
 const symptom = { name: 'Headache', severity: 'mild' };
 const routine = { metric: 'weight', repeat: 'daily', time: '08:00' };
 const visit = { appointmentId: 'a1', day: '2026-01-31' };
+const appointmentSent = { doctor_name: 'Synthetic clinician', type: 'dental', date: '2026-01-31', time: '09:30' };
 
 // Each save: what it sends, to which rows, and that it answers with what was stored.
 for (const [name, table, save, method, params, body] of [
+  ['a new reading', 'health_records', (s) => s.createHealthRecord(user_id, 'weight', 70, 'kg'), 'POST', {},
+    { user_id, type: 'weight', value: 70, unit: 'kg', secondary_value: null }],
+  ['a new medication', 'medications', (s) => s.createMedication(user_id, 'Synthetic', '08:00', '5 mg', 30), 'POST', {},
+    { user_id, name: 'Synthetic', time: '08:00', dosage: '5 mg', pill_count: 30, full_count: 30 }],
+  ['a new appointment does not repeat unless asked', 'appointments',
+    (s) => s.createAppointment(user_id, 'Synthetic clinician', 'dental', '2026-01-31', '09:30'), 'POST', {},
+    { user_id, ...appointmentSent, recurrence: 'none' }],
+  ['a new repeating appointment', 'appointments',
+    (s) => s.createAppointment(user_id, 'Synthetic clinician', 'dental', '2026-01-31', '09:30', 'monthly'), 'POST', {},
+    { user_id, ...appointmentSent, recurrence: 'monthly' }],
   ['a new symptom leaves its time to the database', 'symptoms', (s) => s.createSymptom(user_id, symptom), 'POST', {},
     { user_id, ...symptom, notes: null }],
   ['a new symptom sends the time that was chosen', 'symptoms', (s) => s.createSymptom(user_id, { ...symptom, recordedAt: time }), 'POST', {},

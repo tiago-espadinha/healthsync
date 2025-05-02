@@ -424,11 +424,10 @@ describe('checkups', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('full');
     });
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await press('Yes, delete Dentist');
 
-    expect(stored('checkups')).toHaveLength(1);
+    expect(button('Delete Dentist')).toBeDefined();
     expect(checkups()).toContain('Could not delete this checkup. Try again.');
   });
 
