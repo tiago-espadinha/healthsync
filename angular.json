@@ -25,7 +25,13 @@
             }
           },
           "configurations": {
-            "production": { "outputHashing": "all" },
+            "production": {
+              "outputHashing": "all",
+              "budgets": [
+                { "type": "initial", "maximumWarning": "450kB", "maximumError": "500kB" },
+                { "type": "anyComponentStyle", "maximumWarning": "6kB", "maximumError": "8kB" }
+              ]
+            },
             "development": { "optimization": false, "sourceMap": true }
           },
           "defaultConfiguration": "production"
