@@ -39,15 +39,22 @@ export function readingText({ type, value, secondaryValue }: Pick<HealthRecord, 
 
 export const clockTime = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 
+// Kept, because search formats every entry and a new formatter each time is slow.
+const MONTH = new Intl.DateTimeFormat('en-US', { month: 'short' });
+const WEEKDAY = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
+
+// `format` throws on an invalid date, which one bad stored entry would give.
+const named = (formatter: Intl.DateTimeFormat, date: Date) => (Number.isNaN(date.getTime()) ? String(date) : formatter.format(date));
+
 /** "15 Nov", with the year when it is not the one given. */
 export function dateText(date: Date, thisYear: number): string {
-  const day = `${date.getDate()} ${date.toLocaleDateString('en-US', { month: 'short' })}`;
+  const day = `${date.getDate()} ${named(MONTH, date)}`;
   return date.getFullYear() === thisYear ? day : `${day} ${date.getFullYear()}`;
 }
 
 /** "Sun 15 Nov", with the year when it is not the one given. */
 export const dayText = (date: Date, thisYear: number) =>
-  `${date.toLocaleDateString('en-US', { weekday: 'short' })} ${dateText(date, thisYear)}`;
+  `${named(WEEKDAY, date)} ${dateText(date, thisYear)}`;
 
 export const timeText = (iso: string, thisYear: number) => {
   const date = new Date(iso);
