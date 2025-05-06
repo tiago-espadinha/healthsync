@@ -502,7 +502,11 @@ describe('editing', () => {
 describe('replacing typed input', () => {
   const warning = () => page.querySelector('.warning')!.textContent;
 
-  beforeEach(() => store([reading('a', { value: 61 }), reading('b', { value: 62 })]));
+  // One instant for both rows keeps their order, and no test types the time it already is.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 2, 1, 10, 30) });
+    store([reading('a', { value: 61 }), reading('b', { value: 62 })]);
+  });
 
   it('asks once before Edit discards a typed new entry, and again after more typing', async () => {
     await openAsGuest();
@@ -538,7 +542,11 @@ describe('replacing typed input', () => {
 
   it('counts a symptom or a time, but not a metric or a value taken out again', async () => {
     await openAsGuest();
-    await select('weight');
+    await select('sleep');
+    await press('Edit');
+    expect(title()).toBe('Edit heart rate');
+
+    await press('Cancel');
     await fill('5');
     await fill('');
     await press('Edit');

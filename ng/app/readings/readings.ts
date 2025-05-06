@@ -100,7 +100,7 @@ const PAGE = 20;
           <!-- "+ New entry" in the header links here. -->
           <h2 id="log" tabindex="-1">{{ title() }}</h2>
           <!-- By the title, which is what gets the focus when this is filled in. -->
-          <p class="warning" role="status">{{ replacing() ? 'Not saved yet. Press Edit again to discard what you typed.' : '' }}</p>
+          <p class="warning" role="status">{{ replacing() && !saving() ? 'Not saved yet. Press Edit again to discard what you typed.' : '' }}</p>
           @for (current of [draft()]; track current) {
             <hs-entry-form
               [draft]="current"
@@ -267,8 +267,8 @@ export class Readings {
   protected readonly saving = signal(false);
   protected readonly formStatus = signal('');
   private readonly form = viewChild(EntryForm);
-  /** The entry whose Edit was held back once, so that a second press goes through. */
-  protected readonly replacing = signal<string | null>(null);
+  /** An Edit was held back, so the next press goes through. */
+  protected readonly replacing = signal(false);
   protected readonly title = computed(() => {
     const { type, entry } = this.draft();
     if (!entry) return 'Log a reading';
@@ -291,9 +291,9 @@ export class Readings {
   }
 
   protected startEdit(entry: Entry): void {
-    if (this.form()?.dirty() && this.replacing() !== entry.key) {
+    if (this.form()?.dirty() && !this.replacing()) {
       this.formStatus.set('');
-      this.replacing.set(entry.key);
+      this.replacing.set(true);
     } else {
       this.startDraft({ type: entry.type, entry });
     }
@@ -303,7 +303,7 @@ export class Readings {
   /** New typing takes back what the last message said. */
   protected typedAgain(): void {
     this.formStatus.set('');
-    this.replacing.set(null);
+    this.replacing.set(false);
   }
 
   protected afterSave(type: EntryType): void {
@@ -333,7 +333,7 @@ export class Readings {
   private startDraft(draft: Draft): void {
     this.draft.set(draft);
     this.formStatus.set('');
-    this.replacing.set(null);
+    this.replacing.set(false);
     this.deleted.set('');
   }
 
