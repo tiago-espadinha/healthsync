@@ -499,6 +499,64 @@ describe('editing', () => {
   });
 });
 
+describe('replacing typed input', () => {
+  const warning = () => page.querySelector('.warning')!.textContent;
+
+  beforeEach(() => store([reading('a', { value: 61 }), reading('b', { value: 62 })]));
+
+  it('asks once before Edit discards a typed new entry, and again after more typing', async () => {
+    await openAsGuest();
+    await fill('80');
+    await press('Edit');
+    expect([title(), input().value]).toEqual(['Log a reading', '80']);
+    expect(warning()).toContain('Press Edit again');
+    expect(document.activeElement).toBe(page.querySelector('#log'));
+
+    await fill('81');
+    expect(warning()).toBe('');
+    await press('Edit');
+    expect(input().value).toBe('81');
+
+    await press('Edit');
+    expect(title()).toBe('Edit heart rate');
+    expect(warning()).toBe('');
+  });
+
+  it('asks before another row discards a changed edit, but not an unchanged one', async () => {
+    await openAsGuest();
+    await press('Edit');
+    buttons('Edit')[1].click();
+    await settle();
+    expect([input().value, warning()]).toEqual(['62', '']);
+
+    await fill('90');
+    await press('Edit');
+    expect(input().value).toBe('90');
+    await press('Edit');
+    expect(input().value).toBe('61');
+  });
+
+  it('counts a symptom or a time, but not a metric or a value taken out again', async () => {
+    await openAsGuest();
+    await select('weight');
+    await fill('5');
+    await fill('');
+    await press('Edit');
+    expect(title()).toBe('Edit heart rate');
+
+    await press('Cancel');
+    await fill('00:01', 'time');
+    await press('Edit');
+    expect(warning()).toContain('Press Edit again');
+
+    await press('Clear');
+    await select('symptom');
+    await select('Headache', 'category');
+    await press('Edit');
+    expect([title(), warning() !== '']).toEqual(['Log a reading', true]);
+  });
+});
+
 describe('symptoms', () => {
   it('saves a symptom of its own name with severity and notes, on the device of a guest', async () => {
     await openAsGuest();

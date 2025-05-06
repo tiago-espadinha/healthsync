@@ -7,6 +7,7 @@ import {
   inject,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { AccountData } from '../data/account-data';
@@ -98,13 +99,15 @@ const PAGE = 20;
         <section class="block block-yellow form" aria-labelledby="log">
           <!-- "+ New entry" in the header links here. -->
           <h2 id="log" tabindex="-1">{{ title() }}</h2>
+          <!-- By the title, which is what gets the focus when this is filled in. -->
+          <p class="warning" role="status">{{ replacing() ? 'Not saved yet. Press Edit again to discard what you typed.' : '' }}</p>
           @for (current of [draft()]; track current) {
             <hs-entry-form
               [draft]="current"
               [session]="session"
               [types]="types"
               [(saving)]="saving"
-              (input)="formStatus.set('')"
+              (input)="typedAgain()"
               (saved)="afterSave($event)"
               (dropped)="drop()"
             />
@@ -180,10 +183,12 @@ const PAGE = 20;
     .form {
       flex: 2 1 300px;
     }
-    .form-status {
+    .form-status,
+    .warning {
       font-weight: 600;
     }
-    .form-status:empty {
+    .form-status:empty,
+    .warning:empty {
       margin-top: -16px;
     }
     /* The title and the tools share a row once all of them fit. */
@@ -261,6 +266,9 @@ export class Readings {
   protected readonly draft = signal<Draft>({ type: this.types.find((type) => type === this.asked) ?? this.types[0] });
   protected readonly saving = signal(false);
   protected readonly formStatus = signal('');
+  private readonly form = viewChild(EntryForm);
+  /** The entry whose Edit was held back once, so that a second press goes through. */
+  protected readonly replacing = signal<string | null>(null);
   protected readonly title = computed(() => {
     const { type, entry } = this.draft();
     if (!entry) return 'Log a reading';
@@ -283,8 +291,19 @@ export class Readings {
   }
 
   protected startEdit(entry: Entry): void {
-    this.startDraft({ type: entry.type, entry });
+    if (this.form()?.dirty() && this.replacing() !== entry.key) {
+      this.formStatus.set('');
+      this.replacing.set(entry.key);
+    } else {
+      this.startDraft({ type: entry.type, entry });
+    }
     this.focus('log');
+  }
+
+  /** New typing takes back what the last message said. */
+  protected typedAgain(): void {
+    this.formStatus.set('');
+    this.replacing.set(null);
   }
 
   protected afterSave(type: EntryType): void {
@@ -314,6 +333,7 @@ export class Readings {
   private startDraft(draft: Draft): void {
     this.draft.set(draft);
     this.formStatus.set('');
+    this.replacing.set(null);
     this.deleted.set('');
   }
 
