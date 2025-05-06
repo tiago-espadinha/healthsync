@@ -15,7 +15,7 @@ import { careStock } from './stock';
     <section class="block block-yellow" aria-labelledby="refill">
       <h2 id="refill" class="block-label" tabindex="-1">Refill coming up</h2>
       @if (medications.error() || medications.loading()) {
-        <hs-unread label="Medications" [source]="medications" (loaded)="focus('refill')" />
+        <hs-unread label="Medications" [bars]="[64, 24, 48]" [source]="medications" (loaded)="focus('refill')" />
       } @else {
         @if (first(); as next) {
           <p class="stat stat-l">{{ next.left }}</p>
