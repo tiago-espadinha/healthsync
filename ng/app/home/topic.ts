@@ -37,7 +37,7 @@ export class Topic {
   readonly label = input.required<string>();
   readonly source = input.required<Source>();
   /** See `Unread`. */
-  readonly bars = input<readonly number[]>([]);
+  readonly bars = input<readonly number[]>([64, 64]);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
   /** For content that was read again, whose Retry is gone. Does nothing when the visitor has gone on to type somewhere. */
