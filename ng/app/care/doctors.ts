@@ -20,7 +20,7 @@ interface Draft {
     <section class="block" aria-labelledby="doctors">
       <h2 id="doctors" class="block-label" tabindex="-1">Doctors</h2>
       @if (contacts.error() || contacts.loading()) {
-        <hs-unread label="Doctors" [source]="contacts" (loaded)="focus('doctors')" />
+        <hs-unread label="Doctors" [bars]="[72, 72]" [source]="contacts" (loaded)="focus('doctors')" />
       } @else {
         <ul class="rows">
           @for (doctor of list(); track doctor.id) {

@@ -212,6 +212,7 @@ describe('Trends', () => {
     await settle();
     expect(linesUp()).toBe('Loading your entries…');
     expect(targets()).toContain('Loading…');
+    expect(page.querySelector('.targets hs-skeleton')).not.toBeNull();
     expect(week()).toContain('Loading your target…');
 
     for (const { reject } of entries) reject(new Error('offline'));

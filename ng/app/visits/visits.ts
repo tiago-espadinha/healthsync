@@ -93,7 +93,7 @@ import { findVisit, periodOf, symptomCounts, visitToOpen, within, type Visit } f
         </hs-topic>
       </div>
     } @empty {
-      <hs-topic class="block" label="Your visit" [source]="source">
+      <hs-topic class="block" label="Your visit" [source]="source" [bars]="[]">
         @if (address().id === null) {
           <p>No visit coming up. Book an appointment in Plan to prepare for it here.</p>
           <p>Earlier visits open from their day in Plan.</p>

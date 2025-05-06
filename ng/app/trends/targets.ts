@@ -14,7 +14,7 @@ import { targetNote, targetText } from './trend';
   imports: [TargetForm, Unread],
   template: `
     @if (targets().error() || targets().loading()) {
-      <hs-unread label="Your targets" [source]="targets()" (loaded)="focus('target-' + rows()[0].metric)" />
+      <hs-unread label="Your targets" [bars]="[64, 64, 64]" [source]="targets()" (loaded)="focus('target-' + rows()[0].metric)" />
     } @else {
       <ul class="rows">
         @for (row of rows(); track row.metric) {

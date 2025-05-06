@@ -39,6 +39,8 @@ export interface Source {
     /* The parts are laid out by the block they are in. */
     :host {
       display: contents;
+      /* No box, but the skeleton inside still inherits the gap of the block from here. */
+      gap: inherit;
     }
     button {
       align-self: flex-start;
