@@ -42,7 +42,7 @@ for (const [stored, device, expected] of [['dark', 'light', DARK], ['light', 'da
   test(`a stored ${stored} theme is painted before the app and its stylesheet arrive`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: device });
     await page.addInitScript((value) => localStorage.setItem('healthsync_color_scheme', value), stored);
-    await page.route(/\.(js|css)$/, (route) => route.abort());
+    await page.route(/(?<!theme-init)\.(js|css)$/, (route) => route.abort());
     await page.goto(ANGULAR_URL);
     await expect(page.locator('hs-root')).toBeEmpty();
     expect(await background(page)).toBe(expected);

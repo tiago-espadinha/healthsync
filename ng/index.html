@@ -6,15 +6,8 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>HealthSync</title>
-    <!-- Applies the stored theme before first paint. Keep the key in step with ng/app/shell/theme.ts. -->
-    <script>
-      try {
-        const theme = localStorage.getItem('healthsync_color_scheme');
-        if (theme === 'light' || theme === 'dark') document.documentElement.style.colorScheme = theme;
-      } catch {
-        // Storage is blocked, so follow the device.
-      }
-    </script>
+    <!-- Blocking on purpose: it sets the stored theme before first paint. -->
+    <script src="theme-init.js"></script>
   </head>
   <body>
     <hs-root></hs-root>
