@@ -12,8 +12,10 @@ local storage and an optional Supabase connection. Every screen has its own URL,
 - Trends charts readings against targets.
 - Care keeps doctors, checkups, refills and an emergency card.
 
-The account page is still a placeholder.
-Authenticated end-to-end behavior and production deployment are not yet verified.
+Account downloads or deletes what an account holds. Sign-in and sync are tested against an
+invented server, not yet against a real Supabase project.
+
+![Home with today's readings, doses and next appointment](docs/screenshots/home.png)
 
 ## Local setup
 
@@ -40,6 +42,7 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npm run smoke          # the build, served with the production security headers
 npm run preview
 ```
 
@@ -104,6 +107,7 @@ with its entries after DELETE is typed.
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md): data flow, storage, trust boundaries and failure behaviour.
+- [Deployment](docs/DEPLOYMENT.md): Vercel and Supabase setup, checks and rollback.
 
 ## License
 

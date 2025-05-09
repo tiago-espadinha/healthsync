@@ -39,10 +39,11 @@ test('the keyboard changes the theme, which overrides the device and survives a 
 });
 
 for (const [stored, device, expected] of [['dark', 'light', DARK], ['light', 'dark', LIGHT]] as const) {
-  test(`a stored ${stored} theme is painted before the app and its stylesheet arrive`, async ({ page }) => {
+  test(`a stored ${stored} theme is painted before the app arrives`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: device });
     await page.addInitScript((value) => localStorage.setItem('healthsync_color_scheme', value), stored);
-    await page.route(/\.(js|css)$/, (route) => route.abort());
+    // The stylesheet blocks the first paint, so only the app's scripts are held back.
+    await page.route(/(?<!theme-init)\.js$/, (route) => route.abort());
     await page.goto(ANGULAR_URL);
     await expect(page.locator('hs-root')).toBeEmpty();
     expect(await background(page)).toBe(expected);
