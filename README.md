@@ -1,7 +1,11 @@
 # HealthSync
 
 An Angular and TypeScript health-tracking prototype, with a guest mode backed by browser
-local storage and an optional Supabase connection. Every screen has its own URL, in light and dark themes:
+local storage and an optional Supabase connection.
+
+**Live app:** https://healthsync-lyart.vercel.app
+
+Every screen has its own URL, in light and dark themes:
 
 - Home sums up the day.
 - Track logs, edits and lists readings and symptoms.
