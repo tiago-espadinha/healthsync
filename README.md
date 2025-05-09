@@ -16,8 +16,8 @@ Every screen has its own URL, in light and dark themes:
 - Trends charts readings against targets.
 - Care keeps doctors, checkups, refills and an emergency card.
 
-Account downloads or deletes what an account holds. Sign-in and sync are tested against an
-invented server, not yet against a real Supabase project.
+Account downloads or deletes what an account holds. The automated tests run sign-in and sync
+against an invented server; the hosted Supabase project is checked by hand.
 
 ![Home with today's readings, doses and next appointment](docs/screenshots/home.png)
 
