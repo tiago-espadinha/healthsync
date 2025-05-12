@@ -26,8 +26,8 @@ function fakeApi() {
   return {
     ...emptyAccount(),
     createHealthRecord: vi.fn(
-      async (_user: string, type: string, value: number, unit: string, secondaryValue?: number, recordedAt = new Date().toISOString()): Promise<unknown> =>
-        reading('created', { type, value, unit, secondaryValue, recordedAt }),
+      async (_user: string, type: string, value: number, unit: string, secondaryValue?: number, recordedAt = new Date().toISOString(), notes?: string): Promise<unknown> =>
+        reading('created', { type, value, unit, secondaryValue, recordedAt, notes }),
     ),
     updateHealthRecord: vi.fn(async (id: string, change: object): Promise<unknown> => reading(id, change)),
     createSymptom: vi.fn(async (_user: string, details: object): Promise<unknown> => ({ id: 'symptom', recordedAt: new Date().toISOString(), ...details })),
@@ -216,6 +216,80 @@ describe('guest readings', () => {
     await openAsGuest();
     expect(form()).toBeNull();
     expect(page.querySelectorAll('main [role="alert"]')).toHaveLength(2);
+  });
+});
+
+describe('reading notes', () => {
+  const noteShown = () => page.querySelector('.rows .notes')?.textContent?.trim();
+
+  it('keeps a guest note through a reload, an edit and clearing', async () => {
+    await openAsGuest();
+    await fill('70');
+    await fill('  After breakfast  ', 'note');
+    await submit();
+    expect(input('note').value).toBe('');
+    const [saved] = stored();
+    expect(saved['notes']).toBe('After breakfast');
+
+    await openAsGuest();
+    expect(noteShown()).toBe('After breakfast');
+    await press('Edit');
+    expect(input('note').value).toBe('After breakfast');
+    await fill('New scale', 'note');
+    await submit();
+
+    await openAsGuest();
+    expect(noteShown()).toBe('New scale');
+    await press('Edit');
+    await fill('71');
+    await submit();
+    expect(noteShown()).toBe('New scale');
+    await press('Edit');
+    await fill('', 'note');
+    await submit();
+
+    await openAsGuest();
+    expect(noteShown()).toBeUndefined();
+    expect(stored()[0]).not.toHaveProperty('notes');
+    expect(stored()[0]).toMatchObject({ value: 71, recordedAt: saved['recordedAt'] });
+  });
+
+  it('sends a note to the account, and clearing it removes it from the list', async () => {
+    await openSignedIn();
+    await fill('70');
+    await fill('After breakfast', 'note');
+    await submit();
+    expect(api.createHealthRecord.mock.calls[0][6]).toBe('After breakfast');
+    expect(noteShown()).toBe('After breakfast');
+
+    api.updateHealthRecord.mockImplementationOnce(async (id: string, change: object) =>
+      reading(id, { ...change, notes: undefined }),
+    );
+    await press('Edit');
+    await fill('', 'note');
+    await submit();
+    expect(api.updateHealthRecord.mock.calls[0][1]).toHaveProperty('notes', undefined);
+    expect(noteShown()).toBeUndefined();
+  });
+
+  it('saves a blank note as none, and Clear and a failed save treat the note like the values', async () => {
+    await openAsGuest();
+    await fill('70');
+    await fill('   ', 'note');
+    await submit();
+    expect(stored()[0]).not.toHaveProperty('notes');
+    expect(page.querySelector('.rows .notes')).toBeNull();
+
+    await fill('typed', 'note');
+    await press('Clear');
+    expect(input('note').value).toBe('');
+
+    await fill('71');
+    await fill('kept', 'note');
+    const write = failWrites();
+    await submit();
+    expect(input('note').value).toBe('kept');
+    write.mockRestore();
   });
 });
 
