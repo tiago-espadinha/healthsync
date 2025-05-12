@@ -25,6 +25,7 @@ export function mapHealthRecord(row: Database['public']['Tables']['health_record
     value: Number(row.value),
     unit: row.unit as string,
     secondaryValue: row.secondary_value != null ? Number(row.secondary_value) : undefined,
+    notes: row.notes ?? undefined,
     recordedAt: row.recorded_at as string,
     createdAt: row.created_at as string,
     updatedAt: row.updated_at as string,

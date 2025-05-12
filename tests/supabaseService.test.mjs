@@ -59,6 +59,20 @@ test('an update sends a new time only when one was chosen', async () => {
   assert.deepEqual(requests[0].body, { value: 70, secondary_value: null, recorded_at: '2026-01-01T08:00:00.000Z' });
 });
 
+test('an update writes a note, clears it, or leaves it alone', async () => {
+  await updateHealthRecord('r1', { value: 70, notes: 'After breakfast' });
+  await updateHealthRecord('r1', { value: 70, notes: undefined });
+  await updateHealthRecord('r1', { value: 70 });
+  assert.equal(requests[0].body.notes, 'After breakfast');
+  assert.equal(requests[1].body.notes, null);
+  assert.ok(!('notes' in requests[2].body));
+});
+
+test('a new reading sends its note', async () => {
+  await createHealthRecord('synthetic-user', 'weight', 70, 'kg', undefined, undefined, 'After breakfast');
+  assert.equal(requests[0].body.notes, 'After breakfast');
+});
+
 test('an update of a row that is gone fails', async () => {
   respond = gone;
   await assert.rejects(updateHealthRecord('r1', { value: 70 }), (error) => error.code === 'PGRST116');

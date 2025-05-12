@@ -37,10 +37,15 @@ test('legacy appointment rows display as non-recurring until migration', () => {
 test('record mapping preserves secondary values and omits absent optional values', () => {
   const row: Database['public']['Tables']['health_records']['Row'] = {
     id: 'metric-fixture', user_id: 'synthetic-user', type: 'blood_pressure', value: 120,
-    unit: 'mmHg', secondary_value: 80, recorded_at: timestamp, created_at: timestamp, updated_at: timestamp,
+    unit: 'mmHg', secondary_value: 80, notes: 'After breakfast', recorded_at: timestamp, created_at: timestamp, updated_at: timestamp,
   };
   assert.equal(mapHealthRecord(row).secondaryValue, 80);
   assert.equal(mapHealthRecord({ ...row, secondary_value: null }).secondaryValue, undefined);
+  assert.equal(mapHealthRecord(row).notes, 'After breakfast');
+  // The key stays, so that a cleared note replaces the old one in the list.
+  const cleared = mapHealthRecord({ ...row, notes: null });
+  assert.ok('notes' in cleared);
+  assert.equal(cleared.notes, undefined);
 });
 
 test('medication mapping keeps an old tick, an empty count and optional columns apart', () => {

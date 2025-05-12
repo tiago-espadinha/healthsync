@@ -48,6 +48,7 @@ export interface Database {
           value: number;
           unit: string;
           secondary_value: number | null;
+          notes: string | null;
           recorded_at: string;
           created_at: string;
           updated_at: string;
@@ -59,6 +60,7 @@ export interface Database {
           value: number;
           unit: string;
           secondary_value?: number | null;
+          notes?: string | null;
           recorded_at?: string;
           created_at?: string;
           updated_at?: string;
@@ -70,6 +72,7 @@ export interface Database {
           value?: number;
           unit?: string;
           secondary_value?: number | null;
+          notes?: string | null;
           recorded_at?: string;
           created_at?: string;
           updated_at?: string;

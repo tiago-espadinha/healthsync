@@ -326,7 +326,7 @@ describe('the reading form', () => {
     expect(form().querySelector('[aria-invalid]')).toBeNull();
     await fill('65.5');
     await submit();
-    expect(api.createHealthRecord.mock.calls).toEqual([['a', 'weight', 65.5, 'kg', undefined, undefined]]);
+    expect(api.createHealthRecord.mock.calls).toEqual([['a', 'weight', 65.5, 'kg', undefined, undefined, undefined]]);
   });
 
   it('dates a reading with the time chosen, and not in the future', async () => {

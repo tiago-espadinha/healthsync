@@ -10,6 +10,7 @@ export interface HealthRecord {
   value: number;
   unit: string;
   secondaryValue?: number;
+  notes?: string;
   recordedAt: string;
   createdAt: string;
   updatedAt: string;

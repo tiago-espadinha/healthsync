@@ -375,3 +375,5 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION delete_account FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION delete_account TO authenticated;
+
+ALTER TABLE health_records ADD COLUMN notes TEXT;
