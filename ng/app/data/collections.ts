@@ -69,11 +69,11 @@ export class HealthRecords extends Collection<HealthRecord> {
   }
 
   /** Without `recordedAt` the reading is dated when it is saved. */
-  add(type: MetricType, value: number, secondaryValue?: number, recordedAt?: string): Promise<void> {
+  add(type: MetricType, value: number, secondaryValue?: number, recordedAt?: string, notes?: string): Promise<void> {
     const unit = UNITS[type];
     return this.write<HealthRecord>(
-      () => this.api.createHealthRecord(this.session.accountId!, type, value, unit, secondaryValue, recordedAt),
-      () => stamped({ type, value, unit, secondaryValue, recordedAt: recordedAt ?? new Date().toISOString() }),
+      () => this.api.createHealthRecord(this.session.accountId!, type, value, unit, secondaryValue, recordedAt, notes),
+      () => stamped({ type, value, unit, secondaryValue, notes, recordedAt: recordedAt ?? new Date().toISOString() }),
       (rows, record) => newestFirst([record, ...others(rows, record)]),
     );
   }

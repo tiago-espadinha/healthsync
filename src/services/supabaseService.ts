@@ -86,7 +86,8 @@ export async function createHealthRecord(
   value: number,
   unit: string,
   secondaryValue?: number,
-  recordedAt?: string
+  recordedAt?: string,
+  notes?: string
 ): Promise<HealthRecord> {
   if (!supabase) throw new Error('Supabase not configured');
   const { data, error } = await supabase
@@ -99,6 +100,7 @@ export async function createHealthRecord(
       secondary_value: secondaryValue ?? null,
       // Left out when not chosen, so the database sets it.
       ...(recordedAt !== undefined && { recorded_at: recordedAt }),
+      ...(notes !== undefined && { notes }),
     })
     .select()
     .single();
@@ -107,8 +109,8 @@ export async function createHealthRecord(
   return mapHealthRecord(data);
 }
 
-/** `recordedAt` is left out when the time was not changed. */
-export type HealthRecordChange = Pick<HealthRecord, 'value' | 'secondaryValue'> & { recordedAt?: string };
+/** `recordedAt` is left out when the time was not changed. A `notes` of undefined clears the note. */
+export type HealthRecordChange = Pick<HealthRecord, 'value' | 'secondaryValue' | 'notes'> & { recordedAt?: string };
 
 /** Fails when the row no longer exists. */
 export async function updateHealthRecord(id: string, change: HealthRecordChange): Promise<HealthRecord> {
@@ -118,6 +120,7 @@ export async function updateHealthRecord(id: string, change: HealthRecordChange)
     .update({
       value: change.value,
       secondary_value: change.secondaryValue ?? null,
+      notes: sent(change, 'notes'),
       ...(change.recordedAt !== undefined && { recorded_at: change.recordedAt }),
     })
     .eq('id', id)

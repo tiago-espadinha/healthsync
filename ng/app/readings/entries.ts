@@ -34,6 +34,7 @@ export function entriesOf(
       value: readingText(reading),
       label: LABELS[reading.type],
       when: timeText(reading.recordedAt, thisYear),
+      notes: reading.notes,
     })),
     ...symptoms.map((symptom) => ({
       type: 'symptom' as const,
@@ -55,6 +56,7 @@ export function matching(entries: readonly Entry[], type: EntryType | 'all', sea
     if (type !== 'all' && entry.type !== type) return false;
     // The plain number too, so "8000" finds "8,000 steps".
     const text = [entry.when, entry.label, entry.value, entry.reading?.value, entry.notes].join(' ');
-    return text.toLowerCase().includes(wanted);
+    // A note may run over several lines.
+    return text.replace(/\s+/g, ' ').toLowerCase().includes(wanted);
   });
 }

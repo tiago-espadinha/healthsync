@@ -171,6 +171,21 @@ function typedSymptom(entry?: Entry) {
           </hs-field>
         </div>
 
+        @if (type() !== 'symptom') {
+          <hs-field label="Note, optional">
+            <textarea
+              hsControl
+              #note
+              name="note"
+              rows="3"
+              maxlength="500"
+              placeholder="After breakfast, new scale…"
+              [value]="readingNote()"
+              (input)="readingNote.set(note.value)"
+            ></textarea>
+          </hs-field>
+        }
+
         @if (failed(); as message) {
           <p class="notice" role="alert">{{ message }}</p>
         }
@@ -261,6 +276,8 @@ export class EntryForm {
   protected readonly type = linkedSignal(() => this.draft().type);
   protected readonly values = linkedSignal(() => typedValues(this.draft().entry ?? {}));
   protected readonly symptom = linkedSignal(() => typedSymptom(this.draft().entry));
+  /** Kept when the metric changes, unlike the values: it describes the moment. */
+  protected readonly readingNote = linkedSignal(() => this.draft().entry?.reading?.notes ?? '');
   protected readonly errors = signal<Errors>({});
   protected readonly failed = signal<string | null>(null);
 
@@ -398,10 +415,11 @@ export class EntryForm {
     if (checked.errors || time.errors) return null;
     const { value, secondaryValue } = checked;
     const { recordedAt } = time;
+    const notes = this.readingNote().trim() || undefined;
     const records = this.session().healthRecords;
     const id = this.draft().entry?.reading?.id;
-    if (id === undefined) return () => records.add(type, value, secondaryValue, recordedAt);
-    return () => records.update(id, { value, secondaryValue, ...(recordedAt !== undefined && { recordedAt }) });
+    if (id === undefined) return () => records.add(type, value, secondaryValue, recordedAt, notes);
+    return () => records.update(id, { value, secondaryValue, notes, ...(recordedAt !== undefined && { recordedAt }) });
   }
 
   private checkedSymptom(): (() => Promise<void>) | null {

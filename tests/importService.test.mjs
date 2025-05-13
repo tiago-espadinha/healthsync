@@ -102,7 +102,7 @@ const none = () => ({
 /** One or more entries of every kind, linked to each other. */
 const everything = () => ({
   healthRecords: [
-    { id: 'r1', type: 'blood_pressure', value: 121, secondaryValue: 81, unit: 'mmHg', recordedAt: '2025-01-01T07:00:00.000Z', ...stamp },
+    { id: 'r1', type: 'blood_pressure', value: 121, secondaryValue: 81, unit: 'mmHg', notes: 'After breakfast', recordedAt: '2025-01-01T07:00:00.000Z', ...stamp },
     { id: 'r2', type: 'steps', value: 4000, unit: 'steps', recordedAt: '2025-01-01T07:00:00.000Z', ...stamp },
   ],
   appointments: [
@@ -162,6 +162,7 @@ test('every kind of entry arrives with its values, dates and links', async () =>
   const [reading] = await all('health_records');
   assert.deepEqual([reading.value, reading.secondary_value, time(reading.recorded_at)], [121, 81, '2025-01-01T07:00:00.000Z']);
   assert.deepEqual([time(reading.created_at), time(reading.updated_at)], [stamp.createdAt, stamp.updatedAt]);
+  assert.deepEqual((await all('health_records')).map(({ notes }) => notes).sort(), ['After breakfast', null]);
 
   const appointments = await all('appointments');
   const dentist = appointments.find((row) => row.type === 'dental');
@@ -232,10 +233,12 @@ test('after a failed attempt, the newer change wins, on the device or in the acc
   await importDeviceRows(A, 'guest', rows);
   await asUser(db, A, (tx) => tx.query(`UPDATE symptoms SET name = 'Fever'`));
 
-  rows.healthRecords[0] = { ...rows.healthRecords[0], value: 130, ...later };
+  rows.healthRecords[0] = { ...rows.healthRecords[0], value: 130, notes: undefined, ...later };
   rows.symptoms[0] = { ...rows.symptoms[0], name: 'Headache', ...later };
   await importDeviceRows(A, 'guest', rows);
   assert.deepEqual((await all('health_records')).map(({ value }) => value).sort(), [130, 4000]);
+  // A note cleared on the device is cleared in the account too.
+  assert.deepEqual((await all('health_records')).map(({ notes }) => notes), [null, null]);
   assert.deepEqual((await all('symptoms')).map(({ name }) => name), ['Fever']);
 });
 

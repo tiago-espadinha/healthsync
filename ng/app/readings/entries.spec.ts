@@ -38,6 +38,13 @@ describe('matching', () => {
     expect(found('all', '8000')).toEqual(['8,000 steps']);
   });
 
+  it('finds a reading by words on both lines of its note, within its metric', () => {
+    const noted = entriesOf([{ ...reading('n', 'weight', 70, new Date(2026, 0, 2)), notes: 'After\nbreakfast' }], [], 2026);
+    expect(matching(noted, 'weight', 'after breakfast')).toHaveLength(1);
+    expect(matching(noted, 'steps', 'after breakfast')).toHaveLength(0);
+    expect(found('all', 'undefined')).toEqual([]);
+  });
+
   it('applies the metric and the search together', () => {
     expect(found('symptom', '15 nov')).toEqual(['Headache']);
     expect(found('weight', 'headache')).toEqual([]);

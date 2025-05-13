@@ -129,6 +129,8 @@ Several tabs can be open at once:
 
 - Track lists readings and symptoms together, newest first, with a metric filter and a
   search over every entry. It shows 20 at a time.
+- A reading takes an optional note (`health_records.notes`), shown in its row and searched.
+  Apply `202612290002_add_reading_notes.sql` to an existing database before deploying.
 - `ng/app/readings/validate.ts` holds the accepted range of each metric. Times in the
   future are rejected. The database only checks that a value is positive.
 - One form logs and edits. It keeps its values when a save fails. An edit sends a time only
@@ -183,8 +185,8 @@ Several tabs can be open at once:
   notes only once they have loaded, or it could start a second row for the same visit.
 - A follow-up date books an appointment in Plan, and changing the date moves it. The notes are
   saved first, so they survive a failed booking.
-- The PDF holds the readings, symptoms, current medication and questions, but not the notes
-  made after the visit. `summary.ts` works out the text, and `summary-pdf.ts` draws it with
+- The PDF holds the readings, symptoms, current medication and questions, but not the notes on
+  readings or those made after the visit. `summary.ts` works out the text, and `summary-pdf.ts` draws it with
   jsPDF, which loads on the first download. Nothing is sent anywhere.
 - No PDF is made while data is loading or could not be loaded. Its fonts cover Western
   European letters; anything else becomes `?`, and the page says so.

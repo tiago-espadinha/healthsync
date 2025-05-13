@@ -138,6 +138,7 @@ async function importReadings(userId: string, idOf: IdOf, { healthRecords, sympt
     value: row.value,
     unit: row.unit,
     secondary_value: row.secondaryValue ?? null,
+    notes: row.notes ?? null,
     recorded_at: row.recordedAt,
   })));
   await addOrRenew('symptoms', await mapped(symptoms, async (row) => ({
