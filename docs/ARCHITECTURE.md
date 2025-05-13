@@ -129,6 +129,8 @@ Several tabs can be open at once:
 
 - Track lists readings and symptoms together, newest first, with a metric filter and a
   search over every entry. It shows 20 at a time.
+- A reading takes an optional note (`health_records.notes`), shown in its row and searched.
+  Apply `202612290002_add_reading_notes.sql` to an existing database before deploying.
 - `ng/app/readings/validate.ts` holds the accepted range of each metric. Times in the
   future are rejected. The database only checks that a value is positive.
 - One form logs and edits. It keeps its values when a save fails. An edit sends a time only

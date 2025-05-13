@@ -125,6 +125,32 @@ test('the pills and the doses taken follow the account', async ({ page, browser 
   await expect(schedule).toContainText('60 left');
 });
 
+test('the note of a reading is kept, changed and cleared in the account', async ({ page }) => {
+  const tables: Tables = new Map();
+  const entry = page.getByRole('main').getByRole('listitem');
+  const note = () => tables.get('health_records')?.[0]?.notes;
+  const change = async (notes: string) => {
+    await entry.getByRole('button', { name: /^Edit/ }).click();
+    await send(page, 'hs-entry-form', { note: notes });
+    await expect(page.getByRole('button', { name: 'Save reading' })).toBeVisible();
+    await page.reload();
+  };
+  await start(page, tables);
+  await page.goto(`${ACCOUNTS_URL}/track`);
+
+  await send(page, 'hs-entry-form', { first: '72', note: 'After breakfast' });
+  await expect(page.getByText('Reading saved.')).toBeVisible();
+  await page.reload();
+  await expect(entry).toContainText('After breakfast');
+  await change('New scale');
+  await expect(entry).toContainText('New scale');
+  await change('');
+  await expect(entry).toContainText('72 kg');
+  await expect(entry).not.toContainText('New scale');
+  expect(note()).toBeNull();
+  expect(await kept(page)).toEqual([]);
+});
+
 test('an edit and a deletion last after a reload, and a refused save changes nothing', async ({ page }) => {
   const contact = { id: 'd1', name: 'Dr. Before', specialty: 'General', phone: '000', email: null, address: null, notes: null, ...stamp };
   const tables: Tables = new Map([['doctor_contacts', [contact]]]);

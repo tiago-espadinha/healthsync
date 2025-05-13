@@ -59,6 +59,38 @@ test('a guest logs, corrects and deletes entries, and finds them after a reload'
   expect(outside).toEqual([]);
 });
 
+test('a note on a reading is kept, searched, changed and cleared', async ({ page }) => {
+  const main = page.getByRole('main');
+  const entry = main.getByRole('listitem');
+  const reopen = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: 'Continue without account' }).click();
+  };
+  const change = async (note: string) => {
+    await entry.getByRole('button', { name: /^Edit/ }).click();
+    await page.getByLabel('Note, optional').fill(note);
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('button', { name: 'Save reading' })).toBeVisible();
+    await reopen();
+  };
+
+  await page.goto(`${ANGULAR_URL}/track`);
+  await page.getByRole('button', { name: 'Continue without account' }).click();
+  await page.getByLabel('Value in kg').fill('72');
+  await page.getByLabel('Note, optional').fill('After\nbreakfast');
+  await page.getByRole('button', { name: 'Save reading' }).click();
+  await expect(page.getByText('Reading saved.')).toBeVisible();
+
+  await reopen();
+  await page.getByLabel('Search').fill('after breakfast');
+  await expect(entry).toContainText('After breakfast');
+  await change('New scale');
+  await expect(entry).toContainText('New scale');
+  await change('');
+  await expect(entry).toContainText('72 kg');
+  await expect(entry).not.toContainText('New scale');
+});
+
 test('two open tabs keep and show each other\'s entries', async ({ context }) => {
   const open = async () => {
     const page = await context.newPage();
