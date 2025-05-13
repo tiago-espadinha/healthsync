@@ -102,6 +102,7 @@ describe('the lists of an account', () => {
     fake.emit('a');
     await settle();
     expect(block()).toContain('Loading…');
+    expect(page.querySelector(`#${heading}`)!.closest('section')!.querySelector('hs-skeleton')).not.toBeNull();
     expect(block()).not.toContain(none);
 
     pending.reject(new Error('offline'));

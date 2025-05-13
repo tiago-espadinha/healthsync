@@ -2,12 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { AccountData } from '../data/account-data';
 import { REFILL_AT } from '../data/doses';
 import { Reminders } from '../data/reminders';
+import { Skeleton } from '../shell/skeleton';
 import { careStock } from './stock';
 
 /** The other counted medications, and the switch of the refill warning. */
 @Component({
   selector: 'hs-other-stock',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Skeleton],
   template: `
     <section class="block block-subtle" aria-labelledby="other-stock">
       <h2 id="other-stock" class="block-label">Other stock</h2>
@@ -15,7 +17,8 @@ import { careStock } from './stock';
       @if (medications.error()) {
         <p class="notice">Your medications could not be shown.</p>
       } @else if (medications.loading()) {
-        <p>Loading…</p>
+        <p class="visually-hidden">Loading…</p>
+        <hs-skeleton [bars]="[64, 64]" />
       } @else {
         <ul class="rows">
           @for (item of others(); track item.id) {

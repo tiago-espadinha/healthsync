@@ -327,6 +327,18 @@ export class EntryForm {
     return this.type() === 'symptom' ? 'Save symptom' : 'Save reading';
   });
 
+  /** Something typed or chosen here would be lost with this form. A metric alone is not. */
+  readonly dirty = computed(() => {
+    const { entry } = this.draft();
+    const differs = <T extends object>(now: T, start: T) => Object.entries(now).some(([key, value]) => value !== start[key as keyof T]);
+    const typed = this.typedWhen();
+    return (
+      differs(this.values(), typedValues(entry ?? {})) ||
+      differs(this.symptom(), typedSymptom(entry)) ||
+      (typed !== null && differs(typed, this.shownWhen()))
+    );
+  });
+
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);

@@ -25,7 +25,7 @@ interface Draft {
         </p>
       </div>
       @if (cards.error() || cards.loading()) {
-        <hs-unread label="Emergency card" [source]="cards" (loaded)="focus('emergency-card')" />
+        <hs-unread label="Emergency card" [bars]="[48, 48, 48, 48]" [source]="cards" (loaded)="focus('emergency-card')" />
       } @else {
         @if (empty()) {
           <p class="no-print">Add what someone should know in an emergency.</p>

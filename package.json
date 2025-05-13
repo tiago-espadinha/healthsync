@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview --outDir dist-ng/browser",
     "typecheck": "tsc && ngc -p ng/tsconfig.app.json --noEmit && tsc -p ng/tsconfig.spec.json --noEmit",
+    "smoke": "node scripts/smoke.mjs",
     "test": "npm run typecheck && node --test tests/*.test.ts && npm run test:integration && npm run test:service && npm run test:lint-compat && npm run test:ng",
     "test:a11y": "playwright test --project=a11y",
     "test:e2e": "playwright test --project=e2e",

@@ -25,7 +25,18 @@
             }
           },
           "configurations": {
-            "production": { "outputHashing": "all" },
+            "production": {
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": { "minify": true, "inlineCritical": false },
+                "fonts": true
+              },
+              "budgets": [
+                { "type": "initial", "maximumWarning": "560kB", "maximumError": "600kB" },
+                { "type": "anyComponentStyle", "maximumWarning": "6kB", "maximumError": "8kB" }
+              ]
+            },
             "development": { "optimization": false, "sourceMap": true }
           },
           "defaultConfiguration": "production"

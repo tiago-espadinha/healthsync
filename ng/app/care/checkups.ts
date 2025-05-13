@@ -32,7 +32,7 @@ function statusText(status: CheckupStatus, thisYear: number): string {
     <section class="block" aria-labelledby="checkups">
       <h2 id="checkups" class="block-label" tabindex="-1">Checkups that come round</h2>
       @if (checkups.error() || checkups.loading()) {
-        <hs-unread label="Checkups" [source]="checkups" (loaded)="focus('checkups')" />
+        <hs-unread label="Checkups" [bars]="[64, 64, 64]" [source]="checkups" (loaded)="focus('checkups')" />
       } @else {
         @if (appointments.error()) {
           <p class="meta">Appointments could not be loaded, so bookings may be missing here.</p>

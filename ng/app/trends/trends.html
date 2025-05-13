@@ -15,7 +15,7 @@
     }
   </hs-topic>
 
-  <hs-topic class="block chart" [label]="shown().title + ', last 30 days'" [source]="records">
+  <hs-topic class="block chart" [label]="shown().title + ', last 30 days'" [source]="records" [bars]="[240]">
     <div aside #toggle class="toggle" role="group" tabindex="-1" aria-label="Metric">
       @for (option of metrics; track option.id) {
         <button type="button" [attr.aria-pressed]="option.id === metric()" (click)="metric.set(option.id)">{{ option.label }}</button>

@@ -96,15 +96,15 @@ Several tabs can be open at once:
   messages never carry over to another account. It also starts `Reminders`.
 - After a navigation, focus moves to the new heading. The first load leaves focus alone.
 - If a screen's code cannot be downloaded, the address is kept or offered as a retry link.
-- A host must serve `index.html` for unknown paths. No hosting is configured yet.
+- The host serves `index.html` for unknown paths; see [Hosting](#hosting).
 
 ## Look and themes
 
 - `ng/styles/tokens.css` is the only file with colours and fonts. Each colour is a
   `light-dark()` pair, so the theme is whatever `color-scheme` is on the root element.
 - System is the default and follows the device. `Theme` stores Light or Dark under
-  `healthsync_color_scheme` and sets it on the root element. An inline script in
-  `ng/index.html` does the same before first paint; a content security policy has to allow it.
+  `healthsync_color_scheme` and sets it on the root element. `public/theme-init.js`
+  does the same before first paint; it is a file so that no inline script is needed.
 - `ng/styles/components.css` holds the shared looks (`.block`, `.pill`, `.stat`, `.rows`).
   `hs-field` ties a label, hint and error message to the control marked `hsControl`.
 - Below 768 px the main links are fixed to the bottom of the screen and "More" opens the
@@ -258,9 +258,20 @@ together with its owner, because a foreign key alone skips row level security.
 See `.env.example`.
 The build gets them from `scripts/ng.mjs`, which reads them the way Vite does.
 
+## Hosting
+
+The build is static and served by Vercel; [Deployment](DEPLOYMENT.md) has the steps.
+`vercel.json` sets a content security policy: scripts come only from the app, connections go
+only to the app and Supabase, and no site may frame it. Styles also allow `'unsafe-inline'`,
+because Angular adds component styles while it runs. Critical CSS inlining is off, since it
+needs an inline script.
+
 ## Testing
+
+`npm run smoke` serves the build with those headers, or takes a deployed address, and fails on
+anything the browser console reports.
 
 `npm test` covers the screens, routes and data services, database mapping, the Supabase service and the lint toolchain.
 Playwright covers guest journeys, axe scans, themes and layout in a guest-only build, and signing in and importing against an invented server. The
 [README](../README.md#checks) lists the commands and their limits. Live authentication,
-a real Supabase project and deployment are not tested.
+a real Supabase project and a deployment are not covered by these tests.

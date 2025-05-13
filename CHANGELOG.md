@@ -4,6 +4,7 @@
 
 - A reading can carry an optional note, shown in its row and found by the search. An existing
   database needs `202612290002_add_reading_notes.sql` before this version is deployed.
+- The app can be hosted on Vercel, with security headers, and CI runs the checks on GitHub.
 - After signing in, Home offers to move entries made in the browser to the account. A failed
   import keeps them all and can be tried again without adding anything twice.
 - With an account, symptoms, doctors, visit notes, routines, targets, checkups and the emergency
