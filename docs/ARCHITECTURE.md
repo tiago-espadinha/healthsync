@@ -185,8 +185,8 @@ Several tabs can be open at once:
   notes only once they have loaded, or it could start a second row for the same visit.
 - A follow-up date books an appointment in Plan, and changing the date moves it. The notes are
   saved first, so they survive a failed booking.
-- The PDF holds the readings, symptoms, current medication and questions, but not the notes
-  made after the visit. `summary.ts` works out the text, and `summary-pdf.ts` draws it with
+- The PDF holds the readings, symptoms, current medication and questions, but not the notes on
+  readings or those made after the visit. `summary.ts` works out the text, and `summary-pdf.ts` draws it with
   jsPDF, which loads on the first download. Nothing is sent anywhere.
 - No PDF is made while data is loading or could not be loaded. Its fonts cover Western
   European letters; anything else becomes `?`, and the page says so.
