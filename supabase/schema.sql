@@ -377,3 +377,8 @@ REVOKE EXECUTE ON FUNCTION delete_account FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION delete_account TO authenticated;
 
 ALTER TABLE health_records ADD COLUMN notes TEXT;
+
+-- An appointment can say what it is and what to bring.
+ALTER TABLE appointments
+  ADD COLUMN title TEXT,
+  ADD COLUMN notes TEXT;

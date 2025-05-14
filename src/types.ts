@@ -19,6 +19,10 @@ export interface HealthRecord {
 export interface Appointment {
   id: string;
   doctorName: string;
+  /** What the appointment is, such as "Eye test". Without one its type says it. */
+  title?: string;
+  /** What to bring or remember. */
+  notes?: string;
   type: 'general' | 'cardiology' | 'dermatology' | 'dental';
   date: string;
   time: string;

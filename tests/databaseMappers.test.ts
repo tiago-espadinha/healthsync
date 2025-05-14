@@ -19,7 +19,7 @@ const timestamp = '2026-01-01T12:00:00Z';
 const appointment: AppointmentRow = {
   id: 'appointment-fixture', user_id: 'synthetic-user', doctor_name: 'Test clinician',
   type: 'general', date: '2026-01-02', time: '09:00', status: 'scheduled',
-  recurrence: 'weekly', created_at: timestamp, updated_at: timestamp,
+  recurrence: 'weekly', title: 'Eye test', notes: 'Bring glasses', created_at: timestamp, updated_at: timestamp,
 };
 
 test('appointment recurrence survives the database-to-application boundary', () => {
@@ -32,6 +32,13 @@ test('legacy appointment rows display as non-recurring until migration', () => {
   const legacy: Partial<AppointmentRow> = { ...appointment };
   delete legacy.recurrence;
   assert.equal(mapAppointment(legacy as AppointmentRow).recurrence, 'none');
+});
+
+test('an appointment keeps its title and note, and a cleared one replaces the old value', () => {
+  assert.deepEqual([mapAppointment(appointment).title, mapAppointment(appointment).notes], ['Eye test', 'Bring glasses']);
+  const cleared = mapAppointment({ ...appointment, title: null, notes: null });
+  assert.ok('title' in cleared && 'notes' in cleared);
+  assert.deepEqual([cleared.title, cleared.notes], [undefined, undefined]);
 });
 
 test('record mapping preserves secondary values and omits absent optional values', () => {

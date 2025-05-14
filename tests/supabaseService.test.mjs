@@ -28,7 +28,7 @@ const {
 
 const appointmentRow = {
   id: 'r1', user_id: 'synthetic-user', doctor_name: 'Synthetic clinician', type: 'dental', date: '2026-01-31', time: '09:30:00',
-  status: 'confirmed', recurrence: 'none', created_at: '2026-01-01T12:00:00+00:00', updated_at: '2026-01-02T09:00:00+00:00',
+  status: 'confirmed', recurrence: 'none', title: null, notes: null, created_at: '2026-01-01T12:00:00+00:00', updated_at: '2026-01-02T09:00:00+00:00',
 };
 const appointment = { doctorName: 'Synthetic clinician', type: 'dental', date: '2026-01-31', time: '09:30', recurrence: 'none' };
 const gone = () => json({ code: 'PGRST116', message: 'no rows', details: null, hint: null }, 406);
@@ -108,6 +108,13 @@ test('an appointment update changes one row, leaves its status alone and returns
   assert.equal(saved.doctorName, 'Synthetic clinician');
   assert.equal(saved.status, 'confirmed');
   assert.equal(saved.updatedAt, appointmentRow.updated_at);
+});
+
+test('an appointment update sends a new title, and clears an emptied note', async () => {
+  respond = () => json({ ...appointmentRow, title: 'Eye test' });
+  const saved = await updateAppointment('r1', { ...appointment, title: 'Eye test', notes: undefined });
+  assert.deepEqual([requests[0].body.title, requests[0].body.notes], ['Eye test', null]);
+  assert.deepEqual([saved.title, saved.notes], ['Eye test', undefined]);
 });
 
 test('a new status changes only the status of one row', async () => {
@@ -257,10 +264,13 @@ for (const [name, table, save, method, params, body] of [
     { user_id, name: 'Synthetic', time: '08:00', dosage: '5 mg', pill_count: 30, full_count: 30 }],
   ['a new appointment does not repeat unless asked', 'appointments',
     (s) => s.createAppointment(user_id, 'Synthetic clinician', 'dental', '2026-01-31', '09:30'), 'POST', {},
-    { user_id, ...appointmentSent, recurrence: 'none' }],
+    { user_id, ...appointmentSent, recurrence: 'none', title: null, notes: null }],
   ['a new repeating appointment', 'appointments',
     (s) => s.createAppointment(user_id, 'Synthetic clinician', 'dental', '2026-01-31', '09:30', 'monthly'), 'POST', {},
-    { user_id, ...appointmentSent, recurrence: 'monthly' }],
+    { user_id, ...appointmentSent, recurrence: 'monthly', title: null, notes: null }],
+  ['a new appointment with a title and a note', 'appointments',
+    (s) => s.createAppointment(user_id, 'Synthetic clinician', 'dental', '2026-01-31', '09:30', 'none', { title: 'Eye test', notes: 'Bring glasses' }),
+    'POST', {}, { user_id, ...appointmentSent, recurrence: 'none', title: 'Eye test', notes: 'Bring glasses' }],
   ['a new symptom leaves its time to the database', 'symptoms', (s) => s.createSymptom(user_id, symptom), 'POST', {},
     { user_id, ...symptom, notes: null }],
   ['a new symptom sends the time that was chosen', 'symptoms', (s) => s.createSymptom(user_id, { ...symptom, recordedAt: time }), 'POST', {},

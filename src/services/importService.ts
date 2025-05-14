@@ -246,6 +246,8 @@ async function importPlans(userId: string, idOf: IdOf, rows: DeviceRows): Promis
   await addOrRenew('appointments', await mapped(appointments, async (row) => ({
     ...(await owned(userId, idOf, row)),
     doctor_name: row.doctorName,
+    title: row.title ?? null,
+    notes: row.notes ?? null,
     type: row.type,
     date: row.date,
     time: row.time,

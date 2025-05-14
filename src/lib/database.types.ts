@@ -84,6 +84,8 @@ export interface Database {
           id: string;
           user_id: string;
           recurrence: 'none' | 'weekly' | 'biweekly' | 'monthly' | 'yearly';
+          title: string | null;
+          notes: string | null;
           doctor_name: string;
           type: 'general' | 'cardiology' | 'dermatology' | 'dental';
           date: string;
@@ -96,6 +98,8 @@ export interface Database {
           id?: string;
           user_id: string;
           recurrence?: 'none' | 'weekly' | 'biweekly' | 'monthly' | 'yearly';
+          title?: string | null;
+          notes?: string | null;
           doctor_name: string;
           type: 'general' | 'cardiology' | 'dermatology' | 'dental';
           date: string;
@@ -108,6 +112,8 @@ export interface Database {
           id?: string;
           user_id?: string;
           recurrence?: 'none' | 'weekly' | 'biweekly' | 'monthly' | 'yearly';
+          title?: string | null;
+          notes?: string | null;
           doctor_name?: string;
           type?: 'general' | 'cardiology' | 'dermatology' | 'dental';
           date?: string;

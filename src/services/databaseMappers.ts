@@ -36,6 +36,8 @@ export function mapAppointment(row: Database['public']['Tables']['appointments']
   return {
     id: row.id as string,
     doctorName: row.doctor_name as string,
+    title: row.title ?? undefined,
+    notes: row.notes ?? undefined,
     type: row.type as Appointment['type'],
     date: row.date as string,
     time: row.time as string,

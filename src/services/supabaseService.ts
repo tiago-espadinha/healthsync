@@ -153,13 +153,16 @@ export async function fetchAppointments(): Promise<Appointment[]> {
   return rows.map(mapAppointment).sort((a, b) => a.date.localeCompare(b.date));
 }
 
+export type AppointmentDetails = Pick<Appointment, 'title' | 'notes'>;
+
 export async function createAppointment(
   userId: string,
   doctorName: string,
   type: Appointment['type'],
   date: string,
   time: string,
-  recurrence: RecurrencePattern = 'none'
+  recurrence: RecurrencePattern = 'none',
+  details: AppointmentDetails = {}
 ): Promise<Appointment> {
   if (!supabase) throw new Error('Supabase not configured');
   const { data, error } = await supabase
@@ -171,6 +174,8 @@ export async function createAppointment(
       type,
       date,
       time,
+      title: details.title ?? null,
+      notes: details.notes ?? null,
     })
     .select()
     .single();
@@ -179,7 +184,8 @@ export async function createAppointment(
   return mapAppointment(data);
 }
 
-export type AppointmentChange = Pick<Appointment, 'doctorName' | 'type' | 'date' | 'time' | 'recurrence'>;
+/** A title or note that is left out stays as it is; one without a value is cleared. */
+export type AppointmentChange = Pick<Appointment, 'doctorName' | 'type' | 'date' | 'time' | 'recurrence'> & AppointmentDetails;
 
 export async function updateAppointment(id: string, change: AppointmentChange): Promise<Appointment> {
   if (!supabase) throw new Error('Supabase not configured');
@@ -191,6 +197,8 @@ export async function updateAppointment(id: string, change: AppointmentChange): 
       date: change.date,
       time: change.time,
       recurrence: change.recurrence,
+      title: sent(change, 'title'),
+      notes: sent(change, 'notes'),
     })
     .eq('id', id)
     .select()
