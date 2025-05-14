@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AccountData } from '../data/account-data';
+import { appointmentName } from '../data/appointment-name';
 import { Clock } from '../data/clock';
 import { dateOf, daysBetween } from '../data/days';
 import { Topic } from '../home/topic';
@@ -275,7 +276,7 @@ export class Visits {
     const { appointment, day } = visit;
     const days = daysBetween(this.clock.today(), day);
     return {
-      title: `${capitalized(appointment.type)}, ${appointment.doctorName}`,
+      title: `${appointmentName(appointment)}, ${appointment.doctorName}`,
       days: Math.abs(days),
       past: days < 0,
       when: `${fullDay(day)}, ${appointment.time.slice(0, 5)}`,

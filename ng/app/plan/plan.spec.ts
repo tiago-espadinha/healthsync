@@ -25,8 +25,8 @@ function fakeApi() {
   return {
     ...emptyAccount(),
     createAppointment: vi.fn(
-      async (_user: string, doctorName: string, type: string, date: string, time: string, recurrence: string): Promise<unknown> =>
-        visit('created', { doctorName, type, date, time: `${time}:00`, recurrence }),
+      async (_user: string, doctorName: string, type: string, date: string, time: string, recurrence: string, details?: object): Promise<unknown> =>
+        visit('created', { doctorName, type, date, time: `${time}:00`, recurrence, ...details }),
     ),
     updateAppointment: vi.fn(async (id: string, change: object): Promise<unknown> => visit(id, change)),
     updateAppointmentStatus: vi.fn(async (): Promise<void> => undefined),
@@ -89,7 +89,7 @@ const nameOf = (day: Element) => day.querySelector('.visually-hidden')!.textCont
 const booked = () => [...page.querySelectorAll('.day:has(.chip)')].map((day) => day.id.slice(4));
 const store = (...rows: object[]) => localStorage.setItem(KEY, JSON.stringify(rows));
 
-type Control = HTMLInputElement | HTMLSelectElement;
+type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 const form = () => page.querySelector('form')!;
 const input = (name: string) => form().querySelector<Control>(`[name="${name}"]`)!;
 const label = (name: string) => form().querySelector(`label[for="${input(name).id}"]`)!.textContent;
@@ -360,7 +360,10 @@ describe('booking', () => {
     await submit();
     expect(alert()).toBeUndefined();
     expect(api.createAppointment).toHaveBeenCalledTimes(2);
-    expect(api.createAppointment).toHaveBeenLastCalledWith('a', 'Dr. Example', 'general', '2026-01-31', '09:30', 'none');
+    expect(api.createAppointment).toHaveBeenLastCalledWith('a', 'Dr. Example', 'general', '2026-01-31', '09:30', 'none', {
+      title: undefined,
+      notes: undefined,
+    });
     expect(panel()).toContain('09:30 General');
   });
 
@@ -399,10 +402,46 @@ describe('editing', () => {
     await submit();
     expect(api.updateAppointment).toHaveBeenCalledExactlyOnceWith('a', {
       doctorName: 'Dr. Example', type: 'dental', date: '2026-01-31', time: '10:15', recurrence: 'monthly',
+      title: undefined, notes: undefined,
     });
     expect(selected().id).toBe('day-2026-02-28');
     expect([panel(), status()]).toEqual([expect.stringContaining('10:15 Dental'), 'Changes saved.']);
     expect(document.activeElement).toBe(button('Edit Dental at 10:15'));
+  });
+
+  it('names a guest appointment by its title, keeps both fields after a reload and clears them', async () => {
+    await openAsGuest();
+    await press('Book on this day');
+    await fill({ title: '  Eye test  ', doctor: 'Dr. Example', time: '09:30', note: ' Bring glasses ' });
+    await submit();
+    expect(stored()).toMatchObject([{ title: 'Eye test', notes: 'Bring glasses' }]);
+
+    await openAsGuest();
+    expect(panel()).toContain('09:30 Eye testDr. ExampleBring glasses');
+    expect(comingUp()).toContain('Eye test, Dr. Example');
+    expect(nameOf(selected())).toContain('Eye test at 09:30');
+    await press('Edit Eye test at 09:30');
+    expect([input('title').value, input('note').value]).toEqual(['Eye test', 'Bring glasses']);
+    await fill({ title: '   ', note: '' });
+    await submit();
+
+    await openAsGuest();
+    expect(stored()[0]).not.toHaveProperty('title');
+    expect(stored()[0]).not.toHaveProperty('notes');
+    expect(panel()).toContain('09:30 GeneralDr. Example');
+    expect(panel()).not.toContain('Bring glasses');
+  });
+
+  it('saves and clears the title and note of an account appointment', async () => {
+    api.fetchAppointments.mockResolvedValue([visit('a', { title: 'Eye test', notes: 'Bring glasses' })]);
+    await openSignedIn();
+    expect(panel()).toContain('09:30 Eye testDr. ExampleBring glasses');
+    await press('Edit Eye test');
+    await fill({ title: '', note: '' });
+    await submit();
+    const [, change] = api.updateAppointment.mock.calls[0] as [string, Record<string, unknown>];
+    expect(change).toHaveProperty('title', undefined);
+    expect(change).toHaveProperty('notes', undefined);
   });
 
   it('follows an appointment to its new day', async () => {

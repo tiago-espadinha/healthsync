@@ -343,6 +343,19 @@ describe('after the visit', () => {
 
   beforeEach(() => store('appointments', { ...next, recurrence: 'monthly' }));
 
+  it('keeps the title and note of a follow-up that it moves', async () => {
+    await openAsGuest();
+    await type('followUp', '2026-03-10');
+    await save();
+    const rows = stored('appointments').map((row) => (row.date === '2026-03-10' ? { ...row, title: 'Results', notes: 'Fasting' } : row));
+    localStorage.setItem('healthsync_appointments', JSON.stringify(rows));
+
+    await openAsGuest('/visits/next/2026-02-08');
+    await type('followUp', '2026-03-12');
+    await save();
+    expect(followUps()).toMatchObject([{ date: '2026-03-12', title: 'Results', notes: 'Fasting' }]);
+  });
+
   it('saves the notes and books the follow-up once, then moves it', async () => {
     await openAsGuest();
     await type('said', 'Rest more');

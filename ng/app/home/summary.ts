@@ -1,7 +1,8 @@
 import type { Appointment, HealthRecord, MetricType } from '../../../src/types';
+import { appointmentName } from '../data/appointment-name';
 import { addDays, dateOf, dayOf, daysBetween } from '../data/days';
 import { nextOccurrence } from '../data/recurrence';
-import { capitalized, dayText, numberText, sleepText } from '../readings/format';
+import { dayText, numberText, sleepText } from '../readings/format';
 
 const TREND_DAYS = 12 * 7;
 const WEEK = 7;
@@ -120,7 +121,7 @@ export function upcoming(appointments: readonly Appointment[], now: Date): Visit
     visits.push({
       id: item.id,
       date: day,
-      title: capitalized(item.type),
+      title: appointmentName(item),
       doctor: item.doctorName,
       daysLeft: daysBetween(today, day),
       when: `${dayText(date, thisYear)}, ${time}`,

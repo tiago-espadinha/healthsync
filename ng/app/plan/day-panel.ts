@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Appointment } from '../../../src/types';
+import { appointmentName } from '../data/appointment-name';
 import type { AccountSession } from '../data/account-data';
 import { DeletedElsewhereError } from '../data/collection';
 import { capitalized } from '../readings/format';
@@ -31,8 +32,8 @@ type Change = keyof typeof CHANGES;
 
 /** An appointment as the panel shows it. */
 function visitOf(appointment: Appointment) {
-  const { id, type, doctorName: doctor, status, recurrence } = appointment;
-  const title = capitalized(type);
+  const { id, doctorName: doctor, notes, status, recurrence } = appointment;
+  const title = appointmentName(appointment);
   const time = appointment.time.slice(0, 5);
   // One that is over cannot be cancelled any more.
   const asks: 'cancel' | 'delete' = status === 'cancelled' || status === 'completed' ? 'delete' : 'cancel';
@@ -42,6 +43,7 @@ function visitOf(appointment: Appointment) {
     appointment,
     title,
     doctor,
+    notes,
     time,
     name: `${title} at ${time}, ${doctor}`,
     cancelled: status === 'cancelled',
@@ -81,6 +83,9 @@ type Visit = ReturnType<typeof visitOf>;
           <li>
             <p class="title">{{ visit.time }} {{ visit.title }}</p>
             <p>{{ visit.doctor }}</p>
+            @if (visit.notes) {
+              <p class="note">{{ visit.notes }}</p>
+            }
             @if (visit.about) {
               <p class="about">{{ visit.about }}</p>
             }
@@ -200,6 +205,10 @@ type Visit = ReturnType<typeof visitOf>;
     .title {
       font-weight: 800;
       font-size: 20px;
+    }
+    /* Keeps the lines of a list of things to bring. */
+    .note {
+      white-space: pre-line;
     }
     .actions {
       display: flex;

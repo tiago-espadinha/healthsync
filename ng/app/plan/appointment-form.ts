@@ -33,10 +33,10 @@ export interface Draft {
 type Errors = Partial<Record<'doctorName' | 'date' | 'time', string>>;
 
 function typedValues({ day, appointment }: Draft) {
-  if (!appointment) return { type: APPOINTMENT_TYPES[0], doctorName: '', date: day, time: '', recurrence: 'none' as RecurrencePattern };
-  const { type, doctorName, date, time, recurrence } = appointment;
+  if (!appointment) return { type: APPOINTMENT_TYPES[0], title: '', notes: '', doctorName: '', date: day, time: '', recurrence: 'none' as RecurrencePattern };
+  const { type, title = '', notes = '', doctorName, date, time, recurrence } = appointment;
   // Appointments saved before repeats existed have no `recurrence`.
-  return { type, doctorName, date, time: time.slice(0, 5), recurrence: recurrence ?? 'none' };
+  return { type, title, notes, doctorName, date, time: time.slice(0, 5), recurrence: recurrence ?? 'none' };
 }
 
 /** One draft, start to finish. Its owner makes a new form for the next one, so nothing is reset here. */
@@ -60,6 +60,18 @@ function typedValues({ day, appointment }: Draft) {
               <option [value]="option" [selected]="option === first().type">{{ capitalized(option) }}</option>
             }
           </select>
+        </hs-field>
+        <hs-field label="Title, optional">
+          <input
+            hsControl
+            #title
+            name="title"
+            autocomplete="off"
+            maxlength="80"
+            placeholder="Eye test"
+            [value]="first().title"
+            (input)="change({ title: title.value })"
+          />
         </hs-field>
         <hs-field label="Doctor" [error]="errors().doctorName ?? ''">
           <input
@@ -96,6 +108,19 @@ function typedValues({ day, appointment }: Draft) {
               <option [value]="option" [selected]="option === first().recurrence">{{ repeats[option] }}</option>
             }
           </select>
+        </hs-field>
+
+        <hs-field label="Note, optional">
+          <textarea
+            hsControl
+            #note
+            name="note"
+            rows="3"
+            maxlength="500"
+            placeholder="Bring current glasses"
+            [value]="first().notes"
+            (input)="change({ notes: note.value })"
+          ></textarea>
         </hs-field>
 
         @if (failed(); as message) {
@@ -245,12 +270,14 @@ export class AppointmentForm {
     const { appointments, checkups } = this.session();
     const { type, date, time, recurrence } = this.values();
     const doctorName = this.values().doctorName.trim();
+    // Both keys are always sent, so that emptying a field clears it.
+    const details = { title: this.values().title.trim() || undefined, notes: this.values().notes.trim() || undefined };
     const { appointment, checkup } = this.draft();
     if (appointment) {
-      await appointments.update(appointment.id, { doctorName, type, date, time, recurrence });
+      await appointments.update(appointment.id, { doctorName, type, date, time, recurrence, ...details });
       return true;
     }
-    const booked = await appointments.add(doctorName, type, date, time, recurrence);
+    const booked = await appointments.add(doctorName, type, date, time, recurrence, details);
     if (!checkup) return true;
     try {
       await checkups.link(checkup.id, booked.id);
