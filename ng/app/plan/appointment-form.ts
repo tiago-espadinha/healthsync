@@ -268,10 +268,10 @@ export class AppointmentForm {
   /** Answers whether the checkup, if there is one, knows of its booking. */
   private async save(): Promise<boolean> {
     const { appointments, checkups } = this.session();
-    const { type, date, time, recurrence } = this.values();
-    const doctorName = this.values().doctorName.trim();
+    const { type, date, time, recurrence, ...typed } = this.values();
+    const doctorName = typed.doctorName.trim();
     // Both keys are always sent, so that emptying a field clears it.
-    const details = { title: this.values().title.trim() || undefined, notes: this.values().notes.trim() || undefined };
+    const details = { title: typed.title.trim() || undefined, notes: typed.notes.trim() || undefined };
     const { appointment, checkup } = this.draft();
     if (appointment) {
       await appointments.update(appointment.id, { doctorName, type, date, time, recurrence, ...details });

@@ -79,6 +79,7 @@ export function summaryOf({ visit, period, records, symptoms, medications, quest
   return {
     title: 'Visit summary',
     intro: [
+      // The type, not the title: the page leaves out the person's own title and note.
       `${capitalized(appointment.type)}, ${appointment.doctorName}`,
       `${fullDay(day)}, ${appointment.time.slice(0, 5)}`,
       `Covers ${dated(new Date(period.from))} to ${dated(until)}, ${since}.`,
