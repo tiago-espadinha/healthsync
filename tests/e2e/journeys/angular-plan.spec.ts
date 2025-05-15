@@ -67,3 +67,43 @@ test('a guest books, changes, cancels and deletes a repeating appointment by key
   await expect(day).toContainText('Nothing booked. A free day.');
   expect(outside).toEqual([]);
 });
+
+test('a guest names an appointment, notes what to bring and takes both away again', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2025-01-31T08:00:00'));
+  const day = page.getByRole('region', { name: /^\d+/ });
+  const comingUp = page.getByRole('region', { name: 'Coming up' });
+  const reopen = async () => {
+    await page.reload();
+    await page.getByRole('button', { name: 'Continue without account' }).click();
+  };
+
+  await page.goto(`${ANGULAR_URL}/plan`);
+  await page.getByRole('button', { name: 'Continue without account' }).click();
+  await page.getByRole('button', { name: 'Book on this day' }).click();
+  await page.getByLabel('Title, optional').fill('Eye test');
+  await page.getByLabel('Doctor').fill('Dr. Example');
+  await page.getByLabel('Time').fill('09:30');
+  await page.getByLabel('Note, optional').fill('Bring current glasses');
+  await page.getByRole('button', { name: 'Book appointment' }).click();
+  await expect(page.getByText('Appointment booked.')).toBeVisible();
+
+  await reopen();
+  await expect(day).toContainText('09:30 Eye test');
+  await expect(day).toContainText('Bring current glasses');
+  await expect(comingUp).toContainText('Eye test, Dr. Example');
+  await page.getByRole('button', { name: /^Edit Eye test/ }).click();
+  await page.getByLabel('Title, optional').fill('Sight test');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+
+  await reopen();
+  await expect(day).toContainText('09:30 Sight test');
+  await expect(day).toContainText('Bring current glasses');
+  await page.getByRole('button', { name: /^Edit Sight test/ }).click();
+  await page.getByLabel('Title, optional').fill('');
+  await page.getByLabel('Note, optional').fill('');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+
+  await reopen();
+  await expect(day).toContainText('09:30 General');
+  await expect(day).not.toContainText('Bring current glasses');
+});

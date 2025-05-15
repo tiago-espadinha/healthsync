@@ -13,7 +13,8 @@ export async function seedGuestData(page: Page) {
       { id: 'r2', type: 'blood_pressure', value: 118, secondaryValue: 76, unit: 'mmHg', recordedAt: now.toISOString(), ...stamp },
     ],
     healthsync_appointments: [
-      { id: 'a1', doctorName: 'Dr. Example', type: 'general', date: today, time: '15:00', status: 'scheduled', recurrence: 'monthly', ...stamp },
+      { id: 'a1', doctorName: 'Dr. Example', type: 'general', date: today, time: '15:00', status: 'scheduled', recurrence: 'monthly',
+        notes: 'Bring the blood pressure log and the list of medications', ...stamp },
     ],
     healthsync_medications: [
       { id: 'm1', name: 'Vitamin D', time: '08:00', dosage: '1 tablet', takenToday: true, ...stamp },
