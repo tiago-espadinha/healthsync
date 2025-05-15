@@ -91,7 +91,8 @@ test('an existing database that takes the migrations ends up like a new one', as
   await insert(existing, 'health_records', { user_id: A, ...ROWS.health_records });
   for (const name of migrationNames) await existing.exec(await file(`migrations/${name}`));
 
-  assert.equal((await existing.query('SELECT * FROM appointments')).rows.length, 1);
+  const kept = (await existing.query('SELECT * FROM appointments')).rows;
+  assert.deepEqual(kept.map(({ title, notes }) => [title, notes]), [[null, null]]);
   assert.equal((await existing.query('SELECT notes FROM health_records')).rows[0].notes, null);
   assert.deepEqual(await shape(existing), await shape(db));
   await existing.close();

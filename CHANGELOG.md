@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- An appointment can carry an optional title, shown in place of its type, and a note shown under
+  its day in Plan. An existing database needs `202505140001_add_appointment_title.sql` before
+  this version is deployed.
 - A reading can carry an optional note, shown in its row and found by the search. An existing
   database needs `202612290002_add_reading_notes.sql` before this version is deployed.
 - The app can be hosted on Vercel, with security headers, and CI runs the checks on GitHub.

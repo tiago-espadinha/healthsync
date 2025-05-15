@@ -103,10 +103,11 @@ export class Appointments extends Collection<Appointment> {
     date: string,
     time: string,
     recurrence: RecurrencePattern = 'none',
+    details: api.AppointmentDetails = {},
   ): Promise<Appointment> {
     return this.writeValue<Appointment>(
-      () => this.api.createAppointment(this.session.accountId!, doctorName, type, date, time, recurrence),
-      () => stamped({ doctorName, type, date, time, recurrence, status: 'scheduled' as const }),
+      () => this.api.createAppointment(this.session.accountId!, doctorName, type, date, time, recurrence, details),
+      () => stamped({ ...details, doctorName, type, date, time, recurrence, status: 'scheduled' as const }),
       (rows, appointment) => [...others(rows, appointment), appointment],
     );
   }

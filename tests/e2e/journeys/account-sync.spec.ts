@@ -184,3 +184,28 @@ test('an edit and a deletion last after a reload, and a refused save changes not
   await expect(doctors).toContainText('No doctor added yet.');
   expect(await kept(page)).toEqual([]);
 });
+
+test('the title and note of an appointment are kept and cleared in the account', async ({ page }) => {
+  const tables: Tables = new Map();
+  const saved = () => [tables.get('appointments')?.[0]?.title, tables.get('appointments')?.[0]?.notes];
+  await start(page, tables);
+  await page.goto(`${ACCOUNTS_URL}/plan`);
+  const main = page.getByRole('main');
+
+  await page.getByRole('button', { name: 'Book on this day' }).click();
+  await send(page, 'hs-appointment-form', { title: 'Eye test', doctor: 'Dr. Synthetic', time: '09:30', note: 'Bring glasses' });
+  await expect(page.getByText('Appointment booked.')).toBeVisible();
+  await page.reload();
+  await expect(main).toContainText('09:30 Eye test');
+  await expect(main).toContainText('Bring glasses');
+  expect(saved()).toEqual(['Eye test', 'Bring glasses']);
+
+  await page.getByRole('button', { name: /^Edit Eye test/ }).click();
+  await send(page, 'hs-appointment-form', { title: '', note: '' });
+  await expect(page.getByText('Changes saved.')).toBeVisible();
+  await page.reload();
+  await expect(main).toContainText('09:30 General');
+  await expect(main).not.toContainText('Bring glasses');
+  expect(saved()).toEqual([null, null]);
+  expect(await page.evaluate(() => localStorage.getItem('healthsync_appointments'))).toBeNull();
+});

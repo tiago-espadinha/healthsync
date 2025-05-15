@@ -106,7 +106,7 @@ const everything = () => ({
     { id: 'r2', type: 'steps', value: 4000, unit: 'steps', recordedAt: '2025-01-01T07:00:00.000Z', ...stamp },
   ],
   appointments: [
-    { id: 'a1', doctorName: 'Dr. Synthetic', type: 'dental', date: '2025-01-31', time: '09:30', status: 'cancelled', recurrence: 'monthly', ...stamp },
+    { id: 'a1', doctorName: 'Dr. Synthetic', type: 'dental', date: '2025-01-31', time: '09:30', status: 'cancelled', recurrence: 'monthly', title: 'Cleaning', notes: 'Bring the last X-ray', ...stamp },
     // As the first version saved it.
     { id: 'a2', doctorName: 'Dr. Synthetic', type: 'general', date: '2025-02-28', time: '10:00', status: 'scheduled', ...stamp },
   ],
@@ -168,6 +168,7 @@ test('every kind of entry arrives with its values, dates and links', async () =>
   const dentist = appointments.find((row) => row.type === 'dental');
   const followUp = appointments.find((row) => row.type === 'general');
   assert.deepEqual([dentist.status, dentist.recurrence, followUp.recurrence], ['cancelled', 'monthly', 'none']);
+  assert.deepEqual([dentist.title, dentist.notes, followUp.title, followUp.notes], ['Cleaning', 'Bring the last X-ray', null, null]);
 
   const iron = (await all('medications')).find((row) => row.name === 'Iron');
   assert.deepEqual([iron.dosage, iron.pill_count, iron.full_count, iron.taken_today, time(iron.created_at)], ['5 mg', 28, 30, false, made]);
@@ -235,11 +236,13 @@ test('after a failed attempt, the newer change wins, on the device or in the acc
 
   rows.healthRecords[0] = { ...rows.healthRecords[0], value: 130, notes: undefined, ...later };
   rows.symptoms[0] = { ...rows.symptoms[0], name: 'Headache', ...later };
+  rows.appointments[0] = { ...rows.appointments[0], title: undefined, notes: undefined, ...later };
   await importDeviceRows(A, 'guest', rows);
   assert.deepEqual((await all('health_records')).map(({ value }) => value).sort(), [130, 4000]);
   // A note cleared on the device is cleared in the account too.
   assert.deepEqual((await all('health_records')).map(({ notes }) => notes), [null, null]);
   assert.deepEqual((await all('symptoms')).map(({ name }) => name), ['Fever']);
+  assert.deepEqual((await all('appointments')).map(({ title, notes }) => [title, notes]), [[null, null], [null, null]]);
 });
 
 test('the target, card and notes of the account stay, and only their empty fields are filled in', async () => {

@@ -343,6 +343,33 @@ describe('after the visit', () => {
 
   beforeEach(() => store('appointments', { ...next, recurrence: 'monthly' }));
 
+  it('heads the page with the title, and copies neither title nor note to a new follow-up', async () => {
+    await openAsGuest();
+    const titled = stored('appointments').map((row) => ({ ...row, title: 'Annual review', notes: 'Fasting' }));
+    store('appointments', ...titled);
+
+    await openAsGuest('/visits/next/2026-02-08');
+    expect(text('#visit')).toBe('Annual review, Dr. Example');
+    await type('followUp', '2026-03-10');
+    await save();
+    const [booked] = followUps();
+    expect(booked).not.toHaveProperty('title');
+    expect(booked).not.toHaveProperty('notes');
+  });
+
+  it('keeps the title and note of a follow-up that it moves', async () => {
+    await openAsGuest();
+    await type('followUp', '2026-03-10');
+    await save();
+    const rows = stored('appointments').map((row) => (row.date === '2026-03-10' ? { ...row, title: 'Results', notes: 'Fasting' } : row));
+    localStorage.setItem('healthsync_appointments', JSON.stringify(rows));
+
+    await openAsGuest('/visits/next/2026-02-08');
+    await type('followUp', '2026-03-12');
+    await save();
+    expect(followUps()).toMatchObject([{ date: '2026-03-12', title: 'Results', notes: 'Fasting' }]);
+  });
+
   it('saves the notes and books the follow-up once, then moves it', async () => {
     await openAsGuest();
     await type('said', 'Rest more');
@@ -519,6 +546,8 @@ describe('summary for the doctor', () => {
     store('symptoms', symptom('h', 'Headache', 'mild', '2026-01-09'));
     store('medications', { id: 'm', name: 'Magnesium', time: '21:00', takenToday: false, ...STAMP });
     await openAsGuest();
+    store('appointments', ...stored('appointments').map((row) => ({ ...row, title: 'Own title', notes: 'Own reminder' })));
+    await openAsGuest();
     await ask('Still needed?');
     await type('said', 'Private note');
     await save();
@@ -529,6 +558,7 @@ describe('summary for the doctor', () => {
     for (const part of ['72.4 kg', 'Headache', 'Magnesium', '1. Still needed?']) expect(pdf).toContain(part);
     expect(pdf).not.toContain('99 kg');
     expect(pdf).not.toContain('Private note');
+    for (const own of ['Own title', 'Own reminder']) expect(pdf).not.toContain(own);
     expect(said()).toBe('Summary downloaded.');
   });
 
