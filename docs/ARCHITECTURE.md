@@ -142,6 +142,10 @@ Several tabs can be open at once:
 
 ## Plan
 
+- An appointment takes an optional title and note (`appointments.title` and `notes`), shared by
+  every date of a series. `ng/app/data/appointment-name.ts` names it by the title, or else the
+  type. The note shows only in the day panel, and the PDF for a visit leaves out both. Apply
+  `202505140001_add_appointment_title.sql` to an existing database before deploying.
 - A repeating appointment is one row. `ng/app/data/recurrence.ts` works out its dates within
   a range, because a series has no end. Each date is counted from the first one: the 31st
   falls on the last day of a shorter month, and 29 February on the 28th in other years.
