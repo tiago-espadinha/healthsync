@@ -16,11 +16,13 @@ import {
 } from '@angular/core';
 import { APPOINTMENT_TYPES, type Appointment, type RecurrencePattern } from '../../../src/types';
 import type { AccountSession } from '../data/account-data';
+import { appointmentName } from '../data/appointment-name';
 import { DeletedElsewhereError } from '../data/collection';
 import { LAST_DAY } from '../data/days';
 import { canMoveTo, occurrence } from '../data/recurrence';
 import { capitalized } from '../readings/format';
 import { Control, Field } from '../shell/field';
+import { fullDay } from './month';
 import { REPEATS } from './repeats';
 
 /** What the form is for: a new appointment on `day`, or a change to `appointment`. */
@@ -67,10 +69,14 @@ function typedValues({ day, appointment }: Draft) {
             </label>
           </fieldset>
         }
+        @if (extent() === 'date') {
+          <p class="series">{{ opened() }}</p>
+        }
         @if (draft().checkup; as checkup) {
           <p class="series">For your checkup: {{ checkup.name }}</p>
         }
-        @if (extent() === 'series') {
+        <!-- Hidden rather than removed, so that the fields keep what was typed in them. -->
+        <div class="group" [hidden]="extent() === 'date'">
           <hs-field label="Type">
             <select hsControl #type name="type" (change)="changeType(type.value)">
               @for (option of types; track option) {
@@ -102,7 +108,7 @@ function typedValues({ day, appointment }: Draft) {
               (input)="change({ doctorName: doctor.value })"
             />
           </hs-field>
-        }
+        </div>
         <div class="pair">
           <hs-field class="date" [label]="extent() === 'date' || values().recurrence === 'none' ? 'Date' : 'First date'" [error]="errors().date ?? ''">
             <input
@@ -120,7 +126,7 @@ function typedValues({ day, appointment }: Draft) {
             <input hsControl #time type="time" name="time" required [value]="first().time" (input)="change({ time: time.value })" />
           </hs-field>
         </div>
-        @if (extent() === 'series') {
+        <div class="group" [hidden]="extent() === 'date'">
           <hs-field label="Repeats">
             <select hsControl #recurrence name="recurrence" (change)="changeRecurrence(recurrence.value)">
               @for (option of patterns; track option) {
@@ -141,7 +147,7 @@ function typedValues({ day, appointment }: Draft) {
               (input)="change({ notes: note.value })"
             ></textarea>
           </hs-field>
-        }
+        </div>
         @if (dropsDates()) {
           <p class="series">Dates you moved or cancelled on their own will follow the series again.</p>
         }
@@ -161,7 +167,8 @@ function typedValues({ day, appointment }: Draft) {
     :host {
       width: 100%;
     }
-    fieldset {
+    fieldset,
+    .group {
       display: flex;
       flex-direction: column;
       gap: 16px;
@@ -169,6 +176,9 @@ function typedValues({ day, appointment }: Draft) {
       margin: 0;
       padding: 0;
       border: 0;
+    }
+    .group[hidden] {
+      display: none;
     }
     .series,
     .extent {
@@ -254,6 +264,16 @@ export class AppointmentForm {
     const { appointment, originalDay } = this.draft();
     return appointment && originalDay ? occurrence(appointment, originalDay) : undefined;
   });
+  /** Which date "Only this date" is about, as the fields alone do not say. */
+  protected readonly opened = computed(() => {
+    const { appointment, originalDay } = this.draft();
+    return appointment && originalDay ? `${appointmentName(appointment)}, ${appointment.doctorName}, ${fullDay(originalDay)}` : '';
+  });
+  /** The appointment as stored now: a date can have been changed since the form opened. */
+  private readonly current = computed(() => {
+    const id = this.draft().appointment?.id;
+    return this.session().appointments.items().find((row) => row.id === id);
+  });
   protected readonly first = computed(() => {
     const values = typedValues(this.draft());
     const single = this.single();
@@ -261,16 +281,18 @@ export class AppointmentForm {
   });
   protected readonly values = linkedSignal(() => this.first());
   /** A new first date or repeat leaves the changed dates without a place in the series. */
-  protected readonly dropsDates = computed(() => {
+  private readonly newSeries = computed(() => {
     const { appointment } = this.draft();
-    if (this.extent() !== 'series' || !appointment || Object.keys(appointment.exceptions ?? {}).length === 0) return false;
+    if (this.extent() !== 'series' || !appointment) return false;
     const { date, recurrence } = this.values();
     return date !== appointment.date || recurrence !== (appointment.recurrence ?? 'none');
   });
+  protected readonly dropsDates = computed(() => this.newSeries() && Object.keys(this.current()?.exceptions ?? {}).length > 0);
   protected readonly errors = signal<Errors>({});
   protected readonly failed = signal<string | null>(null);
 
   private readonly dateInput = viewChild.required<ElementRef<HTMLInputElement>>('date');
+  private readonly timeInput = viewChild.required<ElementRef<HTMLInputElement>>('time');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -292,6 +314,8 @@ export class AppointmentForm {
     this.extent.set(extent);
     const { date, time } = this.first();
     this.values.set({ ...typed, date, time });
+    this.dateInput().nativeElement.value = date;
+    this.timeInput().nativeElement.value = time;
     this.errors.set({});
   }
 
@@ -348,7 +372,7 @@ export class AppointmentForm {
       return true;
     }
     if (appointment) {
-      const dropped = this.dropsDates() ? { exceptions: {} } : {};
+      const dropped = this.newSeries() ? { exceptions: {} } : {};
       await appointments.update(appointment.id, { doctorName, type, date, time, recurrence, ...details, ...dropped });
       return true;
     }
@@ -368,19 +392,22 @@ export class AppointmentForm {
   private async saveDate(appointment: Appointment): Promise<void> {
     const originalDay = this.draft().originalDay!;
     const { date, time } = this.values();
+    const { appointments } = this.session();
+    // The date may have been cancelled from the day panel while the form was open.
+    const stored = this.current()?.exceptions?.[originalDay];
     const change = {
+      ...(stored?.cancelled && { cancelled: true }),
       ...(date !== originalDay && { date }),
       ...(time !== appointment.time.slice(0, 5) && { time }),
     };
-    await this.session().appointments.changeDate(appointment.id, originalDay, Object.keys(change).length > 0 ? change : undefined);
+    await appointments.changeDate(appointment.id, originalDay, Object.keys(change).length > 0 ? change : undefined);
   }
 
   /** Whether another date of the series, as it is now stored, is on that day. */
   private taken(date: string): boolean {
     const { appointment, originalDay } = this.draft();
     if (this.extent() !== 'date' || !appointment || !originalDay) return false;
-    const stored = this.session().appointments.items().find((row) => row.id === appointment.id);
-    return !canMoveTo(stored ?? appointment, originalDay, date);
+    return !canMoveTo(this.current() ?? appointment, originalDay, date);
   }
 
   /** Shows what is wrong. Past days are fine, to keep a record of earlier visits. */

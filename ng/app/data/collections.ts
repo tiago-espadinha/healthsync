@@ -137,10 +137,10 @@ export class Appointments extends Collection<Appointment> {
       () => this.api.changeAppointmentDate(id, day, change),
       () => undefined,
       // Without an answer from a server, the change is made to the row as it is stored.
-      (rows, saved) =>
-        rows.map((row) =>
-          row.id === id ? { ...row, exceptions: saved ? saved.exceptions : withDate(row.exceptions, day, change) } : row,
-        ),
+      (rows, saved) => {
+        const exceptions = saved ? saved.exceptions : withDate(rows.find((row) => row.id === id)?.exceptions, day, change);
+        return changed<Appointment>(id, { exceptions })(rows);
+      },
       id,
     );
   }

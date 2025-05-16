@@ -644,7 +644,9 @@ describe('one date of a repeating appointment', () => {
     await openAsGuest();
     await press('Saturday 7 February');
     await press('Edit Dental');
-    expect([...form().querySelectorAll('[name]')].map((item) => item.getAttribute('name'))).toEqual(['extent', 'extent', 'date', 'time']);
+    const shown = [...form().querySelectorAll('[name]')].filter((item) => !item.closest('[hidden]'));
+    expect(shown.map((item) => item.getAttribute('name'))).toEqual(['extent', 'extent', 'date', 'time']);
+    expect(text('form .series')).toBe('Dental, Dr. Example, Saturday 7 February 2026');
     expect([input('date').value, input('time').value, label('date')]).toEqual(['2026-02-07', '09:30', 'Date']);
     await fill({ date: '2026-02-10', time: '11:00' });
     await submit();
@@ -660,6 +662,47 @@ describe('one date of a repeating appointment', () => {
     await submit();
     expect(stored()[0]['exceptions']).toEqual({});
     expect(booked()).toContain('2026-02-07');
+  });
+
+  it('shows what it would save after the choice of dates changes', async () => {
+    store(weekly());
+    await openAsGuest();
+    await press('Edit Dental');
+    await fill({ time: '12:00' });
+    await changeEveryDate();
+    expect(input('time').value).toBe('09:30');
+    await fill({ doctor: 'Dr. New' });
+    radio('Only this date').click();
+    await settle();
+    await changeEveryDate();
+    expect(input('doctor').value).toBe('Dr. New');
+  });
+
+  it('stays cancelled when it is saved from a form that was already open', async () => {
+    store(weekly());
+    await openAsGuest();
+    await press('Edit Dental');
+    await press('Cancel Dental');
+    await press('Only this date: cancel Dental');
+    const written = () => stored()[0]['updatedAt'];
+    // A retried import replaces only rows with a newer time.
+    expect(written()).not.toBe('2026-01-01T12:00:00Z');
+    await fill({ time: '11:00' });
+    await submit();
+    expect(stored()[0]['exceptions']).toEqual({ '2026-01-31': { time: '11:00', cancelled: true } });
+  });
+
+  it('follows a new repeat also for a date cancelled while the form was open', async () => {
+    store(weekly());
+    await openAsGuest();
+    await press('Edit Dental');
+    await changeEveryDate();
+    await press('Cancel Dental');
+    await press('Only this date: cancel Dental');
+    await fill({ recurrence: 'monthly' });
+    expect(form().textContent).toContain('will follow the series again');
+    await submit();
+    expect(stored()[0]['exceptions']).toEqual({});
   });
 
   it('cannot move onto another date of the series', async () => {
