@@ -43,6 +43,7 @@ export function mapAppointment(row: Database['public']['Tables']['appointments']
     time: row.time as string,
     status: row.status,
     recurrence: row.recurrence ?? 'none',
+    exceptions: row.exceptions ?? undefined,
     createdAt: row.created_at as string,
     updatedAt: row.updated_at as string,
   };

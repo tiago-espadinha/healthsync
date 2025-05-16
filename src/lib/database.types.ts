@@ -1,3 +1,5 @@
+import type { DateChange, DateChanges } from '../types';
+
 /** Columns every table fills in by itself, and those that may be left out. */
 type Table<
   Row extends { created_at: string; updated_at: string },
@@ -23,6 +25,10 @@ export interface Database {
       set_dose_taken: {
         Args: { medication: string; dose_day: string; taken: boolean; old_day?: string };
         Returns: Database['public']['Tables']['medications']['Row'];
+      };
+      change_appointment_date: {
+        Args: { appointment: string; day: string; change?: DateChange };
+        Returns: Database['public']['Tables']['appointments']['Row'];
       };
       edit_medication: {
         Args: {
@@ -91,6 +97,7 @@ export interface Database {
           date: string;
           time: string;
           status: 'scheduled' | 'confirmed' | 'upcoming' | 'completed' | 'cancelled';
+          exceptions: DateChanges;
           created_at: string;
           updated_at: string;
         };
@@ -105,6 +112,7 @@ export interface Database {
           date: string;
           time: string;
           status?: 'scheduled' | 'confirmed' | 'upcoming' | 'completed' | 'cancelled';
+          exceptions?: DateChanges;
           created_at?: string;
           updated_at?: string;
         };
@@ -119,6 +127,7 @@ export interface Database {
           date?: string;
           time?: string;
           status?: 'scheduled' | 'confirmed' | 'upcoming' | 'completed' | 'cancelled';
+          exceptions?: DateChanges;
           created_at?: string;
           updated_at?: string;
         };

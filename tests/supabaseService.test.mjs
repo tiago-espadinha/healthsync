@@ -117,6 +117,21 @@ test('an appointment update sends a new title, and clears an emptied note', asyn
   assert.deepEqual([saved.title, saved.notes], ['Eye test', undefined]);
 });
 
+test('an appointment update clears the changed dates only when told to', async () => {
+  respond = () => json(appointmentRow);
+  await updateAppointment('r1', { ...appointment, exceptions: {} });
+  assert.deepEqual(requests[0].body.exceptions, {});
+});
+
+test('a change of one date calls the function for that date', async () => {
+  const exceptions = { '2026-02-07': { cancelled: true } };
+  respond = () => json({ ...appointmentRow, exceptions });
+  const saved = await service.changeAppointmentDate('r1', '2026-02-07', { cancelled: true });
+  assert.equal(requests[0].url.pathname, '/rest/v1/rpc/change_appointment_date');
+  assert.deepEqual(requests[0].body, { appointment: 'r1', day: '2026-02-07', change: { cancelled: true } });
+  assert.deepEqual(saved.exceptions, exceptions);
+});
+
 test('a new status changes only the status of one row', async () => {
   respond = () => json({ id: 'r1' });
   await updateAppointmentStatus('r1', 'cancelled');

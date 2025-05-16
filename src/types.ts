@@ -2,6 +2,18 @@ export type MetricType = 'weight' | 'blood_pressure' | 'sleep' | 'heart_rate' | 
 
 export type RecurrencePattern = 'none' | 'weekly' | 'biweekly' | 'monthly' | 'yearly';
 
+/**
+ * One date of a series that differs from it. `date` and `time` say where it was moved to.
+ */
+export interface DateChange {
+  date?: string;
+  time?: string;
+  cancelled?: boolean;
+}
+
+/** Keyed by the day the series gives each date, as `YYYY-MM-DD`. */
+export type DateChanges = Record<string, DateChange>;
+
 export type SymptomSeverity = 'mild' | 'moderate' | 'severe';
 
 export interface HealthRecord {
@@ -28,6 +40,7 @@ export interface Appointment {
   time: string;
   status: 'scheduled' | 'confirmed' | 'upcoming' | 'completed' | 'cancelled';
   recurrence: RecurrencePattern;
+  exceptions?: DateChanges;
   createdAt: string;
   updatedAt: string;
 }

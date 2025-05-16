@@ -14,6 +14,7 @@ import {
 } from './databaseMappers';
 import type {
   Appointment,
+  DateChange,
   Checkup,
   DoctorContact,
   EmergencyCard,
@@ -185,7 +186,9 @@ export async function createAppointment(
 }
 
 /** A title or note that is left out stays as it is; one without a value is cleared. */
-export type AppointmentChange = Pick<Appointment, 'doctorName' | 'type' | 'date' | 'time' | 'recurrence'> & AppointmentDetails;
+export type AppointmentChange = Pick<Appointment, 'doctorName' | 'type' | 'date' | 'time' | 'recurrence'> &
+  AppointmentDetails &
+  Pick<Appointment, 'exceptions'>;
 
 export async function updateAppointment(id: string, change: AppointmentChange): Promise<Appointment> {
   if (!supabase) throw new Error('Supabase not configured');
@@ -197,12 +200,23 @@ export async function updateAppointment(id: string, change: AppointmentChange): 
       date: change.date,
       time: change.time,
       recurrence: change.recurrence,
+      // Left out, the dates that differ from the series stay as they are.
+      exceptions: change.exceptions,
       title: sent(change, 'title'),
       notes: sent(change, 'notes'),
     })
     .eq('id', id)
     .select()
     .single();
+
+  if (error) throw error;
+  return mapAppointment(data);
+}
+
+/** Moves or cancels one date of a series; without a `change` it follows the series again. */
+export async function changeAppointmentDate(id: string, day: string, change?: DateChange): Promise<Appointment> {
+  if (!supabase) throw new Error('Supabase not configured');
+  const { data, error } = await supabase.rpc('change_appointment_date', { appointment: id, day, change });
 
   if (error) throw error;
   return mapAppointment(data);
