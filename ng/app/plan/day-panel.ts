@@ -13,50 +13,65 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { Appointment } from '../../../src/types';
 import { appointmentName } from '../data/appointment-name';
 import type { AccountSession } from '../data/account-data';
 import { DeletedElsewhereError } from '../data/collection';
 import { capitalized } from '../readings/format';
-import { monthName, weekdayName } from './month';
+import { fullDay, isCancelled, monthName, weekdayName, type Booking } from './month';
 import { REPEATS } from './repeats';
 
-/** What each change is called: in its button, once done, and in the message after a failure. */
+/** What each change is called: once done, and in the message after a failure. */
 const CHANGES = {
-  cancel: { label: 'Cancel', done: 'Appointment cancelled.' },
-  restore: { label: 'Restore', done: 'Appointment restored.' },
-  delete: { label: 'Delete', done: 'Appointment deleted.' },
+  cancel: { verb: 'cancel', done: 'Appointment cancelled.' },
+  'cancel-date': { verb: 'cancel', done: 'Date cancelled.' },
+  restore: { verb: 'restore', done: 'Appointment restored.' },
+  'restore-date': { verb: 'restore', done: 'Date restored.' },
+  delete: { verb: 'delete', done: 'Appointment deleted.' },
 };
 
 type Change = keyof typeof CHANGES;
 
-/** An appointment as the panel shows it. */
-function visitOf(appointment: Appointment) {
+/** One date of an appointment as the panel shows it. */
+function visitOf(booking: Booking) {
+  const { appointment, originalDay, day } = booking;
   const { id, doctorName: doctor, notes, status, recurrence } = appointment;
   const title = appointmentName(appointment);
-  const time = appointment.time.slice(0, 5);
+  const time = booking.time.slice(0, 5);
   // One that is over cannot be cancelled any more.
   const asks: 'cancel' | 'delete' = status === 'cancelled' || status === 'completed' ? 'delete' : 'cancel';
   const repeats = recurrence !== undefined && recurrence !== 'none';
+  /** This date alone is cancelled, and the rest of the series is not. */
+  const skipped = booking.cancelled && asks === 'cancel';
   return {
+    key: `${id} ${originalDay}`,
     id,
-    appointment,
+    originalDay,
+    booking,
     title,
     doctor,
     notes,
     time,
     name: `${title} at ${time}, ${doctor}`,
-    cancelled: status === 'cancelled',
+    cancelled: isCancelled(booking),
+    skipped,
     asks,
-    question: [
-      `${CHANGES[asks].label} this appointment${repeats ? ' on every date, past ones included' : ''}?`,
-      asks === 'delete' && 'This cannot be undone.',
-      asks === 'delete' && 'Questions and notes for its visits are deleted too.',
-    ]
-      .filter(Boolean)
-      .join(' '),
+    /** Whether cancelling has to ask which dates are meant. */
+    choice: repeats && asks === 'cancel',
+    label: asks === 'cancel' ? 'Cancel' : 'Delete',
+    question:
+      asks === 'cancel'
+        ? repeats
+          ? 'Cancel only this date, or every date of this appointment, past ones included?'
+          : 'Cancel this appointment?'
+        : [
+            `Delete this appointment${repeats ? ' on every date, past ones included' : ''}?`,
+            'This cannot be undone.',
+            'Questions and notes for its visits are deleted too.',
+          ].join(' '),
     about: [
       (status === 'cancelled' || status === 'completed') && `${capitalized(status)}.`,
+      skipped && 'This date is cancelled.',
+      day !== originalDay && `Moved from ${fullDay(originalDay)}.`,
       repeats && `Repeats ${REPEATS[recurrence].toLowerCase()}.`,
     ]
       .filter(Boolean)
@@ -79,7 +94,7 @@ type Visit = ReturnType<typeof visitOf>;
     </h2>
     @if (visits().length > 0) {
       <ul>
-        @for (visit of visits(); track visit.id) {
+        @for (visit of visits(); track visit.key) {
           <li>
             <p class="title">{{ visit.time }} {{ visit.title }}</p>
             <p>{{ visit.doctor }}</p>
@@ -94,19 +109,41 @@ type Visit = ReturnType<typeof visitOf>;
             }
             <div class="actions">
               @if (confirming() !== visit.id) {
-                <a class="pill" [routerLink]="['/visits', visit.id, day()]" [attr.aria-label]="'Open visit: ' + visit.name">Open visit</a>
+                <a class="pill" [routerLink]="['/visits', visit.id, visit.originalDay]" [attr.aria-label]="'Open visit: ' + visit.name"
+                  >Open visit</a
+                >
               }
               @if (session().appointments.canSave) {
                 @if (confirming() === visit.id) {
-                  <button
-                    class="filled"
-                    type="button"
-                    [disabled]="locked() || busy().has(visit.id)"
-                    [attr.aria-label]="'Yes, ' + visit.asks + ' ' + visit.name"
-                    (click)="confirm(visit, $event)"
-                  >
-                    Yes, {{ visit.asks }}
-                  </button>
+                  @if (visit.choice) {
+                    <button
+                      class="filled"
+                      type="button"
+                      [disabled]="locked() || busy().has(visit.id)"
+                      [attr.aria-label]="'Only this date: cancel ' + visit.name"
+                      (click)="confirm(visit, 'cancel-date', $event)"
+                    >
+                      Only this date
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="locked() || busy().has(visit.id)"
+                      [attr.aria-label]="'Every date: cancel ' + visit.name"
+                      (click)="confirm(visit, 'cancel', $event)"
+                    >
+                      Every date
+                    </button>
+                  } @else {
+                    <button
+                      class="filled"
+                      type="button"
+                      [disabled]="locked() || busy().has(visit.id)"
+                      [attr.aria-label]="'Yes, ' + visit.asks + ' ' + visit.name"
+                      (click)="confirm(visit, visit.asks, $event)"
+                    >
+                      Yes, {{ visit.asks }}
+                    </button>
+                  }
                   <button
                     type="button"
                     [id]="'keep-' + visit.id"
@@ -134,20 +171,23 @@ type Visit = ReturnType<typeof visitOf>;
                       [id]="'edit-' + visit.id"
                       [disabled]="locked() || busy().has(visit.id)"
                       [attr.aria-label]="'Edit ' + visit.name"
-                      (click)="edit.emit(visit.appointment)"
+                      (click)="edit.emit(visit.booking)"
                     >
                       Edit
                     </button>
                   }
-                  <button
-                    type="button"
-                    [id]="'ask-' + visit.id"
-                    [disabled]="locked() || busy().has(visit.id)"
-                    [attr.aria-label]="changes[visit.asks].label + ' ' + visit.name"
-                    (click)="ask(visit)"
-                  >
-                    {{ changes[visit.asks].label }}
-                  </button>
+                  <!-- The series of a cancelled date is cancelled from one of its other dates. -->
+                  @if (!visit.skipped) {
+                    <button
+                      type="button"
+                      [id]="'ask-' + visit.id"
+                      [disabled]="locked() || busy().has(visit.id)"
+                      [attr.aria-label]="visit.label + ' ' + visit.name"
+                      (click)="ask(visit)"
+                    >
+                      {{ visit.label }}
+                    </button>
+                  }
                 }
               }
             </div>
@@ -244,7 +284,7 @@ type Visit = ReturnType<typeof visitOf>;
 })
 export class DayPanel {
   readonly day = input.required<string>();
-  readonly appointments = input.required<readonly Appointment[]>();
+  readonly bookings = input.required<readonly Booking[]>();
   /** Said when there is nothing to list. */
   readonly empty = input.required<string>();
   readonly session = input.required<AccountSession>();
@@ -253,16 +293,15 @@ export class DayPanel {
   /** While the form saves, so an edit that fails is still there to try again. */
   readonly locked = input(false);
   readonly book = output();
-  readonly edit = output<Appointment>();
+  readonly edit = output<Booking>();
   /** The id of an appointment that is gone. */
   readonly deleted = output<string>();
 
   protected readonly weekdayName = weekdayName;
   protected readonly monthName = monthName;
   protected readonly number = computed(() => Number(this.day().slice(8)));
-  protected readonly visits = computed(() => this.appointments().map(visitOf));
+  protected readonly visits = computed(() => this.bookings().map(visitOf));
 
-  protected readonly changes = CHANGES;
   protected readonly confirming = linkedSignal<string, string | null>({ source: this.day, computation: () => null });
   protected readonly busy = signal<ReadonlySet<string>>(new Set());
   protected readonly failed = linkedSignal({ source: this.day, computation: () => '' });
@@ -283,33 +322,32 @@ export class DayPanel {
     this.focus(`ask-${id}`);
   }
 
-  protected confirm(visit: Visit, { detail: clicks }: MouseEvent): void {
-    // "Yes" can appear under the button that asks, where a double click would answer the question.
-    if (clicks < 2) void this.change(visit, visit.asks);
+  protected confirm(visit: Visit, change: Change, { detail: clicks }: MouseEvent): void {
+    // The answers can appear under the button that asks, where a double click would give one.
+    if (clicks < 2) void this.change(visit, change);
   }
 
   protected restore(visit: Visit, { detail: clicks }: MouseEvent): void {
     // "Restore" appears under "Yes, cancel", where the second half of a double click would undo it.
-    if (clicks < 2) void this.change(visit, 'restore');
+    if (clicks < 2) void this.change(visit, visit.skipped ? 'restore-date' : 'restore');
   }
 
-  protected async change({ id, name }: Visit, change: Change): Promise<void> {
+  protected async change(visit: Visit, change: Change): Promise<void> {
+    const { id, name } = visit;
     if (this.busy().has(id)) return;
     this.failed.set('');
     this.status.set('');
     this.busy.update((ids) => new Set(ids).add(id));
     const day = this.day();
-    const session = this.session();
     let failed = '';
     try {
-      if (change === 'delete') await session.deleteAppointment(id);
-      else await session.appointments.setStatus(id, change === 'cancel' ? 'cancelled' : 'scheduled');
+      await this.apply(visit, change);
     } catch (error) {
       console.error(error);
       failed =
         error instanceof DeletedElsewhereError
           ? `${name} was deleted in another tab.`
-          : `Could not ${change} ${name}. Try again.`;
+          : `Could not ${CHANGES[change].verb} ${name}. Try again.`;
     }
     this.busy.update((ids) => new Set([...ids].filter((other) => other !== id)));
     // Another screen or account has taken over; outputs can no longer be used.
@@ -320,8 +358,22 @@ export class DayPanel {
     else this.status.set(CHANGES[change].done);
     if (!failed && change === 'delete') this.deleted.emit(id);
     if (this.day() !== day || this.confirming()) return;
-    if (change === 'restore') this.focus(`${failed ? 'restore' : 'edit'}-${id}`);
-    else this.focus(`${!failed && change === 'cancel' ? 'restore' : 'ask'}-${id}`);
+    if (change === 'restore' || change === 'restore-date') this.focus(`${failed ? 'restore' : 'edit'}-${id}`);
+    else this.focus(`${!failed && change !== 'delete' ? 'restore' : 'ask'}-${id}`);
+  }
+
+  private apply({ id, originalDay }: Visit, change: Change): Promise<void> {
+    const session = this.session();
+    const { appointments } = session;
+    if (change === 'delete') return session.deleteAppointment(id);
+    if (change === 'cancel') return appointments.setStatus(id, 'cancelled');
+    if (change === 'restore') return appointments.setStatus(id, 'scheduled');
+    // The rest of this date's change stays: a moved date is cancelled, and restored, where it is.
+    const stored = appointments.items().find((row) => row.id === id)?.exceptions?.[originalDay];
+    const moved = { ...stored };
+    delete moved.cancelled;
+    if (change === 'cancel-date') return appointments.changeDate(id, originalDay, { ...moved, cancelled: true });
+    return appointments.changeDate(id, originalDay, Object.keys(moved).length > 0 ? moved : undefined);
   }
 
   /**

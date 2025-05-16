@@ -112,10 +112,11 @@ export function upcoming(appointments: readonly Appointment[], now: Date): Visit
   const visits: Visit[] = [];
   for (const item of appointments) {
     if (item.status === 'completed' || item.status === 'cancelled') continue;
-    const day = nextOccurrence(item, now);
-    if (day === undefined) continue;
+    const next = nextOccurrence(item, now);
+    if (!next) continue;
+    const { day } = next;
     const date = dateOf(day);
-    const time = item.time.slice(0, 5);
+    const time = next.time.slice(0, 5);
     const name = (part: Intl.DateTimeFormatOptions) => date.toLocaleDateString('en-US', part);
     const year = date.getFullYear() === thisYear ? '' : ` ${date.getFullYear()}`;
     visits.push({

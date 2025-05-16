@@ -90,7 +90,7 @@ export class DownloadSummary {
       const { summaryPdf } = await import('./summary-pdf');
       // Someone else may have signed in while the code was loading.
       if (!session.isCurrent()) return;
-      saveFile(summaryPdf(summary).output('blob'), `visit-summary-${visit.day}.pdf`);
+      saveFile(summaryPdf(summary).output('blob'), `visit-summary-${visit.date}.pdf`);
       this.status.set(
         replaced ? 'Summary downloaded. Characters that the PDF cannot show were replaced with a question mark.' : 'Summary downloaded.',
       );

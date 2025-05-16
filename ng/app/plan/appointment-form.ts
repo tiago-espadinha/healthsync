@@ -18,6 +18,7 @@ import { APPOINTMENT_TYPES, type Appointment, type RecurrencePattern } from '../
 import type { AccountSession } from '../data/account-data';
 import { DeletedElsewhereError } from '../data/collection';
 import { LAST_DAY } from '../data/days';
+import { canMoveTo, occurrence } from '../data/recurrence';
 import { capitalized } from '../readings/format';
 import { Control, Field } from '../shell/field';
 import { REPEATS } from './repeats';
@@ -26,11 +27,16 @@ import { REPEATS } from './repeats';
 export interface Draft {
   readonly day: string;
   readonly appointment?: Appointment;
+  /** The date of `appointment` that was opened, as the series gives it. */
+  readonly originalDay?: string;
   /** The checkup that a new appointment is for. */
   readonly checkup?: { readonly id: string; readonly name: string };
 }
 
 type Errors = Partial<Record<'doctorName' | 'date' | 'time', string>>;
+
+/** What a change to a repeating appointment is made to. */
+type Extent = 'date' | 'series';
 
 function typedValues({ day, appointment }: Draft) {
   if (!appointment) return { type: APPOINTMENT_TYPES[0], title: '', notes: '', doctorName: '', date: day, time: '', recurrence: 'none' as RecurrencePattern };
@@ -48,45 +54,57 @@ function typedValues({ day, appointment }: Draft) {
     <!-- Inputs are given the first values only. A half-typed date reads as empty, and writing that back would wipe it. -->
     <form novalidate aria-labelledby="booking" [attr.aria-busy]="saving()" (submit)="submit($event)">
       <fieldset [disabled]="saving()">
-        @if (first().recurrence !== 'none') {
-          <p class="series">Changes apply to every date of this appointment, past ones included.</p>
+        @if (repeating()) {
+          <fieldset class="extent">
+            <legend>Change</legend>
+            <label>
+              <input type="radio" name="extent" [checked]="extent() === 'date'" (change)="changeExtent('date')" />
+              Only this date
+            </label>
+            <label>
+              <input type="radio" name="extent" [checked]="extent() === 'series'" (change)="changeExtent('series')" />
+              Every date, past ones included
+            </label>
+          </fieldset>
         }
         @if (draft().checkup; as checkup) {
           <p class="series">For your checkup: {{ checkup.name }}</p>
         }
-        <hs-field label="Type">
-          <select hsControl #type name="type" (change)="changeType(type.value)">
-            @for (option of types; track option) {
-              <option [value]="option" [selected]="option === first().type">{{ capitalized(option) }}</option>
-            }
-          </select>
-        </hs-field>
-        <hs-field label="Title, optional">
-          <input
-            hsControl
-            #title
-            name="title"
-            autocomplete="off"
-            maxlength="80"
-            placeholder="Eye test"
-            [value]="first().title"
-            (input)="change({ title: title.value })"
-          />
-        </hs-field>
-        <hs-field label="Doctor" [error]="errors().doctorName ?? ''">
-          <input
-            hsControl
-            #doctor
-            name="doctor"
-            autocomplete="off"
-            required
-            maxlength="80"
-            [value]="first().doctorName"
-            (input)="change({ doctorName: doctor.value })"
-          />
-        </hs-field>
+        @if (extent() === 'series') {
+          <hs-field label="Type">
+            <select hsControl #type name="type" (change)="changeType(type.value)">
+              @for (option of types; track option) {
+                <option [value]="option" [selected]="option === first().type">{{ capitalized(option) }}</option>
+              }
+            </select>
+          </hs-field>
+          <hs-field label="Title, optional">
+            <input
+              hsControl
+              #title
+              name="title"
+              autocomplete="off"
+              maxlength="80"
+              placeholder="Eye test"
+              [value]="first().title"
+              (input)="change({ title: title.value })"
+            />
+          </hs-field>
+          <hs-field label="Doctor" [error]="errors().doctorName ?? ''">
+            <input
+              hsControl
+              #doctor
+              name="doctor"
+              autocomplete="off"
+              required
+              maxlength="80"
+              [value]="first().doctorName"
+              (input)="change({ doctorName: doctor.value })"
+            />
+          </hs-field>
+        }
         <div class="pair">
-          <hs-field class="date" [label]="values().recurrence === 'none' ? 'Date' : 'First date'" [error]="errors().date ?? ''">
+          <hs-field class="date" [label]="extent() === 'date' || values().recurrence === 'none' ? 'Date' : 'First date'" [error]="errors().date ?? ''">
             <input
               hsControl
               #date
@@ -102,26 +120,31 @@ function typedValues({ day, appointment }: Draft) {
             <input hsControl #time type="time" name="time" required [value]="first().time" (input)="change({ time: time.value })" />
           </hs-field>
         </div>
-        <hs-field label="Repeats">
-          <select hsControl #recurrence name="recurrence" (change)="changeRecurrence(recurrence.value)">
-            @for (option of patterns; track option) {
-              <option [value]="option" [selected]="option === first().recurrence">{{ repeats[option] }}</option>
-            }
-          </select>
-        </hs-field>
+        @if (extent() === 'series') {
+          <hs-field label="Repeats">
+            <select hsControl #recurrence name="recurrence" (change)="changeRecurrence(recurrence.value)">
+              @for (option of patterns; track option) {
+                <option [value]="option" [selected]="option === first().recurrence">{{ repeats[option] }}</option>
+              }
+            </select>
+          </hs-field>
 
-        <hs-field label="Note, optional">
-          <textarea
-            hsControl
-            #note
-            name="note"
-            rows="3"
-            maxlength="500"
-            placeholder="Bring current glasses"
-            [value]="first().notes"
-            (input)="change({ notes: note.value })"
-          ></textarea>
-        </hs-field>
+          <hs-field label="Note, optional">
+            <textarea
+              hsControl
+              #note
+              name="note"
+              rows="3"
+              maxlength="500"
+              placeholder="Bring current glasses"
+              [value]="first().notes"
+              (input)="change({ notes: note.value })"
+            ></textarea>
+          </hs-field>
+        }
+        @if (dropsDates()) {
+          <p class="series">Dates you moved or cancelled on their own will follow the series again.</p>
+        }
 
         @if (failed(); as message) {
           <p class="notice" role="alert">{{ message }}</p>
@@ -147,8 +170,24 @@ function typedValues({ day, appointment }: Draft) {
       padding: 0;
       border: 0;
     }
-    .series {
+    .series,
+    .extent {
       font-weight: 600;
+    }
+    .extent {
+      gap: 0;
+    }
+    .extent label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+    }
+    .extent input {
+      width: 20px;
+      height: 20px;
+      margin: 0;
+      accent-color: var(--text);
     }
     .pair {
       display: flex;
@@ -204,8 +243,30 @@ export class AppointmentForm {
   protected readonly patterns = Object.keys(REPEATS) as RecurrencePattern[];
   protected readonly capitalized = capitalized;
 
-  protected readonly first = computed(() => typedValues(this.draft()));
+  protected readonly repeating = computed(() => {
+    const recurrence = this.draft().appointment?.recurrence;
+    return recurrence !== undefined && recurrence !== 'none';
+  });
+  /** One date is the smaller change, so it is the one offered first. */
+  protected readonly extent = linkedSignal<Extent>(() => (this.repeating() ? 'date' : 'series'));
+  /** The date being changed on its own. */
+  private readonly single = computed(() => {
+    const { appointment, originalDay } = this.draft();
+    return appointment && originalDay ? occurrence(appointment, originalDay) : undefined;
+  });
+  protected readonly first = computed(() => {
+    const values = typedValues(this.draft());
+    const single = this.single();
+    return this.extent() === 'date' && single ? { ...values, date: single.day, time: single.time.slice(0, 5) } : values;
+  });
   protected readonly values = linkedSignal(() => this.first());
+  /** A new first date or repeat leaves the changed dates without a place in the series. */
+  protected readonly dropsDates = computed(() => {
+    const { appointment } = this.draft();
+    if (this.extent() !== 'series' || !appointment || Object.keys(appointment.exceptions ?? {}).length === 0) return false;
+    const { date, recurrence } = this.values();
+    return date !== appointment.date || recurrence !== (appointment.recurrence ?? 'none');
+  });
   protected readonly errors = signal<Errors>({});
   protected readonly failed = signal<string | null>(null);
 
@@ -223,6 +284,15 @@ export class AppointmentForm {
 
   protected change(change: Partial<ReturnType<typeof typedValues>>): void {
     this.values.update((values) => ({ ...values, ...change }));
+  }
+
+  /** The date and time shown are those of the new extent; what was typed for the series is kept. */
+  protected changeExtent(extent: Extent): void {
+    const typed = this.values();
+    this.extent.set(extent);
+    const { date, time } = this.first();
+    this.values.set({ ...typed, date, time });
+    this.errors.set({});
   }
 
   protected changeType(type: string): void {
@@ -273,8 +343,13 @@ export class AppointmentForm {
     // Both keys are always sent, so that emptying a field clears it.
     const details = { title: typed.title.trim() || undefined, notes: typed.notes.trim() || undefined };
     const { appointment, checkup } = this.draft();
+    if (appointment && this.extent() === 'date') {
+      await this.saveDate(appointment);
+      return true;
+    }
     if (appointment) {
-      await appointments.update(appointment.id, { doctorName, type, date, time, recurrence, ...details });
+      const dropped = this.dropsDates() ? { exceptions: {} } : {};
+      await appointments.update(appointment.id, { doctorName, type, date, time, recurrence, ...details, ...dropped });
       return true;
     }
     const booked = await appointments.add(doctorName, type, date, time, recurrence, details);
@@ -289,15 +364,35 @@ export class AppointmentForm {
     }
   }
 
+  /** Keeps only what differs from the series, so that the rest of a date follows later changes to it. */
+  private async saveDate(appointment: Appointment): Promise<void> {
+    const originalDay = this.draft().originalDay!;
+    const { date, time } = this.values();
+    const change = {
+      ...(date !== originalDay && { date }),
+      ...(time !== appointment.time.slice(0, 5) && { time }),
+    };
+    await this.session().appointments.changeDate(appointment.id, originalDay, Object.keys(change).length > 0 ? change : undefined);
+  }
+
+  /** Whether another date of the series, as it is now stored, is on that day. */
+  private taken(date: string): boolean {
+    const { appointment, originalDay } = this.draft();
+    if (this.extent() !== 'date' || !appointment || !originalDay) return false;
+    const stored = this.session().appointments.items().find((row) => row.id === appointment.id);
+    return !canMoveTo(stored ?? appointment, originalDay, date);
+  }
+
   /** Shows what is wrong. Past days are fine, to keep a record of earlier visits. */
   private check(): boolean {
     const { doctorName, date, time } = this.values();
     const errors: Errors = {};
-    if (doctorName.trim() === '') errors.doctorName = 'Enter the name of the doctor.';
+    if (this.extent() === 'series' && doctorName.trim() === '') errors.doctorName = 'Enter the name of the doctor.';
     if (date === '') errors.date = 'Enter a full date.';
     // Two digits typed as the year arrive as the year 26.
     else if (date.length !== 10 || date < '1900') errors.date = 'Enter all four digits of the year.';
     else if (date > LAST_DAY) errors.date = 'Choose a day before 2101.';
+    else if (this.taken(date)) errors.date = 'This appointment already has a date on that day.';
     if (time === '') errors.time = 'Enter a full time.';
     this.errors.set(errors);
     return Object.keys(errors).length === 0;

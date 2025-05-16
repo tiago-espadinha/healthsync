@@ -1,8 +1,18 @@
-import type { Appointment } from '../../../src/types';
+import type { Appointment, DateChange } from '../../../src/types';
 import { clockTime } from '../readings/format';
 import { addDays, addMonths, dayOf, daysBetween, monthsBetween } from './days';
 
-type Series = Pick<Appointment, 'date' | 'recurrence'>;
+type Series = Pick<Appointment, 'date' | 'time' | 'recurrence' | 'exceptions'>;
+
+/** One date of an appointment, as it now is. */
+export interface Occurrence {
+  /** The day the series gives it. It stays when the date is moved, so addresses and notes use it. */
+  readonly originalDay: string;
+  readonly day: string;
+  readonly time: string;
+  /** Whether this date alone is cancelled; the appointment's status is about all of them. */
+  readonly cancelled: boolean;
+}
 
 const inDays = { add: addDays, between: daysBetween };
 const inMonths = { add: addMonths, between: monthsBetween };
@@ -15,7 +25,7 @@ const STEPS = {
 };
 
 /** Every day from `from` on, without an end when the appointment repeats. */
-function* daysFrom({ date, recurrence }: Series, from: string): Generator<string> {
+function* daysFrom({ date, recurrence }: Pick<Series, 'date' | 'recurrence'>, from: string): Generator<string> {
   // Appointments saved before repeats existed have no `recurrence`.
   if (!recurrence || recurrence === 'none') {
     if (date >= from) yield date;
@@ -29,30 +39,86 @@ function* daysFrom({ date, recurrence }: Series, from: string): Generator<string
   }
 }
 
-/** The days of an appointment from `from` to `to`, both included. */
-export function occurrences(series: Series, from: string, to: string): string[] {
-  const days: string[] = [];
+const repeats = ({ recurrence }: Series) => recurrence !== undefined && recurrence !== 'none';
+
+const isSeriesDay = (series: Series, day: string) => daysFrom(series, day).next().value === day;
+
+const occurrenceOn = (series: Series, originalDay: string, change: DateChange = {}): Occurrence => ({
+  originalDay,
+  day: change.date ?? originalDay,
+  time: change.time ?? series.time,
+  cancelled: change.cancelled ?? false,
+});
+
+/** The dates that differ from their series. */
+function changedDates(series: Series): Occurrence[] {
+  if (!repeats(series)) return [];
+  return Object.entries(series.exceptions ?? {})
+    .filter(([day]) => isSeriesDay(series, day))
+    .map(([day, change]) => occurrenceOn(series, day, change));
+}
+
+/** The date a series has on `originalDay`, wherever it has been moved to. */
+export function occurrence(series: Series, originalDay: string): Occurrence | undefined {
+  if (!isSeriesDay(series, originalDay)) return undefined;
+  return occurrenceOn(series, originalDay, repeats(series) ? series.exceptions?.[originalDay] : undefined);
+}
+
+/** The dates on the days from `from` to `to`, both included, cancelled ones too. */
+export function occurrences(series: Series, from: string, to: string): Occurrence[] {
+  const changed = changedDates(series);
+  const apart = new Set(changed.map(({ originalDay }) => originalDay));
+  const found = changed.filter(({ day }) => day >= from && day <= to);
   for (const day of daysFrom(series, from)) {
     if (day > to) break;
-    days.push(day);
+    if (!apart.has(day)) found.push(occurrenceOn(series, day));
   }
-  return days;
+  return found.sort((a, b) => a.day.localeCompare(b.day));
 }
 
-/** The last day of an appointment up to `to`, that day included, if there is one. */
-export function lastOccurrence({ date, recurrence }: Series, to: string): string | undefined {
-  if (date > to) return undefined;
-  if (!recurrence || recurrence === 'none') return date;
-  const { add, between, size } = STEPS[recurrence];
-  const index = Math.floor(between(date, to) / size);
-  const day = add(date, index * size);
-  // Months are counted without looking at the date in them, so this can be one too far.
-  return day > to ? add(date, (index - 1) * size) : day;
+/** The latest date on a day up to `to`, that day included, that is not cancelled. */
+export function lastOccurrence(series: Series, to: string): Occurrence | undefined {
+  const changed = changedDates(series);
+  const apart = new Set(changed.map(({ originalDay }) => originalDay));
+  let last = changed
+    .filter(({ day, cancelled }) => !cancelled && day <= to)
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .at(-1);
+
+  const { date, recurrence } = series;
+  if (date > to) return last;
+  let day: string | undefined = date;
+  if (recurrence && recurrence !== 'none') {
+    const { add, between, size } = STEPS[recurrence];
+    let index = Math.floor(between(date, to) / size);
+    // Months are counted without looking at the date in them, so this can be one too far.
+    if (add(date, index * size) > to) index--;
+    while (index >= 0 && apart.has(add(date, index * size))) index--;
+    day = index >= 0 ? add(date, index * size) : undefined;
+  }
+  if (day !== undefined && (!last || day > last.day)) last = occurrenceOn(series, day);
+  return last;
 }
 
-/** The day of the first one that has not started, if there is one. */
-export function nextOccurrence(series: Series & Pick<Appointment, 'time'>, now: Date): string | undefined {
+/** The first date that has not started and is not cancelled, if there is one. */
+export function nextOccurrence(series: Series, now: Date): Occurrence | undefined {
   const today = dayOf(now);
-  const started = series.time.slice(0, 5) < clockTime(now);
-  return daysFrom(series, started ? addDays(today, 1) : today).next().value;
+  const clock = clockTime(now);
+  const toCome = ({ day, time }: Occurrence) => day > today || (day === today && time.slice(0, 5) >= clock);
+  const changed = changedDates(series);
+  const apart = new Set(changed.map(({ originalDay }) => originalDay));
+  const found = changed.filter((date) => !date.cancelled && toCome(date));
+  for (const day of daysFrom(series, today)) {
+    const planned = occurrenceOn(series, day);
+    if (apart.has(day) || !toCome(planned)) continue;
+    found.push(planned);
+    break;
+  }
+  return found.sort((a, b) => a.day.localeCompare(b.day) || a.time.localeCompare(b.time))[0];
+}
+
+/** Whether a date can move to `day`: a series has no two dates on one day, cancelled ones included. */
+export function canMoveTo(series: Series, originalDay: string, day: string): boolean {
+  if (day !== originalDay && isSeriesDay(series, day)) return false;
+  return !changedDates(series).some((date) => date.originalDay !== originalDay && date.day === day);
 }

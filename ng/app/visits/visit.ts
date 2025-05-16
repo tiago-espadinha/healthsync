@@ -1,7 +1,7 @@
 import type { Appointment, HealthRecord, Medication, MetricType, SymptomEntry, SymptomSeverity } from '../../../src/types';
 import { addDays, addMonths, dateOf, dayOf, isDay } from '../data/days';
 import { doseDay, dueAt, takenDays } from '../data/doses';
-import { lastOccurrence, nextOccurrence, occurrences } from '../data/recurrence';
+import { lastOccurrence, nextOccurrence, occurrence, occurrences, type Occurrence } from '../data/recurrence';
 import { pressureBand } from '../home/summary';
 import { SEVERITIES } from '../readings/format';
 
@@ -11,29 +11,42 @@ const MONTHS_WITHOUT_VISIT = 3;
 /** One date of an appointment. */
 export interface Visit {
   readonly appointment: Appointment;
+  /** The day the series gives it, which its address and notes use. */
   readonly day: string;
+  /** The day it is on: another one, if this date was moved. */
+  readonly date: string;
+  readonly time: string;
+  /** This date alone, or the whole appointment. */
+  readonly cancelled: boolean;
 }
 
+const visitOf = (appointment: Appointment, { originalDay, day, time, cancelled }: Occurrence): Visit => ({
+  appointment,
+  day: originalDay,
+  date: day,
+  time,
+  cancelled: cancelled || appointment.status === 'cancelled',
+});
+
 /** As a timestamp. */
-const startOf = ({ appointment, day }: Visit) => dueAt(day, appointment.time);
+const startOf = ({ date, time }: Visit) => dueAt(date, time);
 
 /** The visit an address leads to. `day` can be any text. */
 export function findVisit(appointments: readonly Appointment[], id: string, day: string): Visit | undefined {
   const appointment = appointments.find((item) => item.id === id);
   // Checked first, because a repeating appointment has no last date.
-  if (!appointment || !isDay(day) || occurrences(appointment, day, day).length === 0) return undefined;
-  return { appointment, day };
+  if (!appointment || !isDay(day)) return undefined;
+  const found = occurrence(appointment, day);
+  return found && visitOf(appointment, found);
 }
 
 /** Today's visit: the next one, or the latest once all have started. Without one, the next on a later day. */
 export function visitToOpen(appointments: readonly Appointment[], now: Date): Visit | undefined {
   const today = dayOf(now);
   const byStart = (a: Visit, b: Visit) => startOf(a) - startOf(b);
-  const kept = appointments.filter(({ status }) => status !== 'cancelled');
-
-  const visits = kept
-    .filter((appointment) => occurrences(appointment, today, today).length > 0)
-    .map((appointment) => ({ appointment, day: today }))
+  const visits = appointments
+    .flatMap((appointment) => occurrences(appointment, today, today).map((date) => visitOf(appointment, date)))
+    .filter(({ cancelled }) => !cancelled)
     .sort(byStart);
   if (visits.length > 0) return visits.find((visit) => startOf(visit) > now.getTime()) ?? visits.at(-1);
 
@@ -45,8 +58,8 @@ export function nextVisit(appointments: readonly Appointment[], now: Date): Visi
   return appointments
     .filter(({ status }) => status !== 'cancelled' && status !== 'completed')
     .flatMap((appointment) => {
-      const day = nextOccurrence(appointment, now);
-      return day === undefined ? [] : { appointment, day };
+      const next = nextOccurrence(appointment, now);
+      return next ? visitOf(appointment, next) : [];
     })
     .sort((a, b) => startOf(a) - startOf(b))[0];
 }
@@ -61,16 +74,15 @@ export function lastVisit(appointments: readonly Appointment[], visit: Visit, no
   let last: Visit | undefined;
   for (const appointment of appointments) {
     if (appointment.status === 'cancelled' || plain(appointment.doctorName) !== doctor) continue;
-    const isEarlier = (day: string) => {
-      const start = dueAt(day, appointment.time);
-      return start < before && start <= now.getTime();
+    const isEarlier = (found: Visit) => startOf(found) < before && startOf(found) <= now.getTime();
+    const latestTo = (day: string) => {
+      const found = lastOccurrence(appointment, day);
+      return found && visitOf(appointment, found);
     };
-    const to = dayOf(new Date(Math.min(before, now.getTime())));
-    let day = lastOccurrence(appointment, to);
+    let found = latestTo(dayOf(new Date(Math.min(before, now.getTime()))));
     // The one on the last day may start too late, and then the one before counts.
-    if (day !== undefined && !isEarlier(day)) day = lastOccurrence(appointment, addDays(day, -1));
-    if (day === undefined || !isEarlier(day)) continue;
-    const found = { appointment, day };
+    if (found && !isEarlier(found)) found = latestTo(addDays(found.date, -1));
+    if (!found || !isEarlier(found)) continue;
     if (!last || startOf(found) > startOf(last)) last = found;
   }
   return last;

@@ -273,14 +273,14 @@ export class Visits {
 
   protected readonly about = computed(() => {
     const visit = this.visit()!;
-    const { appointment, day } = visit;
-    const days = daysBetween(this.clock.today(), day);
+    const { appointment, date, time, cancelled } = visit;
+    const days = daysBetween(this.clock.today(), date);
     return {
       title: `${appointmentName(appointment)}, ${appointment.doctorName}`,
       days: Math.abs(days),
       past: days < 0,
-      when: `${fullDay(day)}, ${appointment.time.slice(0, 5)}`,
-      cancelled: appointment.status === 'cancelled',
+      when: `${fullDay(date)}, ${time.slice(0, 5)}`,
+      cancelled,
     };
   });
 

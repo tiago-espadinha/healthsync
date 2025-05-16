@@ -20,7 +20,7 @@ export function checkupStatus(
   if (appointmentId && !appointments) return undefined;
   const booked = appointments?.find((row) => row.id === appointmentId);
   if (booked && booked.status !== 'cancelled' && booked.status !== 'completed') {
-    const day = nextOccurrence(booked, now);
+    const day = nextOccurrence(booked, now)?.day;
     if (day) return { kind: 'booked', day };
   }
   if (!lastDone) return { kind: 'new' };
@@ -37,7 +37,7 @@ export function doneDay(
 ): string {
   const today = dayOf(now);
   const booked = appointments.find((row) => row.id === appointmentId && row.status !== 'cancelled');
-  const day = booked && lastOccurrence(booked, today);
+  const day = booked && lastOccurrence(booked, today)?.day;
   return day && day > lastDone ? day : today;
 }
 

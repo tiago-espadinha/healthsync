@@ -13,6 +13,8 @@ import type {
 } from '../../../src/services/supabaseService';
 import type {
   Appointment,
+  DateChange,
+  DateChanges,
   Checkup,
   DoctorContact,
   EmergencyCard,
@@ -92,6 +94,13 @@ export class HealthRecords extends Collection<HealthRecord> {
   }
 }
 
+function withDate(exceptions: DateChanges = {}, day: string, change?: DateChange): DateChanges {
+  const next = { ...exceptions };
+  if (change) next[day] = change;
+  else delete next[day];
+  return next;
+}
+
 export class Appointments extends Collection<Appointment> {
   constructor(private readonly session: Scope, private readonly api: DataApi, server: boolean) {
     super(session, 'appointments', server ? () => api.fetchAppointments() : undefined);
@@ -118,6 +127,20 @@ export class Appointments extends Collection<Appointment> {
       () => change,
       // An edit leaves the status alone, and its answer may be older than a change made meanwhile.
       (rows, saved) => changed<Appointment>(id, { ...saved, status: rows.find((row) => row.id === id)?.status })(rows),
+      id,
+    );
+  }
+
+  /** Moves or cancels one date of a series; without a `change` it follows the series again. */
+  changeDate(id: string, day: string, change?: DateChange): Promise<void> {
+    return this.write<Appointment | undefined>(
+      () => this.api.changeAppointmentDate(id, day, change),
+      () => undefined,
+      // Without an answer from a server, the change is made to the row as it is stored.
+      (rows, saved) =>
+        rows.map((row) =>
+          row.id === id ? { ...row, exceptions: saved ? saved.exceptions : withDate(row.exceptions, day, change) } : row,
+        ),
       id,
     );
   }

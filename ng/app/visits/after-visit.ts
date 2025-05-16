@@ -100,8 +100,8 @@ export class AfterVisit {
   readonly session = input.required<AccountSession>();
 
   protected readonly lastDay = LAST_DAY;
-  protected readonly firstDay = computed(() => addDays(this.visit().day, 1));
-  protected readonly canFollowUp = computed(() => this.visit().appointment.status !== 'cancelled');
+  protected readonly firstDay = computed(() => addDays(this.visit().date, 1));
+  protected readonly canFollowUp = computed(() => !this.visit().cancelled);
 
   private readonly notes = computed(() => notesOf(this.session().visits.items(), this.visit()));
   /** The follow-up in Plan, unless it was deleted or cancelled there. */
@@ -227,6 +227,6 @@ export class AfterVisit {
     // Two digits typed as the year arrive as the year 26.
     if (followUp.length !== 10 || followUp < '1900') return 'Enter all four digits of the year.';
     if (followUp > LAST_DAY) return 'Choose a day before 2101.';
-    return followUp <= this.visit().day ? 'Choose a day after the visit.' : '';
+    return followUp <= this.visit().date ? 'Choose a day after the visit.' : '';
   }
 }

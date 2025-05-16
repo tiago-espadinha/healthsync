@@ -31,6 +31,7 @@ function fakeApi() {
     updateAppointment: vi.fn(async (id: string, change: object): Promise<unknown> => visit(id, change)),
     updateAppointmentStatus: vi.fn(async (): Promise<void> => undefined),
     deleteAppointment: vi.fn(async (): Promise<void> => undefined),
+    changeAppointmentDate: vi.fn(async (id: string): Promise<unknown> => visit(id)),
   };
 }
 
@@ -119,6 +120,14 @@ const failWrites = () =>
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new Error('quota');
   });
+
+const radio = (name: string) =>
+  [...form().querySelectorAll('label')].find((item) => item.textContent!.trim().startsWith(name))!.querySelector('input')!;
+
+async function changeEveryDate() {
+  radio('Every date').click();
+  await settle();
+}
 
 async function press(name: string) {
   button(name).click();
@@ -396,7 +405,7 @@ describe('editing', () => {
     await openSignedIn();
     await press('Next month');
     await press('Edit Dental at 09:30');
-    expect(form().textContent).toContain('Changes apply to every date');
+    await changeEveryDate();
     expect([input('date').value, input('time').value, label('date')]).toEqual(['2026-01-31', '09:30', 'First date']);
     await fill({ time: '10:15' });
     await submit();
@@ -485,11 +494,11 @@ describe('editing', () => {
 
 describe('cancelling, restoring and deleting', () => {
   it('asks first, with the focus on Keep, and can be taken back', async () => {
-    store(visit('a', { recurrence: 'monthly' }));
+    store(visit('a'));
     await openAsGuest();
     await press('Cancel Dental');
     expect(document.activeElement).toBe(button('Keep Dental'));
-    expect(panel()).toContain('Cancel this appointment on every date, past ones included?');
+    expect(panel()).toContain('Cancel this appointment?');
     await press('Keep Dental');
     expect(document.activeElement).toBe(button('Cancel Dental'));
     expect(stored()).toMatchObject([{ status: 'scheduled' }]);
@@ -624,6 +633,111 @@ describe('cancelling, restoring and deleting', () => {
       expect([alert(), status()]).toEqual([undefined, '']);
     });
   }
+});
+
+describe('one date of a repeating appointment', () => {
+  // Saturdays from 31 January 2026.
+  const weekly = (change: object = {}) => visit('a', { recurrence: 'weekly', ...change });
+
+  it('is moved on its own, shown on its new day, and put back', async () => {
+    store(weekly());
+    await openAsGuest();
+    await press('Saturday 7 February');
+    await press('Edit Dental');
+    expect([...form().querySelectorAll('[name]')].map((item) => item.getAttribute('name'))).toEqual(['extent', 'extent', 'date', 'time']);
+    expect([input('date').value, input('time').value, label('date')]).toEqual(['2026-02-07', '09:30', 'Date']);
+    await fill({ date: '2026-02-10', time: '11:00' });
+    await submit();
+    expect(stored()).toMatchObject([{ date: '2026-01-31', time: '09:30:00', exceptions: { '2026-02-07': { date: '2026-02-10', time: '11:00' } } }]);
+    expect(selected().id).toBe('day-2026-02-10');
+    expect([panel(), status()]).toEqual([expect.stringContaining('Moved from Saturday 7 February 2026.'), 'Changes saved.']);
+    expect(booked()).toEqual(['2026-01-31', '2026-02-10', '2026-02-14', '2026-02-21', '2026-02-28', '2026-03-07']);
+    expect(comingUp()).toContain('09:30');
+    expect(page.querySelector('hs-day-panel a')!.getAttribute('href')).toBe('/visits/a/2026-02-07');
+
+    await press('Edit Dental at 11:00');
+    await fill({ date: '2026-02-07', time: '09:30' });
+    await submit();
+    expect(stored()[0]['exceptions']).toEqual({});
+    expect(booked()).toContain('2026-02-07');
+  });
+
+  it('cannot move onto another date of the series', async () => {
+    store(weekly({ exceptions: { '2026-02-14': { cancelled: true } } }));
+    await openAsGuest();
+    await press('Edit Dental');
+    for (const day of ['2026-02-07', '2026-02-14']) {
+      await fill({ date: day });
+      await submit();
+      expect(message('date')).toBe('This appointment already has a date on that day.');
+    }
+    expect(stored()[0]['exceptions']).toEqual({ '2026-02-14': { cancelled: true } });
+  });
+
+  it('is cancelled on its own and restored', async () => {
+    store(weekly({ exceptions: { '2026-01-31': { time: '11:00' } } }));
+    await openAsGuest();
+    await press('Cancel Dental');
+    expect(document.activeElement).toBe(button('Keep Dental'));
+    expect(panel()).toContain('Cancel only this date, or every date of this appointment, past ones included?');
+    await press('Only this date: cancel Dental');
+    expect(stored()).toMatchObject([{ status: 'scheduled', exceptions: { '2026-01-31': { time: '11:00', cancelled: true } } }]);
+    expect([panel(), status()]).toEqual([expect.stringContaining('This date is cancelled.'), 'Date cancelled.']);
+    expect([button('Edit Dental'), button('Cancel Dental')]).toEqual([undefined, undefined]);
+    expect(document.activeElement).toBe(button('Restore Dental'));
+    // January's grid ends on 8 February.
+    expect(booked()).toEqual(['2026-02-07']);
+
+    await press('Restore Dental');
+    expect(stored()[0]['exceptions']).toEqual({ '2026-01-31': { time: '11:00' } });
+    expect([document.activeElement, status()]).toEqual([button('Edit Dental'), 'Date restored.']);
+  });
+
+  it('keeps the other dates when every date is cancelled', async () => {
+    store(weekly({ exceptions: { '2026-02-07': { time: '11:00' } } }));
+    await openAsGuest();
+    await press('Cancel Dental');
+    await press('Every date: cancel Dental');
+    expect(stored()).toMatchObject([{ status: 'cancelled', exceptions: { '2026-02-07': { time: '11:00' } } }]);
+    expect(booked()).toEqual([]);
+  });
+
+  it.each([
+    ['first date', { date: '2026-02-01' }],
+    ['repeat', { recurrence: 'monthly' }],
+  ])('follows the series again after a new %s, as the form says first', async (_, change) => {
+    store(weekly({ exceptions: { '2026-02-07': { cancelled: true } } }));
+    await openAsGuest();
+    await press('Edit Dental');
+    await changeEveryDate();
+    await fill({ time: '10:00' });
+    expect(form().textContent).not.toContain('will follow the series again');
+    await fill(change as Record<string, string>);
+    expect(form().textContent).toContain('will follow the series again');
+    await submit();
+    expect(stored()[0]['exceptions']).toEqual({});
+  });
+
+  it('is kept through other changes to the series', async () => {
+    store(weekly({ exceptions: { '2026-02-07': { cancelled: true } } }));
+    await openAsGuest();
+    await press('Edit Dental');
+    await changeEveryDate();
+    await fill({ time: '10:00' });
+    await submit();
+    expect(stored()).toMatchObject([{ time: '10:00', exceptions: { '2026-02-07': { cancelled: true } } }]);
+  });
+
+  it('is sent to the server as that date alone', async () => {
+    api.fetchAppointments.mockResolvedValue([weekly()]);
+    api.changeAppointmentDate.mockResolvedValue(weekly({ exceptions: { '2026-01-31': { cancelled: true } } }));
+    await openSignedIn();
+    await press('Cancel Dental');
+    await press('Only this date: cancel Dental');
+    expect(api.changeAppointmentDate).toHaveBeenCalledExactlyOnceWith('a', '2026-01-31', { cancelled: true });
+    expect(api.updateAppointmentStatus).not.toHaveBeenCalled();
+    expect(panel()).toContain('This date is cancelled.');
+  });
 });
 
 describe('an appointment deleted in another tab', () => {

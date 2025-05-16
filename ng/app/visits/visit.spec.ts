@@ -6,6 +6,9 @@ const NOW = new Date(2026, 2, 10, 9, 30);
 const appointment = (id: string, date: string, time = '09:00', change: Partial<Appointment> = {}) =>
   ({ id, doctorName: 'Dr. Example', type: 'general', date, time, status: 'scheduled', recurrence: 'none', ...change }) as Appointment;
 
+/** The date the series gives on `day`, as an address leads to it. */
+const on = (booked: Appointment, day = booked.date) => findVisit([booked], booked.id, day)!;
+
 const at = (month: number, day: number, hour = 12, minute = 0) => new Date(2026, month - 1, day, hour, minute);
 
 describe('findVisit', () => {
@@ -13,7 +16,9 @@ describe('findVisit', () => {
   const weekly = appointment('weekly', '2026-03-03', '09:00', { recurrence: 'weekly' });
 
   it('finds the dates an appointment has, and no others', () => {
-    expect(findVisit([single, weekly], 'weekly', '2026-03-17')).toEqual({ appointment: weekly, day: '2026-03-17' });
+    expect(findVisit([single, weekly], 'weekly', '2026-03-17')).toEqual({
+      appointment: weekly, day: '2026-03-17', date: '2026-03-17', time: '09:00', cancelled: false,
+    });
     expect(findVisit([single, weekly], 'single', '2026-03-10')?.appointment).toBe(single);
     expect(findVisit([single, weekly], 'weekly', '2026-03-18')).toBeUndefined();
     expect(findVisit([single, weekly], 'single', '2026-03-17')).toBeUndefined();
@@ -66,8 +71,30 @@ describe('visitToOpen', () => {
   });
 });
 
+describe('a date changed on its own', () => {
+  const weekly = appointment('weekly', '2026-03-03', '09:00', {
+    recurrence: 'weekly',
+    exceptions: { '2026-03-10': { date: '2026-03-12', time: '15:00' }, '2026-03-17': { cancelled: true } },
+  });
+
+  it('keeps its address and takes its new day and time', () => {
+    expect(findVisit([weekly], 'weekly', '2026-03-10')).toMatchObject({ day: '2026-03-10', date: '2026-03-12', time: '15:00' });
+    expect(findVisit([weekly], 'weekly', '2026-03-12')).toBeUndefined();
+    expect(findVisit([weekly], 'weekly', '2026-03-17')?.cancelled).toBe(true);
+  });
+
+  it('is opened on its new day, and a cancelled one is passed over', () => {
+    expect(visitToOpen([weekly], at(3, 10))).toMatchObject({ day: '2026-03-10', date: '2026-03-12' });
+    expect(visitToOpen([weekly], at(3, 17))).toMatchObject({ day: '2026-03-24' });
+  });
+
+  it('counts as the last visit on its new day, and not when cancelled', () => {
+    expect(lastVisit([weekly], on(weekly, '2026-03-24'), at(3, 23))).toMatchObject({ day: '2026-03-10', date: '2026-03-12' });
+  });
+});
+
 describe('lastVisit', () => {
-  const visit = { appointment: appointment('visit', '2026-03-20', '14:00'), day: '2026-03-20' };
+  const visit = on(appointment('visit', '2026-03-20', '14:00'));
   const last = (appointments: Appointment[], of = visit, now = NOW) => {
     const found = lastVisit([...appointments, of.appointment], of, now);
     return found && [found.appointment.id, found.day];
@@ -87,7 +114,7 @@ describe('lastVisit', () => {
   });
 
   it('matches the doctor in spite of case, spaces and stored accents', () => {
-    const accented = { appointment: appointment('visit', '2026-03-20', '14:00', { doctorName: 'Dr. José  Example ' }), day: '2026-03-20' };
+    const accented = on(appointment('visit', '2026-03-20', '14:00', { doctorName: 'Dr. José  Example ' }));
     expect(last([appointment('same', '2026-02-02', '09:00', { doctorName: 'dr. jose\u0301 example' })], accented)).toEqual(['same', '2026-02-02']);
     expect(last([appointment('other', '2026-02-02', '09:00', { doctorName: 'Dr. Jose Example' })], accented)).toBeUndefined();
   });
@@ -103,13 +130,13 @@ describe('lastVisit', () => {
   it('finds the earlier dates of a series, also those before today', () => {
     const weekly = appointment('weekly', '2026-03-03', '10:00', { recurrence: 'weekly' });
     // Today's starts at 10:00, so last week's counts until then.
-    expect(last([], { appointment: weekly, day: '2026-03-17' })).toEqual(['weekly', '2026-03-03']);
-    expect(last([], { appointment: weekly, day: '2026-03-17' }, at(3, 10, 10))).toEqual(['weekly', '2026-03-10']);
-    expect(last([], { appointment: weekly, day: '2026-03-03' }, at(3, 30))).toBeUndefined();
+    expect(last([], on(weekly, '2026-03-17'))).toEqual(['weekly', '2026-03-03']);
+    expect(last([], on(weekly, '2026-03-17'), at(3, 10, 10))).toEqual(['weekly', '2026-03-10']);
+    expect(last([], on(weekly, '2026-03-03'), at(3, 30))).toBeUndefined();
   });
 
   it('looks back from a past visit, not from now', () => {
-    const past = { appointment: appointment('past', '2026-02-10', '09:00'), day: '2026-02-10' };
+    const past = on(appointment('past', '2026-02-10', '09:00'));
     const sameTime = appointment('same time', '2026-02-10', '09:00');
     const earlier = appointment('earlier', '2026-02-10', '08:59');
     expect(last([sameTime, earlier, appointment('after', '2026-02-20')], past)).toEqual(['earlier', '2026-02-10']);
@@ -117,7 +144,7 @@ describe('lastVisit', () => {
 });
 
 describe('the period', () => {
-  const visit = { appointment: appointment('visit', '2026-03-20', '14:00'), day: '2026-03-20' };
+  const visit = on(appointment('visit', '2026-03-20', '14:00'));
   const logged = (id: string, date: Date) => ({ id, recordedAt: date.toISOString() });
 
   it('runs from the start of the last visit to the start of this one', () => {
@@ -137,7 +164,7 @@ describe('the period', () => {
     const upcoming = periodOf([visit.appointment], visit, NOW);
     expect(upcoming).toEqual({ from: new Date(2025, 11, 10).getTime(), to: at(3, 20, 14).getTime() });
     // 31 May has no counterpart in February.
-    const past = { appointment: appointment('past', '2026-05-31'), day: '2026-05-31' };
+    const past = on(appointment('past', '2026-05-31'));
     expect(periodOf([past.appointment], past, at(7, 1)).from).toBe(at(2, 28, 0).getTime());
   });
 });

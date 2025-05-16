@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject, input, model } from '@angular/core';
 import { appointmentName } from '../data/appointment-name';
 import { addMonths } from '../data/days';
-import { dayAfterKey, fullDay, monthName, weekdayName, weeksOf, type Bookings } from './month';
+import { dayAfterKey, fullDay, isCancelled, monthName, weekdayName, weeksOf, type Bookings } from './month';
 
 /** The month of the selected day. The arrow keys move between days, Page Up and Page Down between months. */
 @Component({
@@ -279,14 +279,14 @@ export class MonthGrid {
   protected readonly cells = computed(() =>
     this.weeks().map((week) =>
       week.map((day) => {
-        const booked = (this.bookings().get(day) ?? []).filter(({ status }) => status !== 'cancelled');
-        const names = booked.map((item) => `, ${appointmentName(item)} at ${item.time.slice(0, 5)}`);
+        const booked = (this.bookings().get(day) ?? []).filter((item) => !isCancelled(item));
+        const names = booked.map((item) => `, ${appointmentName(item.appointment)} at ${item.time.slice(0, 5)}`);
         return {
           day,
           number: Number(day.slice(8)),
           outside: !day.startsWith(this.month()),
           label: fullDay(day) + names.join(''),
-          booked: booked.length > 1 ? `${booked.length} visits` : booked.length === 1 ? appointmentName(booked[0]) : '',
+          booked: booked.length > 1 ? `${booked.length} visits` : booked.length === 1 ? appointmentName(booked[0].appointment) : '',
         };
       }),
     ),

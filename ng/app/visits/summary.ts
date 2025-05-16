@@ -62,7 +62,7 @@ function readings(records: readonly HealthRecord[]): SummarySection {
 }
 
 export function summaryOf({ visit, period, records, symptoms, medications, questions }: SummaryData, now: Date): Summary {
-  const { appointment, day } = visit;
+  const { appointment, date, time } = visit;
   const today = fullDay(dayOf(now));
   const until = new Date(Math.min(period.to, now.getTime()));
   const since = period.last ? 'since the visit before' : 'no earlier visit found';
@@ -81,7 +81,7 @@ export function summaryOf({ visit, period, records, symptoms, medications, quest
     intro: [
       // The type, not the title: the page leaves out the person's own title and note.
       `${capitalized(appointment.type)}, ${appointment.doctorName}`,
-      `${fullDay(day)}, ${appointment.time.slice(0, 5)}`,
+      `${fullDay(date)}, ${time.slice(0, 5)}`,
       `Covers ${dated(new Date(period.from))} to ${dated(until)}, ${since}.`,
     ],
     sections: [
