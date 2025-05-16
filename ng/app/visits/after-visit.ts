@@ -58,8 +58,10 @@ import type { Visit } from './visit';
             (input)="change({ followUp: date.value })"
           />
         </hs-field>
-      } @else {
+      } @else if (visit().cancelled) {
         <p class="meta">A cancelled visit has no follow-up.</p>
+      } @else {
+        <p class="meta">The follow-up repeats. Change its dates in Plan.</p>
       }
       @if (failed()) {
         <p class="notice" role="alert">{{ failed() }}</p>
@@ -101,7 +103,11 @@ export class AfterVisit {
 
   protected readonly lastDay = LAST_DAY;
   protected readonly firstDay = computed(() => addDays(this.visit().date, 1));
-  protected readonly canFollowUp = computed(() => !this.visit().cancelled);
+  /** Not with a repeating follow-up, where one date field would move the whole series. */
+  protected readonly canFollowUp = computed(() => {
+    const recurrence = this.followUp()?.recurrence;
+    return !this.visit().cancelled && (recurrence === undefined || recurrence === 'none');
+  });
 
   private readonly notes = computed(() => notesOf(this.session().visits.items(), this.visit()));
   /** The follow-up in Plan, unless it was deleted or cancelled there. */

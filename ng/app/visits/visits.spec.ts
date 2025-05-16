@@ -404,6 +404,15 @@ describe('after the visit', () => {
     expect(followUps()).toMatchObject([{ id: 'f', date: '2026-04-02', doctorName: 'Dr. Other', time: '08:15' }]);
   });
 
+  it('leaves the dates of a repeating follow-up to Plan', async () => {
+    const series = booking('f', '2026-04-01', { recurrence: 'weekly' });
+    store('appointments', next, series);
+    store('visits', { id: 'v', appointmentId: 'next', day: '2026-02-08', questions: [], followUpId: 'f', ...STAMP });
+    await openAsGuest('/visits/next/2026-02-08');
+    expect(page.querySelector('[name="followUp"]')).toBeNull();
+    expect(page.textContent).toContain('The follow-up repeats. Change its dates in Plan.');
+  });
+
   it('lets go of a cleared follow-up and says that it stays in Plan', async () => {
     store('appointments', next, booking('f', '2026-04-01'));
     store('visits', { id: 'v', appointmentId: 'next', day: '2026-02-08', questions: [], followUpId: 'f', ...STAMP });
