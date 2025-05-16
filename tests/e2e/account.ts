@@ -52,8 +52,18 @@ function answerRest(request: Request, tables: Tables): { rows: Row[]; count: num
   return { rows: found.toSorted((a, b) => String(a.id).localeCompare(String(b.id))), count: found.length };
 }
 
+/** Changes one date of a series like the function of the database. */
+function changeDate(sent: Row, tables: Tables): Row {
+  const appointment = tables.get('appointments')!.find(({ id }) => id === sent.appointment)!;
+  const exceptions = { ...(appointment.exceptions as Row | undefined) };
+  if (sent.change) exceptions[sent.day as string] = sent.change;
+  else delete exceptions[sent.day as string];
+  return Object.assign(appointment, { exceptions });
+}
+
 /** Changes a medication like the two functions of the database, without the ticks from before `dose_days`. */
 function answerFunction(name: string, sent: Row, tables: Tables): Row {
+  if (name === 'change_appointment_date') return changeDate(sent, tables);
   const medication = tables.get('medications')!.find(({ id }) => id === sent.medication)!;
   const days = tables.get('dose_days') ?? [];
   if (name === 'edit_medication') {

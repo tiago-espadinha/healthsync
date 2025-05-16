@@ -40,6 +40,7 @@ test('a guest books, changes, cancels and deletes a repeating appointment by key
   await expect(button('Friday 28 February 2025, Dental at 09:30')).toBeFocused();
 
   await press(/^Edit Dental/);
+  await page.getByRole('radio', { name: 'Every date, past ones included' }).check();
   await page.getByLabel('Time').fill('10:15');
   await page.keyboard.press('Enter');
   await expect(button(/^Edit Dental at 10:15/)).toBeFocused();
@@ -47,7 +48,7 @@ test('a guest books, changes, cancels and deletes a repeating appointment by key
 
   await press(/^Cancel Dental/);
   await expect(button(/^Keep Dental/)).toBeFocused();
-  await press(/^Yes, cancel Dental/);
+  await press(/^Every date: cancel Dental/);
   await expect(page.getByText('Appointment cancelled.')).toBeVisible();
   await expect(button('Friday 28 February 2025, Dental at 10:15')).toHaveCount(0);
   await expect(comingUp).toContainText('Nothing planned.');
@@ -55,9 +56,9 @@ test('a guest books, changes, cancels and deletes a repeating appointment by key
   await reopen();
   await press(/^Restore Dental/);
   await expect(comingUp).toContainText('10:15');
-  // Neither half of a double click on "Yes, cancel" restores it.
+  // Neither half of a double click on "Every date" restores it.
   await button(/^Cancel Dental/).click();
-  await button(/^Yes, cancel Dental/).dblclick();
+  await button(/^Every date: cancel Dental/).dblclick();
   await expect(day).toContainText('Cancelled.');
   await press(/^Delete Dental/);
   await press(/^Yes, delete Dental/);
