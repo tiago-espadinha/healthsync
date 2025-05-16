@@ -9,7 +9,7 @@ Every screen has its own URL, in light and dark themes:
 
 - Home sums up the day.
 - Track logs, edits and lists readings and symptoms.
-- Plan books appointments on a calendar.
+- Plan books appointments on a calendar; one date of a repeating one can be moved or cancelled.
 - Meds keeps doses and pill counts.
 - Visits prepares for an appointment, with a PDF summary for the doctor.
 - Routines says which readings are due.

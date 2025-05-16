@@ -152,7 +152,7 @@ export class PeriodStats {
   readonly session = input.required<AccountSession>();
   private readonly clock = inject(Clock);
 
-  private readonly isPast = computed(() => this.visit().day < this.clock.today());
+  private readonly isPast = computed(() => this.visit().date < this.clock.today());
   protected readonly heading = computed(() => {
     if (this.period().last) return this.isPast() ? 'Since the visit before' : 'Since your last visit';
     return this.isPast() ? 'The 3 months before' : 'The last 3 months';
@@ -160,7 +160,7 @@ export class PeriodStats {
   protected readonly range = computed(() => {
     const thisYear = dateOf(this.clock.today()).getFullYear();
     const from = dateText(new Date(this.period().from), thisYear);
-    return `${from} to ${this.isPast() ? dateText(dateOf(this.visit().day), thisYear) : 'today'}`;
+    return `${from} to ${this.isPast() ? dateText(dateOf(this.visit().date), thisYear) : 'today'}`;
   });
 
   protected readonly tiles = computed(() => {

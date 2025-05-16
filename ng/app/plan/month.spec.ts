@@ -35,10 +35,23 @@ it('lists every date of a series in the range, and orders a day by time', () => 
     '2026-01-26',
     '2026-03-31',
   );
-  expect([...days].map(([day, items]) => [day, items.map(({ id }) => id)]).sort()).toEqual([
+  expect([...days].map(([day, items]) => [day, items.map(({ appointment }) => appointment.id)]).sort()).toEqual([
     ['2026-01-31', ['monthly']],
     ['2026-02-28', ['once', 'monthly']],
     ['2026-03-31', ['monthly']],
+  ]);
+});
+
+it('lists a moved date on its new day, at its new time', () => {
+  const series = booked('weekly', {
+    date: '2026-03-02',
+    recurrence: 'weekly',
+    exceptions: { '2026-03-02': { date: '2026-03-04', time: '08:00' }, '2026-03-09': { cancelled: true } },
+  });
+  const days = bookingsBetween([series], '2026-03-01', '2026-03-09');
+  expect([...days].map(([day, [{ originalDay, time, cancelled }]]) => [day, originalDay, time, cancelled])).toEqual([
+    ['2026-03-04', '2026-03-02', '08:00', false],
+    ['2026-03-09', '2026-03-09', '09:30', true],
   ]);
 });
 

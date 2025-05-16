@@ -19,7 +19,7 @@ const timestamp = '2026-01-01T12:00:00Z';
 const appointment: AppointmentRow = {
   id: 'appointment-fixture', user_id: 'synthetic-user', doctor_name: 'Test clinician',
   type: 'general', date: '2026-01-02', time: '09:00', status: 'scheduled',
-  recurrence: 'weekly', title: 'Eye test', notes: 'Bring glasses', created_at: timestamp, updated_at: timestamp,
+  recurrence: 'weekly', title: 'Eye test', notes: 'Bring glasses', exceptions: {}, created_at: timestamp, updated_at: timestamp,
 };
 
 test('appointment recurrence survives the database-to-application boundary', () => {

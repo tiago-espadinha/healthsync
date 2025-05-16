@@ -382,3 +382,25 @@ ALTER TABLE health_records ADD COLUMN notes TEXT;
 ALTER TABLE appointments
   ADD COLUMN title TEXT,
   ADD COLUMN notes TEXT;
+
+-- The dates of a series that were moved or cancelled on their own.
+ALTER TABLE appointments
+  ADD COLUMN exceptions JSONB NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(exceptions) = 'object');
+
+-- Changes one date of a series, so that a device that is behind cannot undo a change to another
+-- date. `day` is the day the series gives that date; without a `change` it follows the series again.
+CREATE FUNCTION change_appointment_date(appointment UUID, day DATE, change JSONB DEFAULT NULL)
+RETURNS appointments LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+  found_row public.appointments;
+  key TEXT := to_char(day, 'YYYY-MM-DD');
+BEGIN
+  UPDATE public.appointments
+    SET exceptions = CASE WHEN change IS NULL THEN exceptions - key ELSE jsonb_set(exceptions, ARRAY[key], change) END
+    WHERE id = appointment RETURNING * INTO STRICT found_row;
+  RETURN found_row;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION change_appointment_date FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION change_appointment_date TO authenticated;

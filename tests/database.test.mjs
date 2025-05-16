@@ -92,7 +92,7 @@ test('an existing database that takes the migrations ends up like a new one', as
   for (const name of migrationNames) await existing.exec(await file(`migrations/${name}`));
 
   const kept = (await existing.query('SELECT * FROM appointments')).rows;
-  assert.deepEqual(kept.map(({ title, notes }) => [title, notes]), [[null, null]]);
+  assert.deepEqual(kept.map(({ title, notes, exceptions }) => [title, notes, exceptions]), [[null, null, {}]]);
   assert.equal((await existing.query('SELECT notes FROM health_records')).rows[0].notes, null);
   assert.deepEqual(await shape(existing), await shape(db));
   await existing.close();
@@ -127,6 +127,26 @@ test('a weekly routine needs its day', async () => {
   const weekly = { user_id: A, metric: 'sleep', repeat: 'weekly', time: '08:00' };
   await assert.rejects(as(A, (tx) => insert(tx, 'routines', weekly)), /check constraint/);
   await as(A, (tx) => insert(tx, 'routines', { ...weekly, weekday: 0 }));
+});
+
+const changeDate = (user, day, change = null) =>
+  as(user, (tx) => tx.query('SELECT * FROM change_appointment_date($1, $2, $3)', [id(2), day, change]));
+
+test('a change of one date leaves the other dates as they are', async () => {
+  await changeDate(A, '2026-01-09', { cancelled: true });
+  const moved = { date: '2026-01-17', time: '10:00' };
+  assert.deepEqual((await changeDate(A, '2026-01-16', moved)).rows[0].exceptions, {
+    '2026-01-09': { cancelled: true },
+    '2026-01-16': moved,
+  });
+  assert.deepEqual((await changeDate(A, '2026-01-09')).rows[0].exceptions, { '2026-01-16': moved });
+  await assert.rejects(db.query(`UPDATE appointments SET exceptions = '[]'`), /check constraint/);
+});
+
+test('nobody else can change one date of an appointment, signed in or not', async () => {
+  await assert.rejects(changeDate(B, '2026-01-09', { cancelled: true }), /no rows/);
+  await assert.rejects(changeDate(null, '2026-01-09', { cancelled: true }), /permission denied for function/);
+  assert.deepEqual((await all('appointments'))[0].exceptions, {});
 });
 
 /** Counts the pills of A's medication, without a dose taken yet. */

@@ -10,7 +10,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import type { Appointment } from '../../../src/types';
 import { AccountData } from '../data/account-data';
 import { Clock } from '../data/clock';
 import { occurrences } from '../data/recurrence';
@@ -19,7 +18,7 @@ import { askedCheckup } from '../shell/asked';
 import { AppointmentForm, type Draft } from './appointment-form';
 import { DayPanel } from './day-panel';
 import { MonthGrid } from './month-grid';
-import { bookingsBetween, fullDay, weeksOf } from './month';
+import { bookingsBetween, fullDay, isCancelled, weeksOf, type Booking } from './month';
 
 const COMING_UP = 4;
 
@@ -44,7 +43,7 @@ const COMING_UP = 4;
     <div class="side">
       <hs-day-panel
         [day]="selected()"
-        [appointments]="onDay()"
+        [bookings]="onDay()"
         [empty]="empty() ?? 'Nothing booked. A free day.'"
         [session]="session"
         [(status)]="status"
@@ -193,7 +192,7 @@ export class Plan {
     return this.appointments.error() ? 'Your appointments could not be shown.' : undefined;
   });
   protected readonly announced = computed(() => {
-    const count = this.onDay().filter(({ status }) => status !== 'cancelled').length;
+    const count = this.onDay().filter((booking) => !isCancelled(booking)).length;
     const booked = count === 0 ? (this.empty() ?? 'Nothing booked.') : `${count} ${count === 1 ? 'appointment' : 'appointments'}.`;
     return `${fullDay(this.selected())}. ${booked}`;
   });
@@ -219,8 +218,8 @@ export class Plan {
     this.focus('booking');
   }
 
-  protected startEdit(appointment: Appointment): void {
-    this.draft.set({ day: this.selected(), appointment });
+  protected startEdit({ appointment, originalDay }: Booking): void {
+    this.draft.set({ day: this.selected(), appointment, originalDay });
     this.status.set('');
     this.focus('booking');
   }

@@ -149,9 +149,16 @@ Several tabs can be open at once:
 - A repeating appointment is one row. `ng/app/data/recurrence.ts` works out its dates within
   a range, because a series has no end. Each date is counted from the first one: the 31st
   falls on the last day of a shorter month, and 29 February on the 28th in other years.
-- Editing, cancelling and deleting apply to the whole series, past dates included.
-- Cancelling keeps the row with the status `cancelled`. It leaves the calendar and the
-  coming-up list but stays in the day panel, where it can be restored or deleted.
+- Editing and cancelling a repeating appointment ask whether only one date is meant. Deleting,
+  and every other change, apply to the whole series, past dates included.
+- One date can be moved to another day or time, or cancelled. `appointments.exceptions` holds
+  these changes under the day the series gives the date, which also keeps addressing its visit
+  notes. A date cannot move onto another date of the series, and a new first date or repeat
+  drops the changes. Apply `202505160001_add_appointment_exceptions.sql` to an existing database
+  before deploying.
+- Cancelling keeps the row, with the status `cancelled` or the date marked as cancelled. It
+  leaves the calendar and the coming-up list but stays in the day panel, where it can be
+  restored; a cancelled series can be deleted there.
 - Appointments can be booked on past days. A failed save keeps the values in the form.
 - The calendar is one tab stop. Arrow keys move by day and week, Page Up and Page Down by month.
 

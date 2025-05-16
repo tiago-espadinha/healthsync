@@ -58,8 +58,10 @@ import type { Visit } from './visit';
             (input)="change({ followUp: date.value })"
           />
         </hs-field>
-      } @else {
+      } @else if (visit().cancelled) {
         <p class="meta">A cancelled visit has no follow-up.</p>
+      } @else {
+        <p class="meta">The follow-up repeats. Change its dates in Plan.</p>
       }
       @if (failed()) {
         <p class="notice" role="alert">{{ failed() }}</p>
@@ -100,8 +102,12 @@ export class AfterVisit {
   readonly session = input.required<AccountSession>();
 
   protected readonly lastDay = LAST_DAY;
-  protected readonly firstDay = computed(() => addDays(this.visit().day, 1));
-  protected readonly canFollowUp = computed(() => this.visit().appointment.status !== 'cancelled');
+  protected readonly firstDay = computed(() => addDays(this.visit().date, 1));
+  /** Not with a repeating follow-up, where one date field would move the whole series. */
+  protected readonly canFollowUp = computed(() => {
+    const recurrence = this.followUp()?.recurrence;
+    return !this.visit().cancelled && (recurrence === undefined || recurrence === 'none');
+  });
 
   private readonly notes = computed(() => notesOf(this.session().visits.items(), this.visit()));
   /** The follow-up in Plan, unless it was deleted or cancelled there. */
@@ -227,6 +233,6 @@ export class AfterVisit {
     // Two digits typed as the year arrive as the year 26.
     if (followUp.length !== 10 || followUp < '1900') return 'Enter all four digits of the year.';
     if (followUp > LAST_DAY) return 'Choose a day before 2101.';
-    return followUp <= this.visit().day ? 'Choose a day after the visit.' : '';
+    return followUp <= this.visit().date ? 'Choose a day after the visit.' : '';
   }
 }

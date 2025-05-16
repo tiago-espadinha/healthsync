@@ -1,6 +1,6 @@
 import type { Appointment } from '../../../src/types';
 import { addDays, addMonths, dateOf } from '../data/days';
-import { occurrences } from '../data/recurrence';
+import { occurrences, type Occurrence } from '../data/recurrence';
 
 const WEEK = 7;
 const WEEKS = 6;
@@ -34,13 +34,23 @@ export function dayAfterKey(day: string, key: string): string | undefined {
   }
 }
 
-export type Bookings = ReadonlyMap<string, readonly Appointment[]>;
+/** One date of an appointment, on the day it now is. */
+export interface Booking extends Occurrence {
+  readonly appointment: Appointment;
+}
+
+export type Bookings = ReadonlyMap<string, readonly Booking[]>;
+
+export const isCancelled = ({ appointment, cancelled }: Booking) => cancelled || appointment.status === 'cancelled';
 
 /** The appointments of each day from `from` to `to`, earliest first. */
 export function bookingsBetween(appointments: readonly Appointment[], from: string, to: string): Bookings {
-  const days = new Map<string, Appointment[]>();
-  for (const appointment of [...appointments].sort((a, b) => a.time.localeCompare(b.time))) {
-    for (const day of occurrences(appointment, from, to)) days.set(day, [...(days.get(day) ?? []), appointment]);
+  const days = new Map<string, Booking[]>();
+  const bookings = appointments.flatMap((appointment) =>
+    occurrences(appointment, from, to).map((date) => ({ ...date, appointment })),
+  );
+  for (const booking of bookings.sort((a, b) => a.time.localeCompare(b.time))) {
+    days.set(booking.day, [...(days.get(booking.day) ?? []), booking]);
   }
   return days;
 }

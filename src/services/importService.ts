@@ -254,6 +254,7 @@ async function importPlans(userId: string, idOf: IdOf, rows: DeviceRows): Promis
     status: row.status,
     // Appointments saved before repeats existed have none.
     recurrence: row.recurrence ?? 'none',
+    exceptions: row.exceptions ?? {},
   })));
 
   // Rows kept under an account can refer to an appointment that was always on the server.

@@ -6,7 +6,7 @@ import type { Visit } from './visit';
 const NOW = new Date(2026, 0, 31, 12, 0);
 
 const visitOn = (day: string, doctorName = 'Dr. Example') =>
-  ({ appointment: { id: day, doctorName, type: 'general', date: day, time: '14:00:00' } as Appointment, day }) as Visit;
+  ({ appointment: { id: day, doctorName, type: 'general', date: day, time: '14:00:00' } as Appointment, day, date: day, time: '14:00:00', cancelled: false }) as Visit;
 const visit = visitOn('2026-02-08');
 const period = { from: new Date(2025, 4, 12, 14).getTime(), to: new Date(2026, 1, 8, 14).getTime(), last: visitOn('2025-05-12') };
 

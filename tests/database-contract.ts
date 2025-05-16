@@ -25,6 +25,10 @@ client.from('visit_questions').insert({ user_id, visit_id: 'v1', text: 'Fixture'
 client.from('dose_days').insert({ user_id, medication_id: 'm1', day: '2026-01-01' });
 client.rpc('set_dose_taken', { medication: 'm1', dose_day: '2026-01-01', taken: true });
 client.rpc('edit_medication', { medication: 'm1', changes: { pill_count: 30, full_count: 30 }, old_day: '2026-01-01' });
+client.from('appointments').update({ exceptions: { '2026-01-08': { date: '2026-01-09', time: '10:00' } } });
+client.rpc('change_appointment_date', { appointment: 'a1', day: '2026-01-08', change: { cancelled: true } });
+// @ts-expect-error A change belongs to one date.
+client.rpc('change_appointment_date', { appointment: 'a1', change: { cancelled: true } });
 // @ts-expect-error A dose belongs to a day.
 client.from('dose_days').insert({ user_id, medication_id: 'm1' });
 // @ts-expect-error A tick is for one day.
