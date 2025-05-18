@@ -200,6 +200,7 @@ function typedValues({ day, appointment }: Draft) {
       accent-color: var(--text);
     }
     .pair {
+      container-type: inline-size;
       display: flex;
       flex-wrap: wrap;
       align-items: flex-start;
@@ -225,7 +226,17 @@ function typedValues({ day, appointment }: Draft) {
     .actions .pill-strong {
       flex: 1 1 140px;
     }
-    /* Leaves room for a 12-hour time beside the date. */
+    /* Leaves room for a 12-hour time beside the date, or gives the time its own line.
+       Sharing a row on a wider screen can leave this form as narrow as on a phone. */
+    @container (max-width: 300px) {
+      .pair .time {
+        flex-basis: 128px;
+      }
+      .date input,
+      .time input {
+        padding: 0 8px;
+      }
+    }
     @media (max-width: 767.98px) {
       .pair .time {
         flex-basis: 135px;

@@ -108,3 +108,31 @@ test('a guest names an appointment, notes what to bring and takes both away agai
   await expect(day).toContainText('09:30 General');
   await expect(day).not.toContainText('Bring current glasses');
 });
+
+test.describe('with a 12-hour clock', () => {
+  test.use({ locale: 'en-US' });
+
+  // At these widths the form shares a row with the day panel, so it is as narrow as on a phone.
+  for (const width of [768, 800]) {
+    test(`the time is not cut off in the edit form at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${ANGULAR_URL}/plan`);
+      await page.getByRole('button', { name: 'Continue without account' }).click();
+      await page.getByRole('button', { name: 'Book on this day' }).click();
+      await page.getByLabel('Doctor').fill('Dr. Example');
+      await page.getByLabel('Time').fill('22:48');
+      await page.getByRole('button', { name: 'Book appointment' }).click();
+      await page.getByRole('button', { name: /^Edit / }).click();
+      const missing = await page.getByLabel('Time').evaluate((field) => {
+        const copy = field.cloneNode() as HTMLInputElement;
+        // The page's `max-width: 100%` would cap the copy at the column it is measured against.
+        Object.assign(copy.style, { width: 'max-content', maxWidth: 'none' });
+        field.after(copy);
+        const needed = copy.getBoundingClientRect().width;
+        copy.remove();
+        return needed - field.getBoundingClientRect().width;
+      });
+      expect(missing).toBeLessThanOrEqual(0);
+    });
+  }
+});
