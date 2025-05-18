@@ -5,7 +5,7 @@ import { Clock } from '../data/clock';
 import { DeletedElsewhereError } from '../data/collection';
 import { notesOf, type VisitChange } from '../data/collections';
 import { LAST_DAY, addDays, dateOf } from '../data/days';
-import { canMoveTo, occurrence } from '../data/recurrence';
+import { canMoveTo, dateChange, occurrence, repeatOf } from '../data/recurrence';
 import { dayText } from '../readings/format';
 import { Control, Field } from '../shell/field';
 import type { Visit } from './visit';
@@ -107,8 +107,8 @@ export class AfterVisit {
   /** Not when this date of a series was cancelled in Plan, where it can be restored. */
   protected readonly canFollowUp = computed(() => !this.visit().cancelled && !this.booked()?.cancelled);
   protected readonly repeats = computed(() => {
-    const recurrence = this.followUp()?.recurrence;
-    return recurrence !== undefined && recurrence !== 'none';
+    const followUp = this.followUp();
+    return followUp !== undefined && repeatOf(followUp) !== undefined;
   });
 
   private readonly notes = computed(() => notesOf(this.session().visits.items(), this.visit()));
@@ -226,12 +226,7 @@ export class AfterVisit {
     if (!linked) this.bookedId.set((await appointments.add(doctorName, type, date, time)).id);
     else if (booked?.day !== date) {
       if (this.repeats()) {
-        // Only what differs from the series is kept, so that the rest of the date follows later changes to it.
-        const change = {
-          ...(date !== linked.date && { date }),
-          ...(time !== linked.time.slice(0, 5) && { time }),
-        };
-        await appointments.changeDate(linked.id, linked.date, Object.keys(change).length > 0 ? change : undefined);
+        await appointments.changeDate(linked.id, linked.date, dateChange(linked, linked.date, { day: date, time }));
       } else await appointments.update(linked.id, { doctorName, type, date, time, recurrence: 'none' });
     }
     await visits.update(this.visit(), { followUpId: linked?.id ?? this.bookedId() });

@@ -19,7 +19,7 @@ import type { AccountSession } from '../data/account-data';
 import { appointmentName } from '../data/appointment-name';
 import { DeletedElsewhereError } from '../data/collection';
 import { LAST_DAY } from '../data/days';
-import { canMoveTo, occurrence } from '../data/recurrence';
+import { canMoveTo, dateChange, occurrence, repeatOf } from '../data/recurrence';
 import { capitalized } from '../readings/format';
 import { Control, Field } from '../shell/field';
 import { fullDay } from './month';
@@ -265,8 +265,8 @@ export class AppointmentForm {
   protected readonly capitalized = capitalized;
 
   protected readonly repeating = computed(() => {
-    const recurrence = this.draft().appointment?.recurrence;
-    return recurrence !== undefined && recurrence !== 'none';
+    const { appointment } = this.draft();
+    return appointment !== undefined && repeatOf(appointment) !== undefined;
   });
   /** One date is the smaller change, so it is the one offered first. */
   protected readonly extent = linkedSignal<Extent>(() => (this.repeating() ? 'date' : 'series'));
@@ -399,19 +399,14 @@ export class AppointmentForm {
     }
   }
 
-  /** Keeps only what differs from the series, so that the rest of a date follows later changes to it. */
   private async saveDate(appointment: Appointment): Promise<void> {
     const originalDay = this.draft().originalDay!;
     const { date, time } = this.values();
     const { appointments } = this.session();
     // The date may have been cancelled from the day panel while the form was open.
     const stored = this.current()?.exceptions?.[originalDay];
-    const change = {
-      ...(stored?.cancelled && { cancelled: true }),
-      ...(date !== originalDay && { date }),
-      ...(time !== appointment.time.slice(0, 5) && { time }),
-    };
-    await appointments.changeDate(appointment.id, originalDay, Object.keys(change).length > 0 ? change : undefined);
+    const change = dateChange(appointment, originalDay, { day: date, time, cancelled: stored?.cancelled });
+    await appointments.changeDate(appointment.id, originalDay, change);
   }
 
   /** Whether another date of the series, as it is now stored, is on that day. */
