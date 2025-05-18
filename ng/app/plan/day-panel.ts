@@ -330,7 +330,9 @@ export class DayPanel {
 
   protected restore(visit: Visit, { detail: clicks }: MouseEvent): void {
     // "Restore" appears under "Yes, cancel", where the second half of a double click would undo it.
-    if (clicks < 2) void this.change(visit, visit.skipped ? 'restore-date' : 'restore');
+    // A date cancelled alone is restored alone, which leaves the status of a completed series as it is.
+    const { appointment, cancelled } = visit.booking;
+    if (clicks < 2) void this.change(visit, cancelled && appointment.status !== 'cancelled' ? 'restore-date' : 'restore');
   }
 
   protected async change(visit: Visit, change: Change): Promise<void> {
