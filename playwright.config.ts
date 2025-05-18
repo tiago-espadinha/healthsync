@@ -11,6 +11,8 @@ const angular = (folder: string, url: string, env: Record<string, string>) => ({
   url,
   env,
   reuseExistingServer: false,
+  // Each server builds the app first, which takes over the default 60 s on a busy machine.
+  timeout: 300_000,
 });
 
 export default defineConfig({

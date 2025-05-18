@@ -590,10 +590,10 @@ describe('summary for the doctor', () => {
   const about = () => text('#summary-about');
   const pdfText = async () => new TextDecoder('windows-1252').decode(await saved[0].arrayBuffer());
   const said = () => text('hs-download-summary [role="status"]');
-  /** The first download also loads the code that makes the PDF. */
+  /** The first download also loads the code that makes the PDF, which is slow on a busy machine. */
   const download = async () => {
     await press('Download summary');
-    await vi.waitFor(() => expect(said() ?? '').not.toContain('Making'), 5000);
+    await vi.waitFor(() => expect(said() ?? '').not.toContain('Making'), 20_000);
     await settle();
   };
 
