@@ -736,6 +736,14 @@ describe('one date of a repeating appointment', () => {
     expect([document.activeElement, status()]).toEqual([button('Edit Dental'), 'Date restored.']);
   });
 
+  it('is restored without reopening a completed series', async () => {
+    store(weekly({ status: 'completed', exceptions: { '2026-01-31': { cancelled: true } } }));
+    await openAsGuest();
+    await press('Restore Dental');
+    expect(stored()).toMatchObject([{ status: 'completed', exceptions: {} }]);
+    expect([document.activeElement, status()]).toEqual([button('Edit Dental'), 'Date restored.']);
+  });
+
   it('keeps the other dates when every date is cancelled', async () => {
     store(weekly({ exceptions: { '2026-02-07': { time: '11:00' } } }));
     await openAsGuest();
