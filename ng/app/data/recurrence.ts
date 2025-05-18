@@ -25,13 +25,14 @@ const STEPS = {
 };
 
 /** Every day from `from` on, without an end when the appointment repeats. */
-function* daysFrom({ date, recurrence }: Pick<Series, 'date' | 'recurrence'>, from: string): Generator<string> {
-  // Appointments saved before repeats existed have no `recurrence`.
-  if (!recurrence || recurrence === 'none') {
+function* daysFrom(series: Pick<Series, 'date' | 'recurrence'>, from: string): Generator<string> {
+  const { date } = series;
+  const repeat = repeatOf(series);
+  if (!repeat) {
     if (date >= from) yield date;
     return;
   }
-  const { add, between, size } = STEPS[recurrence];
+  const { add, between, size } = STEPS[repeat];
   // Each day is counted from the first one, so the 31st returns after a shorter month.
   for (let index = Math.max(0, Math.floor(between(date, from) / size)); ; index++) {
     const day = add(date, index * size);
@@ -39,7 +40,11 @@ function* daysFrom({ date, recurrence }: Pick<Series, 'date' | 'recurrence'>, fr
   }
 }
 
-const repeats = ({ recurrence }: Series) => recurrence !== undefined && recurrence !== 'none';
+/** How often an appointment repeats, or nothing for a single one. */
+export function repeatOf({ recurrence }: Pick<Appointment, 'recurrence'>): keyof typeof STEPS | undefined {
+  // Appointments saved before repeats existed have no `recurrence`.
+  return recurrence === 'none' ? undefined : recurrence;
+}
 
 const isSeriesDay = (series: Series, day: string) => daysFrom(series, day).next().value === day;
 
@@ -52,7 +57,7 @@ const occurrenceOn = (series: Series, originalDay: string, change: DateChange = 
 
 /** The dates that differ from their series. */
 function changedDates(series: Series): Occurrence[] {
-  if (!repeats(series)) return [];
+  if (!repeatOf(series)) return [];
   return Object.entries(series.exceptions ?? {})
     .filter(([day]) => isSeriesDay(series, day))
     .map(([day, change]) => occurrenceOn(series, day, change));
@@ -61,7 +66,7 @@ function changedDates(series: Series): Occurrence[] {
 /** The date a series has on `originalDay`, wherever it has been moved to. */
 export function occurrence(series: Series, originalDay: string): Occurrence | undefined {
   if (!isSeriesDay(series, originalDay)) return undefined;
-  return occurrenceOn(series, originalDay, repeats(series) ? series.exceptions?.[originalDay] : undefined);
+  return occurrenceOn(series, originalDay, repeatOf(series) ? series.exceptions?.[originalDay] : undefined);
 }
 
 /** The dates on the days from `from` to `to`, both included, cancelled ones too. */
@@ -85,11 +90,12 @@ export function lastOccurrence(series: Series, to: string): Occurrence | undefin
     .sort((a, b) => a.day.localeCompare(b.day))
     .at(-1);
 
-  const { date, recurrence } = series;
+  const { date } = series;
+  const repeat = repeatOf(series);
   if (date > to) return last;
   let day: string | undefined = date;
-  if (recurrence && recurrence !== 'none') {
-    const { add, between, size } = STEPS[recurrence];
+  if (repeat) {
+    const { add, between, size } = STEPS[repeat];
     let index = Math.floor(between(date, to) / size);
     // Months are counted without looking at the date in them, so this can be one too far.
     if (add(date, index * size) > to) index--;

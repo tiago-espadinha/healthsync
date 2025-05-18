@@ -16,6 +16,7 @@ import { RouterLink } from '@angular/router';
 import { appointmentName } from '../data/appointment-name';
 import type { AccountSession } from '../data/account-data';
 import { DeletedElsewhereError } from '../data/collection';
+import { repeatOf } from '../data/recurrence';
 import { capitalized } from '../readings/format';
 import { fullDay, isCancelled, monthName, weekdayName, type Booking } from './month';
 import { REPEATS } from './repeats';
@@ -34,12 +35,12 @@ type Change = keyof typeof CHANGES;
 /** One date of an appointment as the panel shows it. */
 function visitOf(booking: Booking) {
   const { appointment, originalDay, day } = booking;
-  const { id, doctorName: doctor, notes, status, recurrence } = appointment;
+  const { id, doctorName: doctor, notes, status } = appointment;
   const title = appointmentName(appointment);
   const time = booking.time.slice(0, 5);
   // One that is over cannot be cancelled any more.
   const asks: 'cancel' | 'delete' = status === 'cancelled' || status === 'completed' ? 'delete' : 'cancel';
-  const repeats = recurrence !== undefined && recurrence !== 'none';
+  const repeat = repeatOf(appointment);
   /** This date alone is cancelled, and the rest of the series is not. */
   const skipped = booking.cancelled && asks === 'cancel';
   return {
@@ -56,15 +57,15 @@ function visitOf(booking: Booking) {
     skipped,
     asks,
     /** Whether cancelling has to ask which dates are meant. */
-    choice: repeats && asks === 'cancel',
+    choice: repeat !== undefined && asks === 'cancel',
     label: asks === 'cancel' ? 'Cancel' : 'Delete',
     question:
       asks === 'cancel'
-        ? repeats
+        ? repeat
           ? 'Cancel only this date, or every date of this appointment, past ones included?'
           : 'Cancel this appointment?'
         : [
-            `Delete this appointment${repeats ? ' on every date, past ones included' : ''}?`,
+            `Delete this appointment${repeat ? ' on every date, past ones included' : ''}?`,
             'This cannot be undone.',
             'Questions and notes for its visits are deleted too.',
           ].join(' '),
@@ -72,7 +73,7 @@ function visitOf(booking: Booking) {
       (status === 'cancelled' || status === 'completed') && `${capitalized(status)}.`,
       skipped && 'This date is cancelled.',
       day !== originalDay && `Moved from ${fullDay(originalDay)}.`,
-      repeats && `Repeats ${REPEATS[recurrence].toLowerCase()}.`,
+      repeat && `Repeats ${REPEATS[repeat].toLowerCase()}.`,
     ]
       .filter(Boolean)
       .join(' '),

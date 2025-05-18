@@ -19,7 +19,7 @@ import type { AccountSession } from '../data/account-data';
 import { appointmentName } from '../data/appointment-name';
 import { DeletedElsewhereError } from '../data/collection';
 import { LAST_DAY } from '../data/days';
-import { canMoveTo, occurrence } from '../data/recurrence';
+import { canMoveTo, occurrence, repeatOf } from '../data/recurrence';
 import { capitalized } from '../readings/format';
 import { Control, Field } from '../shell/field';
 import { fullDay } from './month';
@@ -265,8 +265,8 @@ export class AppointmentForm {
   protected readonly capitalized = capitalized;
 
   protected readonly repeating = computed(() => {
-    const recurrence = this.draft().appointment?.recurrence;
-    return recurrence !== undefined && recurrence !== 'none';
+    const { appointment } = this.draft();
+    return appointment !== undefined && repeatOf(appointment) !== undefined;
   });
   /** One date is the smaller change, so it is the one offered first. */
   protected readonly extent = linkedSignal<Extent>(() => (this.repeating() ? 'date' : 'series'));

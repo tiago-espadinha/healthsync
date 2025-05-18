@@ -33,6 +33,7 @@ import type {
 import { Collection, DeletedElsewhereError, type Scope } from './collection';
 import { dayOf } from './days';
 import { doseDay, takenDays, withEdit, withRefill, withTaken, type MedicationEdit } from './doses';
+import { repeatOf } from './recurrence';
 
 export type DataApi = typeof api & { importDeviceRows: typeof importDeviceRows };
 export type { CardDetails, CheckupDetails, ContactChange, ContactDetails, TargetValues, VisitChange };
@@ -418,7 +419,7 @@ export function notesOf(rows: readonly VisitNotes[], { appointment, day }: Visit
   const own = rows.filter((row) => row.appointmentId === appointment.id);
   const sameDay = own.find((row) => row.day === day);
   // Appointments saved before repeats existed have no `recurrence`.
-  if (sameDay || (appointment.recurrence && appointment.recurrence !== 'none')) return sameDay;
+  if (sameDay || repeatOf(appointment)) return sameDay;
   return own.sort((a, b) => b.day.localeCompare(a.day))[0];
 }
 

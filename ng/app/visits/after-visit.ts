@@ -5,7 +5,7 @@ import { Clock } from '../data/clock';
 import { DeletedElsewhereError } from '../data/collection';
 import { notesOf, type VisitChange } from '../data/collections';
 import { LAST_DAY, addDays, dateOf } from '../data/days';
-import { canMoveTo, occurrence } from '../data/recurrence';
+import { canMoveTo, occurrence, repeatOf } from '../data/recurrence';
 import { dayText } from '../readings/format';
 import { Control, Field } from '../shell/field';
 import type { Visit } from './visit';
@@ -107,8 +107,8 @@ export class AfterVisit {
   /** Not when this date of a series was cancelled in Plan, where it can be restored. */
   protected readonly canFollowUp = computed(() => !this.visit().cancelled && !this.booked()?.cancelled);
   protected readonly repeats = computed(() => {
-    const recurrence = this.followUp()?.recurrence;
-    return recurrence !== undefined && recurrence !== 'none';
+    const followUp = this.followUp();
+    return followUp !== undefined && repeatOf(followUp) !== undefined;
   });
 
   private readonly notes = computed(() => notesOf(this.session().visits.items(), this.visit()));
