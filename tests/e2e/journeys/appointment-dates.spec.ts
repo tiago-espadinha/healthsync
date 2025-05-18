@@ -72,3 +72,56 @@ test('an account keeps the moved and cancelled date of a series, and Plan and Ho
   });
   expect(await page.evaluate(() => localStorage.getItem('healthsync_appointments'))).toBeNull();
 });
+
+/** The visit it follows, and the weekly follow-up linked to it. */
+const earlier = { id: 'v1', type: 'dental', date: '2025-01-14', time: '09:30', status: 'scheduled', recurrence: 'none' };
+
+/** Moves the booked date on the visit page, then looks at Plan. */
+async function moveTheFollowUp(page: Page, open: (path: string) => Promise<void>) {
+  const button = (name: string) => page.getByRole('button', { name });
+
+  await open('/visits/v1/2025-01-14');
+  await expect(page.getByLabel('Follow-up date')).toHaveValue('2025-01-16');
+  await page.getByLabel('Follow-up date').fill('2025-01-18');
+  await button('Save visit notes').click();
+  await expect(page.getByText('Follow-up moved to Sat 18 Jan, 09:30.')).toBeVisible();
+
+  await open('/plan');
+  await expect(button('Saturday 18 January 2025, Dental at 09:30')).toBeVisible();
+  await expect(button('Thursday 16 January 2025')).toBeVisible();
+  await expect(button('Thursday 23 January 2025, Dental at 09:30')).toBeVisible();
+  await expect(button('Thursday 30 January 2025, Dental at 09:30')).toBeVisible();
+}
+
+test('a guest moves the date of a repeating follow-up from the visit, and only that one', async ({ page }) => {
+  const stamp = { createdAt: '2025-01-02T08:00:00Z', updatedAt: '2025-01-02T08:00:00Z' };
+  await page.addInitScript(
+    (rows) => {
+      for (const [key, value] of rows) if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+    },
+    [
+      ['healthsync_appointments', JSON.stringify([earlier, weekly].map((row) => ({ ...row, doctorName: 'Dr. Example', ...stamp })))],
+      ['healthsync_visits', JSON.stringify([{ id: 'n', appointmentId: 'v1', day: '2025-01-14', followUpId: 'w1', questions: [], ...stamp }])],
+    ],
+  );
+
+  await moveTheFollowUp(page, async (path) => {
+    await page.goto(ANGULAR_URL + path);
+    await page.getByRole('button', { name: 'Continue without account' }).click();
+  });
+});
+
+test('an account keeps the date of a repeating follow-up moved from the visit', async ({ page }) => {
+  const stamp = { created_at: '2025-01-02T08:00:00Z', updated_at: '2025-01-02T08:00:00Z' };
+  const tables: Tables = new Map<string, Record<string, unknown>[]>([
+    ['appointments', [earlier, weekly].map((row) => ({ ...row, doctor_name: 'Dr. Example', exceptions: {}, ...stamp }))],
+    ['visits', [{ id: 'n', appointment_id: 'v1', day: '2025-01-14', follow_up_id: 'w1', ...stamp }]],
+  ]);
+  await stubAccount(page, tables);
+  await signIn(page);
+
+  await moveTheFollowUp(page, async (path) => {
+    await page.goto(ACCOUNTS_URL + path);
+  });
+  expect(tables.get('appointments')!.find((row) => row.id === 'w1')!.exceptions).toEqual({ '2025-01-16': { date: '2025-01-18' } });
+});
