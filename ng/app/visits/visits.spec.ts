@@ -404,13 +404,71 @@ describe('after the visit', () => {
     expect(followUps()).toMatchObject([{ id: 'f', date: '2026-04-02', doctorName: 'Dr. Other', time: '08:15' }]);
   });
 
-  it('leaves the dates of a repeating follow-up to Plan', async () => {
-    const series = booking('f', '2026-04-01', { recurrence: 'weekly' });
-    store('appointments', next, series);
+  /** A weekly follow-up from 1 April on, linked to the visit. */
+  async function openWithSeries(change = {}) {
+    store('appointments', next, booking('f', '2026-04-01', { recurrence: 'weekly', ...change }));
     store('visits', { id: 'v', appointmentId: 'next', day: '2026-02-08', questions: [], followUpId: 'f', ...STAMP });
     await openAsGuest('/visits/next/2026-02-08');
-    expect(page.querySelector('[name="followUp"]')).toBeNull();
-    expect(page.textContent).toContain('The follow-up repeats. Change its dates in Plan.');
+  }
+  const series = () => followUps()[0];
+
+  it('moves only the booked date of a repeating follow-up', async () => {
+    await openWithSeries({ exceptions: { '2026-04-08': { cancelled: true } } });
+    expect(control('followUp').value).toBe('2026-04-01');
+    expect(text('hs-after-visit .field-hint')).toBe('The follow-up repeats. Only this date moves.');
+    await type('followUp', '2026-04-03');
+    await save();
+    expect(status()).toBe('Visit notes saved. Follow-up moved to Fri 3 Apr, 14:00.');
+    expect(series()).toMatchObject({
+      date: '2026-04-01',
+      time: '14:00',
+      recurrence: 'weekly',
+      exceptions: { '2026-04-01': { date: '2026-04-03' }, '2026-04-08': { cancelled: true } },
+    });
+    expect(followUps()).toHaveLength(1);
+
+    await openAsGuest('/visits/next/2026-02-08');
+    expect(control('followUp').value).toBe('2026-04-03');
+    await type('followUp', '2026-04-01');
+    await save();
+    expect(series()['exceptions']).toEqual({ '2026-04-08': { cancelled: true } });
+  });
+
+  it('keeps the time that the booked date was given in Plan', async () => {
+    await openWithSeries({ exceptions: { '2026-04-01': { date: '2026-04-02', time: '08:15' } } });
+    expect(control('followUp').value).toBe('2026-04-02');
+    await type('followUp', '2026-04-03');
+    await save();
+    expect(status()).toContain('Follow-up moved to Fri 3 Apr, 08:15.');
+    expect(series()['exceptions']).toEqual({ '2026-04-01': { date: '2026-04-03', time: '08:15' } });
+  });
+
+  it('refuses a day that another date of the series is on', async () => {
+    await openWithSeries();
+    await type('followUp', '2026-04-08');
+    await save();
+    expect(text('hs-after-visit .field-error')).toBe('This appointment already has a date on that day.');
+    expect(series()).not.toHaveProperty('exceptions');
+  });
+
+  it('leaves a cancelled booked date to Plan', async () => {
+    await openWithSeries({ exceptions: { '2026-04-01': { cancelled: true } } });
+    expect(control('followUp')).toBeNull();
+    expect(page.textContent).toContain('This follow-up date is cancelled. Change it in Plan.');
+    await type('said', 'Fine');
+    await save();
+    expect(status()).toBe('Visit notes saved.');
+    expect(stored('visits')[0].followUpId).toBe('f');
+  });
+
+  it('lets go of a cleared repeating follow-up, and leaves its dates alone', async () => {
+    await openWithSeries();
+    await type('followUp', '');
+    await save();
+    expect(status()).toContain('stays in Plan');
+    expect(stored('visits')[0].followUpId).toBeUndefined();
+    expect(series()).toMatchObject({ date: '2026-04-01', recurrence: 'weekly' });
+    expect(series()).not.toHaveProperty('exceptions');
   });
 
   it('lets go of a cleared follow-up and says that it stays in Plan', async () => {

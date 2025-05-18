@@ -5,6 +5,7 @@ import { Clock } from '../data/clock';
 import { DeletedElsewhereError } from '../data/collection';
 import { notesOf, type VisitChange } from '../data/collections';
 import { LAST_DAY, addDays, dateOf } from '../data/days';
+import { canMoveTo, occurrence } from '../data/recurrence';
 import { dayText } from '../readings/format';
 import { Control, Field } from '../shell/field';
 import type { Visit } from './visit';
@@ -46,7 +47,7 @@ import type { Visit } from './visit';
         />
       </hs-field>
       @if (canFollowUp()) {
-        <hs-field label="Follow-up date" [error]="error()">
+        <hs-field label="Follow-up date" [hint]="repeats() ? 'The follow-up repeats. Only this date moves.' : ''" [error]="error()">
           <input
             hsControl
             #date
@@ -61,7 +62,7 @@ import type { Visit } from './visit';
       } @else if (visit().cancelled) {
         <p class="meta">A cancelled visit has no follow-up.</p>
       } @else {
-        <p class="meta">The follow-up repeats. Change its dates in Plan.</p>
+        <p class="meta">This follow-up date is cancelled. Change it in Plan.</p>
       }
       @if (failed()) {
         <p class="notice" role="alert">{{ failed() }}</p>
@@ -103,10 +104,11 @@ export class AfterVisit {
 
   protected readonly lastDay = LAST_DAY;
   protected readonly firstDay = computed(() => addDays(this.visit().date, 1));
-  /** Not with a repeating follow-up, where one date field would move the whole series. */
-  protected readonly canFollowUp = computed(() => {
+  /** Not when this date of a series was cancelled in Plan, where it can be restored. */
+  protected readonly canFollowUp = computed(() => !this.visit().cancelled && !this.booked()?.cancelled);
+  protected readonly repeats = computed(() => {
     const recurrence = this.followUp()?.recurrence;
-    return !this.visit().cancelled && (recurrence === undefined || recurrence === 'none');
+    return recurrence !== undefined && recurrence !== 'none';
   });
 
   private readonly notes = computed(() => notesOf(this.session().visits.items(), this.visit()));
@@ -114,6 +116,12 @@ export class AfterVisit {
   private readonly followUp = computed(() => {
     const id = this.bookedId() ?? this.notes()?.followUpId;
     return this.session().appointments.items().find((item) => item.id === id && item.status !== 'cancelled');
+  });
+
+  /** The date that was booked: the first one, if the follow-up has been made to repeat. */
+  private readonly booked = computed(() => {
+    const followUp = this.followUp();
+    return followUp && occurrence(followUp, followUp.date);
   });
 
   /**
@@ -125,7 +133,7 @@ export class AfterVisit {
     return untracked(() => ({
       said: this.notes()?.said ?? '',
       medicationChanges: this.notes()?.medicationChanges ?? '',
-      followUp: this.followUp()?.date ?? '',
+      followUp: this.booked()?.day ?? '',
     }));
   });
   private readonly values = linkedSignal(() => this.opened());
@@ -212,12 +220,23 @@ export class AfterVisit {
     }
 
     const isNew = !linked || this.saved().followUp === '';
-    const { doctorName, type, time, recurrence = 'none' } = linked ?? { ...this.visit().appointment, recurrence: 'none' as const };
-    if (!linked) this.bookedId.set((await appointments.add(doctorName, type, date, time.slice(0, 5), recurrence)).id);
-    else if (linked.date !== date) await appointments.update(linked.id, { doctorName, type, date, time: time.slice(0, 5), recurrence });
+    const booked = this.booked();
+    const { doctorName, type } = linked ?? this.visit().appointment;
+    const time = (booked ?? this.visit().appointment).time.slice(0, 5);
+    if (!linked) this.bookedId.set((await appointments.add(doctorName, type, date, time)).id);
+    else if (booked?.day !== date) {
+      if (this.repeats()) {
+        // Only what differs from the series is kept, so that the rest of the date follows later changes to it.
+        const change = {
+          ...(date !== linked.date && { date }),
+          ...(time !== linked.time.slice(0, 5) && { time }),
+        };
+        await appointments.changeDate(linked.id, linked.date, Object.keys(change).length > 0 ? change : undefined);
+      } else await appointments.update(linked.id, { doctorName, type, date, time, recurrence: 'none' });
+    }
     await visits.update(this.visit(), { followUpId: linked?.id ?? this.bookedId() });
     this.saved.update((values) => ({ ...values, followUp: date }));
-    const when = `${dayText(dateOf(date), dateOf(this.clock.today()).getFullYear())}, ${time.slice(0, 5)}`;
+    const when = `${dayText(dateOf(date), dateOf(this.clock.today()).getFullYear())}, ${time}`;
     return `Follow-up ${isNew ? 'booked for' : 'moved to'} ${when}.`;
   }
 
@@ -233,6 +252,8 @@ export class AfterVisit {
     // Two digits typed as the year arrive as the year 26.
     if (followUp.length !== 10 || followUp < '1900') return 'Enter all four digits of the year.';
     if (followUp > LAST_DAY) return 'Choose a day before 2101.';
-    return followUp <= this.visit().date ? 'Choose a day after the visit.' : '';
+    if (followUp <= this.visit().date) return 'Choose a day after the visit.';
+    const series = this.followUp();
+    return series && !canMoveTo(series, series.date, followUp) ? 'This appointment already has a date on that day.' : '';
   }
 }
