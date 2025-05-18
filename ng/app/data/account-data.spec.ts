@@ -47,6 +47,7 @@ function fakeApi() {
     updateAppointment: vi.fn(async (): Promise<unknown> => item('updated')),
     updateAppointmentStatus: vi.fn(async (): Promise<void> => undefined),
     deleteAppointment: vi.fn(async (): Promise<void> => undefined),
+    changeAppointmentDate: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => item('updated')),
     createMedication: vi.fn(async (): Promise<unknown> => item('created')),
     updateMedicationTaken: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => item('updated')),
     updateMedication: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => item('updated')),
@@ -806,6 +807,44 @@ describe('appointment edits', () => {
     pending.resolve({ ...item('edited'), status: 'scheduled', date: '2026-02-02' });
     await edit;
     expect(appointments.items()).toMatchObject([{ status: 'cancelled', date: '2026-02-02' }]);
+  });
+
+  /** The row as the server answers it after the change made at `second`. */
+  const answered = (second: number, days: string[], change = {}) => ({
+    ...item('series'),
+    updatedAt: `2026-01-02T00:00:0${second}+00:00`,
+    exceptions: Object.fromEntries(days.map((day) => [day, { cancelled: true }])),
+    ...change,
+  });
+
+  async function openSeries() {
+    api.fetchAppointments.mockResolvedValue([answered(0, [])]);
+    const data = setUp();
+    await signIn('A');
+    return data.session().appointments;
+  }
+
+  it('keeps both date changes when they are answered in reverse order', async () => {
+    const appointments = await openSeries();
+    const [first, second] = [deferred<unknown>(), deferred<unknown>()];
+    api.changeAppointmentDate.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const changes = ['2026-01-01', '2026-01-08'].map((day) => appointments.changeDate('series', day, { cancelled: true }));
+    second.resolve(answered(2, ['2026-01-01', '2026-01-08']));
+    first.resolve(answered(1, ['2026-01-01']));
+    await Promise.all(changes);
+    expect(Object.keys(appointments.items()[0].exceptions!)).toEqual(['2026-01-01', '2026-01-08']);
+  });
+
+  it('keeps a date change when an earlier edit of the series is answered after it', async () => {
+    const appointments = await openSeries();
+    const pending = deferred<unknown>();
+    api.updateAppointment.mockReturnValue(pending.promise);
+    api.changeAppointmentDate.mockResolvedValue(answered(2, ['2026-01-08']));
+    const edit = appointments.update('series', moved);
+    await appointments.changeDate('series', '2026-01-08', { cancelled: true });
+    pending.resolve(answered(1, [], { date: '2026-02-02' }));
+    await edit;
+    expect(appointments.items()).toMatchObject([{ date: '2026-02-02', exceptions: { '2026-01-08': { cancelled: true } } }]);
   });
 });
 
