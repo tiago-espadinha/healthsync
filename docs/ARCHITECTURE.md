@@ -194,8 +194,9 @@ Several tabs can be open at once:
 - Questions and notes belong to one date of an appointment, and are deleted with it.
 - The notes of a single appointment follow it to another day. An account can therefore change
   notes only once they have loaded, or it could start a second row for the same visit.
-- A follow-up date books an appointment in Plan, and changing the date moves it. The notes are
-  saved first, so they survive a failed booking.
+- A follow-up date books an appointment in Plan, and changing the date moves it. If that
+  appointment has since been made to repeat, only its first date moves; a cancelled first date is
+  left to Plan. The notes are saved first, so they survive a failed booking.
 - The PDF holds the readings, symptoms, current medication and questions, but not the notes on
   readings or those made after the visit. `summary.ts` works out the text, and `summary-pdf.ts` draws it with
   jsPDF, which loads on the first download. Nothing is sent anywhere.
