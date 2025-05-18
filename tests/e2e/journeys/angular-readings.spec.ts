@@ -130,3 +130,27 @@ test('two open tabs keep and show each other\'s entries', async ({ context }) =>
   await expect(entries(first)).toContainText(['72 kg']);
   await expect(entries(first)).toHaveCount(1);
 });
+
+test.describe('with a 12-hour clock', () => {
+  test.use({ locale: 'en-US' });
+
+  // At these widths the form shares a row with the list, so it is as narrow as on a phone.
+  for (const width of [920, 960, 1008]) {
+    test(`the time is not cut off in the reading form at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${ANGULAR_URL}/track`);
+      await page.getByRole('button', { name: 'Continue without account' }).click();
+      await page.getByLabel('Time').fill('22:48');
+      const missing = await page.getByLabel('Time').evaluate((field) => {
+        const copy = field.cloneNode() as HTMLInputElement;
+        // The page's `max-width: 100%` would cap the copy at the column it is measured against.
+        Object.assign(copy.style, { width: 'max-content', maxWidth: 'none' });
+        field.after(copy);
+        const needed = copy.getBoundingClientRect().width;
+        copy.remove();
+        return needed - field.getBoundingClientRect().width;
+      });
+      expect(missing).toBeLessThanOrEqual(0);
+    });
+  }
+});
