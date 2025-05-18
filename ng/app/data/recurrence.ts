@@ -24,6 +24,20 @@ const STEPS = {
   yearly: { ...inMonths, size: 12 },
 };
 
+/** What sets one date apart from its series, so that the rest of the date follows later changes to it. */
+export function dateChange(
+  series: Pick<Appointment, 'time'>,
+  originalDay: string,
+  { day, time, cancelled }: { day: string; time: string; cancelled?: boolean },
+): DateChange | undefined {
+  const change = {
+    ...(cancelled && { cancelled }),
+    ...(day !== originalDay && { date: day }),
+    ...(time !== series.time.slice(0, 5) && { time }),
+  };
+  return Object.keys(change).length > 0 ? change : undefined;
+}
+
 /** Every day from `from` on, without an end when the appointment repeats. */
 function* daysFrom(series: Pick<Series, 'date' | 'recurrence'>, from: string): Generator<string> {
   const { date } = series;
