@@ -102,6 +102,15 @@ function withDate(exceptions: DateChanges = {}, day: string, change?: DateChange
   return next;
 }
 
+/**
+ * The changed dates on screen, if they are from a later save than the answer: answers can
+ * arrive out of order. Server times have one format and offset, so they compare as text.
+ */
+function newerDates(row: Appointment | undefined, answer: Partial<Appointment>) {
+  if (!row || !answer.updatedAt || answer.updatedAt >= row.updatedAt) return undefined;
+  return { exceptions: row.exceptions, updatedAt: row.updatedAt };
+}
+
 export class Appointments extends Collection<Appointment> {
   constructor(private readonly session: Scope, private readonly api: DataApi, server: boolean) {
     super(session, 'appointments', server ? () => api.fetchAppointments() : undefined);
@@ -127,7 +136,10 @@ export class Appointments extends Collection<Appointment> {
       () => this.api.updateAppointment(id, change),
       () => change,
       // An edit leaves the status alone, and its answer may be older than a change made meanwhile.
-      (rows, saved) => changed<Appointment>(id, { ...saved, status: rows.find((row) => row.id === id)?.status })(rows),
+      (rows, saved) => {
+        const row = rows.find((other) => other.id === id);
+        return changed<Appointment>(id, { ...saved, status: row?.status, ...newerDates(row, saved) })(rows);
+      },
       id,
     );
   }
@@ -139,8 +151,11 @@ export class Appointments extends Collection<Appointment> {
       () => undefined,
       // Without an answer from a server, the change is made to the row as it is stored.
       (rows, saved) => {
-        const exceptions = saved ? saved.exceptions : withDate(rows.find((row) => row.id === id)?.exceptions, day, change);
-        return changed<Appointment>(id, { exceptions })(rows);
+        const row = rows.find((other) => other.id === id);
+        const dates = saved
+          ? { exceptions: saved.exceptions, updatedAt: saved.updatedAt, ...newerDates(row, saved) }
+          : { exceptions: withDate(row?.exceptions, day, change) };
+        return changed<Appointment>(id, dates)(rows);
       },
       id,
     );
