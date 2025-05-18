@@ -108,6 +108,8 @@ test('an import that was put off is offered again when the app is next opened', 
   await offer.getByRole('button', { name: 'Not now' }).click();
   await expect(offer).toHaveCount(0);
   await page.getByRole('link', { name: 'Track', exact: true }).click();
+  // Track is downloaded first. Leaving before it shows abandons it, and Home never changes.
+  await expect(page.getByRole('heading', { level: 1, name: 'Track' })).toBeFocused();
   await page.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeFocused();
   await expect(offer).toHaveCount(0);
